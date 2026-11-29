@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: expert count ceiling 411 of 626 (Method A 299, paste 199); joint-model rival and mixed counts (2 red, 3 blue) building; count adapters next; high-noise and self-attention training",
+    "Paper 1: expert count ceiling 411 of 626 (Method A 299); joint-model rival and mixed counts building; count adapter designed from the literature (own count-correct draws, early steps only); high-noise and self-attention training",
     "Paper 2: preference pilot picks pass (128 of 202 non-tie, reviewers never opposite); pilot training queued on biggpu (97766); distilled-judge pool rendering",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
