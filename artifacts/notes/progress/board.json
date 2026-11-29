@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: counts decide; stack S1 0.699, S2 0.652; width 384 and density-ratio teacher queued; aligned push with corrector on CLEVR queued (predicted 40-90 of 626)",
+    "Paper 1: counts decide; stack S1 0.699, S2 0.652; width 384 and density-ratio teacher queued; aligned push with corrector submitted (97622, 97623; without it 68 of 626; predicted 40-90)",
     "Paper 2: early-window dial passes the pixel bar at 1,000 updates (10.8 against 10); blind test next. Identity decided by about step 10 (question 128); judges fail, distillation going",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
