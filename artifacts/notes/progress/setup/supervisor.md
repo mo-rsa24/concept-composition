@@ -583,6 +583,21 @@ If either bar fails, the route stops there and the result is reported. The pilot
 
 2026-11-29 21:05 UTC (cluster clock), queue: the presence weight-0 control on `batch` (97762) ran out of GPU memory two minutes into training on a 12 GB RTX 3060; the presence builder had already submitted the same control on bigbatch (97763, running). `batch` is therefore for Paper 1 sampling, reads and toy runs only, recorded in environment/hpc/nodes.md. Running now on bigbatch: width 384 (2 h 10 min in), high noise and self-attention (27 min in), the weight-0 control, toy step S6, and the last distilled-judge pool job; toy step S1b finished.
 
+2026-11-29 21:40 UTC (cluster clock), Paper 1, queue item P1-g, **the harder-toy best-of stack meets its whole-stack prediction** (plain at least 0.8, corrector at least 0.95): S6 reads 0.898 plain and 0.957 with the corrector (re-read by the supervisor from key `stack-harder-S6-N118551` in `/datasets/mmolefe/poe_repair_min/toys/paper1-harder/results.json`). Clean touching share on 256 evaluation seeds, plain / corrector, at the judged checkpoint (kept for S0 to S3, final EMA from S4):
+
+| Step | Adds | Plain / corrector | Against its prediction |
+|---|---|---|---|
+| S0 | Method A, 4,096 scenes, 5,000 updates | 0.547 / 0.859 | exists |
+| S1 | width 128 | 0.699 / 0.938 | plain in, corrector above |
+| S2 | all 118,551 scenes | 0.652 / 0.902 | both in |
+| S3 | 15,000 updates | 0.840 / 0.898 | plain above, corrector in |
+| S4 | weight averaging (EMA 0.999) | 0.859 / 0.953 | plain held, corrector rose 0.055 |
+| S5 | adversarial term, weight 0.03 | 0.875 / 0.953 | both in |
+| S6 | reward fine-tune, weight 0.01 | 0.898 / 0.957 | equal to its no-reward control (0.898 / 0.957) |
+| S1b | branch off S0: width 256 | 0.352 / 0.645 | below; wider trains slower at this rate and length |
+
+Empty and purple shares are 0 everywhere except S2 (empty 0.004 / 0.008). **Reading:** width and three times the updates carry most of the gain; weight averaging removes the end-of-training spike that left S3's final checkpoint at 0.000; the adversarial term adds 0.016 plain; the reward adds nothing over the same fine-tune without it, so S6's gain over S5 is the extra 2,000 updates. The CLEVR lever this points at is longer training with weight averaging, which item P1-l (count-picked checkpoint, three times longer) covers. GPU hours 9.5. Still running: the density-ratio teacher R1 (97765, bigbatch; prediction 0.55 to 0.70 plain; design notes: the discriminator re-noises at the batch's training sigma, and the matching loss carries the denoising per-sigma weight) and the squares-toy cross-check through S5 at 1,024 scenes (97768, `batch`; comparison Method A's 0.891 / 0.996).
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
