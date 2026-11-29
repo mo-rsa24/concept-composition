@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: counts decide; stack S1 0.699, S2 0.652; width 384 and density-ratio teacher queued; aligned push with corrector on CLEVR queued (predicted 40-90 of 626)",
-    "Paper 2: toy dials do not steer; judges fail, distillation going; early-window dial at 1,000 steps finishing; identity-lock pictures rendered, blind calls next",
+    "Paper 2: identity decided by about step 10 (rule says 40, reviewer noise caps it; question 128); early-window dial at 1,000 steps reading; judges fail, distillation going",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
@@ -3921,6 +3921,15 @@
       "asked": "2026-11-28T07:09:05+00:00",
       "answer": "owner delegated (you decide): (a), a steering judge that agrees with the blind calls first, then the dial retrained on it and blind-tested again",
       "answered": "2026-11-28T10:04:15+00:00"
+    },
+    {
+      "id": 128,
+      "question": "Paper 2 identity-lock timing: by the rule fixed before the calls, identity locks only at step 40 (the two restarts get the same kind 0.40, 0.60, 0.75, 0.73, 0.73, 0.78, 0.80 at steps 0, 5, 10, 15, 20, 30, 40; bar 0.8). But reviewers agree with themselves only 0.768 on the same picture, so 0.8 sits above what the calls can show. Recommended reading: identity is decided by about step 10, where agreement reaches the reviewers' own ceiling (0.75 of 0.77), matching the pixel measure. Accept that reading for setting the dial window (steps 6 to 16, already in use), with the rule's verdict (step 40) recorded beside it?",
+      "holds": null,
+      "default": "yes: step 10 as the working answer, the rule's verdict recorded unchanged",
+      "by": "supervisor",
+      "state": "open",
+      "asked": "2026-11-29T13:20:50+00:00"
     }
   ]
 }
