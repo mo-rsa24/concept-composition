@@ -449,6 +449,36 @@ Decided by best expected result, three cheap experiments, each with its bar fixe
 
 **An exploratory split of the blind test, not a verdict** (the fixed verdict stays inconclusive): count right, both counts the asked count, candidate against paste: 1 object per colour 60 and 41 of 64, 2 objects 32 and 47, 3 objects 21 and 18, all 113 and 106 of 192. Contact right on the seeds where both have the right count: 63 and 59 of 73 (34 and 32 of 40; 21 and 20 of 25; 8 and 7 of 8; candidate only 11, paste only 7). When the count is right, both get the contact right about 85% of the time, so the difference between Method A and the paste is almost entirely object count: far better at 1 object per colour, far worse at 2. The next Paper 1 work targets counts: the contact-gated version (queued), then an object-presence term in training and SuperDiff as a baseline.
 
+2026-11-29 13:25 UTC, both papers, at the owner's request: **the review-driven queue**, absorbed from [the Paper 1 literature review](paper-1-literature-review.md) and [the Paper 2 literature review](paper-2-literature-review.md), run unattended by the supervisor under the standing rule. Each item's bar is written here before it runs; an item later in a line starts when the one before it reads. Scheduling: the six bigbatch slots go first to the cheapest item with the largest expected payoff (the requeued distillation-pool job 97554 stays held until the VQAScore test reads, since a passing judge makes most labelling unnecessary).
+
+**Paper 1** (CLEVR; red meets blue of 626 touching seeds moves about 12 seeds between repeat runs; the count read is the automatic counter once it is validated against the 460 blind calls):
+
+| Item | What | Bar or rule, fixed now | State |
+|---|---|---|---|
+| P1-a | Method A applied only in a band where objects meet | counts right and contact right on 626, beside the candidate (539) and the paste; it goes forward if it beats the candidate on counts beyond the spread | running |
+| P1-b | automatic object counter | per-colour count agreement with the settled blind calls on held-out pictures, reported; trusted if both-counts-right agreement is at least 0.9 | building |
+| P1-c | object-presence term in training | same read as P1-a | building |
+| P1-d | SuperDiff AND, training-free baseline | reported as a baseline row, no bar | building |
+| P1-e | the correction applied twice per step (Correction Training) | sampling only; same read as P1-a | queued after P1-a |
+| P1-f | scaling curve at width 192: 1,500, 3,000 and 7,274 scenes, count read as its own line | reported as a curve, no bar | queued after P1-c |
+| P1-g | best-of stack on the harder toy | predictions of 11:10 UTC | running |
+| P1-h | a second blind test against the paste, fresh evaluation seeds, the same rule as the first | only for a version that beats the paste on the validated count-and-contact read beyond the spread | conditional |
+
+**Paper 2:**
+
+| Item | What | Bar or rule, fixed now | State |
+|---|---|---|---|
+| P2-a | VQAScore and atomic questions on the 240 test pictures | can steer identity at 200 of 240 agreement | running |
+| P2-b | when identity locks during CO3 sampling (branches from steps 0 to 40, blind-called) | the window starts at the first step whose branches agree with the finished call at least 0.8 of the time | queued |
+| P2-c | early-window dial (steps 6 to 16) | changes pictures if the median change against CO3 exceeds 10 grey levels | running on mscluster110 |
+| P2-d | if P2-a passes: the dial retrained with that judge on the window P2-b measures, then plan 03's blind test with its bars unchanged | plan 03's bars | conditional |
+| P2-e | if P2-a fails: the broadened pool labelled by reviewers, the distilled judge (at most 1 in 10 disagreement on held-out pairs), then as P2-d | as stated | conditional |
+| P2-f | preference route: Diffusion-DPO on a rank-4 dial from pairwise picks made by reviewer agents in this session (no API key needed, since pairs are labelled offline) | plan 03's bars on a blind test | queued after P2-b |
+| P2-g | baselines a reviewer will ask for: Concept Sliders-style dial, Bounded Attention | reported as baseline rows | queued |
+| P2-h | toy dial ladder on the toy CO3 base | the toy's stage bars | running |
+
+Owner-only: an Anthropic API key usable from cluster jobs, needed only for online Claude scoring inside training; nothing in the queue depends on it.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
