@@ -24,6 +24,10 @@ noise is. The unbranched trajectory's own picture is saved as reference.png besi
         --branches 2 --out <paper2-identity-lock>/draw
     python3 paper2_identity_lock.py collect --draw <paper2-identity-lock>/draw --out <paper2-identity-lock>
 
+With --save-latents, `draw` also saves each branch's finished latent (the state after step 49, before the decode) as
+step-KK-branch-B.pt beside its picture, for the preference route (paper2_pick_sheets.py, then
+paper2_identity_dial.py train --objective dpo). Off by default; nothing else changes.
+
 `collect` writes pictures.csv (the branch pictures only, for paper2_sheets.py; step and branch go to the key) and
 proxy.json: for every branch step, the mean absolute difference between the two branches' pictures in grey levels
 (0 to 255, over every pixel and channel), per pair and seed and summarised over them. Needs no GPU.
@@ -126,7 +130,12 @@ def draw(a: argparse.Namespace) -> None:
                     xb = sampler.rollout(xb, k, sampler.n_steps, None, sampler.n_steps, 0.0)
                     path = folder / f"step-{k:02d}-branch-{b}.png"
                     to_pil(sampler.finish(xb)).save(path)
-                    pictures.append({"picture": str(path), "step": k, "branch": b, "branch_seed": s})
+                    entry = {"picture": str(path), "step": k, "branch": b, "branch_seed": s}
+                    if a.save_latents:   # the finished latent, for the preference route's training (default off)
+                        latent = path.with_suffix(".pt")
+                        torch.save(xb.detach().cpu(), latent)
+                        entry["latent"] = str(latent)
+                    pictures.append(entry)
             secs = time.time() - t0
             done.write_text(json.dumps({"a": pa, "b": pb, "pair": f"{pa}|{pb}", "seed": seed, "steps": steps,
                                         "branches": a.branches, "attention": sampler.attention,
@@ -196,6 +205,9 @@ def main(argv=None):
     d.add_argument("--seeds", type=int, nargs="+", required=True)
     d.add_argument("--steps", type=int, nargs="+", default=list(STEPS))
     d.add_argument("--branches", type=int, default=BRANCHES)
+    d.add_argument("--save-latents", action="store_true",
+                   help="also save each branch's finished latent beside its picture (<picture>.pt), for "
+                        "paper2_identity_dial.py train --objective dpo")
     d.add_argument("--out", type=Path, required=True)
     d.add_argument("--device", default="cuda")
     o = sub.add_parser("collect")

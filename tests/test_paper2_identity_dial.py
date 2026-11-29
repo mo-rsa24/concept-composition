@@ -699,3 +699,84 @@ def test_a_cache_off_the_window_is_refused(tmp_path):
     assert run("closeness-cache", "--dry-run", "--window", "2", "4", "--out", str(cache)).returncode == 0
     r = run("train", "--dry-run", "--window", "4", "6", "--closeness-cache", str(cache), "--out", str(tmp_path / "run"))
     assert r.returncode != 0 and "outside the window" in r.stdout + r.stderr
+
+
+# ---------------------------------------------------------------- the preference route (--objective dpo)
+
+def test_dpo_dry_run_trains_and_step_1_is_log_2_with_the_dial_equal_to_frozen(tmp_path):
+    r = run("train", "--dry-run", "--objective", "dpo", "--steps", "3", "--out", str(tmp_path))
+    assert r.returncode == 0, r.stdout + r.stderr
+    ckpt = torch.load(str(tmp_path / "ckpt-3" / "dial.pt"), weights_only=False)
+    assert ckpt["objective"] == "dpo" and ckpt["dpo_beta"] == 5000.0 and ckpt["norm"] > 0
+    log = [json.loads(x) for x in (tmp_path / "train-log.jsonl").read_text().splitlines()]
+    first = log[0]["dpo"]
+    assert first["inside"] == 0.0 and abs(first["loss"] - 0.6931471805599453) < 1e-12
+    assert first["dial_w"] == first["ref_w"] and first["dial_l"] == first["ref_l"]
+    assert log[0]["task_grad_norm"] > 0
+    assert log[2]["closeness_grad_norm"] > 0
+
+
+def test_dpo_gradient_equals_the_direct_loss_gradient():
+    torch.manual_seed(0)
+    sampler = pid.stand_in_sampler(0)
+    dial = pid.attach_dial(sampler.unet)
+    randomise(dial)
+    params = dial.parameters()
+    for p in params:
+        p.requires_grad_(True)
+    w, l = sampler.start(1), sampler.start(2)
+    noise = torch.randn(w.shape, generator=torch.Generator().manual_seed(3))
+    k, beta = 3, 5000.0
+    info = pid.dpo_backward(sampler, dial, params, w, l, k, noise, beta)
+    got = [p.grad.clone() for p in params]
+
+    for p in params:
+        p.grad = None
+    at = sampler.alpha(k)
+
+    def err(x0, s):
+        dial.set_strength(s)
+        x = at.sqrt() * x0 + (1 - at).sqrt() * noise
+        return ((sampler.cond_eps(x, k) - noise) ** 2).mean()
+    with torch.no_grad():
+        ref_w, ref_l = err(w, 0.0), err(l, 0.0)
+    inside = -0.5 * beta * ((err(w, 1.0) - err(l, 1.0)) - (ref_w - ref_l))
+    (-torch.nn.functional.logsigmoid(inside)).backward()
+    assert abs(float(inside) - info["inside"]) < 1e-3 * max(1.0, abs(info["inside"]))
+    for g, p in zip(got, params):
+        assert torch.allclose(g, p.grad, rtol=1e-3, atol=1e-6)
+
+
+def test_dpo_adds_to_a_gradient_already_there_and_leaves_the_dial_on():
+    sampler = pid.stand_in_sampler(0)
+    dial = pid.attach_dial(sampler.unet)
+    randomise(dial)
+    params = dial.parameters()
+    for p in params:
+        p.requires_grad_(True)
+        p.grad = torch.ones_like(p)
+    w, l = sampler.start(1), sampler.start(2)
+    noise = torch.randn(w.shape)
+    pid.dpo_backward(sampler, dial, params, w, l, 2, noise, 5000.0)
+    added = [p.grad.clone() - 1 for p in params]
+    for p in params:
+        p.grad = None
+    pid.dpo_backward(sampler, dial, params, w, l, 2, noise, 5000.0)
+    for a_, p in zip(added, params):
+        assert torch.allclose(a_, p.grad, atol=1e-5)
+    assert dial.strength == 1.0
+
+
+def test_read_preferences_refuses_a_winner_that_is_the_loser(tmp_path):
+    x = tmp_path / "x.pt"
+    torch.save(torch.zeros(1, 16, 8), x)
+    f = tmp_path / "p.jsonl"
+    f.write_text(json.dumps({"a": "duck", "b": "goose", "seed": 1, "winner": str(x), "loser": str(x)}) + "\n")
+    with pytest.raises(SystemExit, match="same latent"):
+        pid.read_preferences(f)
+
+
+def test_dpo_refuses_logged_pictures_and_needs_preferences(tmp_path):
+    r = run("train", "--dry-run", "--objective", "dpo", "--log-pairs-file", "x", "--log-seeds", "1",
+            "--log-every-steps", "1", "--out", str(tmp_path))
+    assert r.returncode != 0 and "no judge" in (r.stdout + r.stderr)

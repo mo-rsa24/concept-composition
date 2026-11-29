@@ -37,6 +37,21 @@ rollout. The reward is an argument, so both routes in the first result's step 2 
                clear is noised back to step k and trains the dial with the denoising loss on the
                joint prompt's own prediction (no guidance); any other draw is skipped
 
+A third objective, the preference route (--objective dpo, default off, so every run above is unchanged), trains the
+same dial by Diffusion-DPO (Wallace et al., arXiv 2311.12908) from pairwise picks, with no judge at all. A preference
+is one pair and seed with two finished CO3 latents, the reviewers' winner and loser (paper2_pick_sheets.py settle
+writes them as preferences.jsonl). Each step draws one preference and a step k from the window, noises both latents to
+step k with the same fresh noise, and lowers
+
+    loss = -log sigmoid(-beta/2 * [(e_dial(w) - e_frozen(w)) - (e_dial(l) - e_frozen(l))])
+
+where e is the mean squared error between that noise and the joint prompt's own prediction (no guidance, as on the
+kept route), "dial" is the dial at strength 1 and "frozen" the same U-Net with the dial skipped (strength 0, exactly
+the frozen layers). The four errors are first read without gradient; the loss's derivative in e_dial(w) is
++beta/2 * (1 - sigmoid(inside)) and in e_dial(l) its negative, so the gradient is two backward passes, one per latent,
+each scaled by its detached coefficient: the same gradient as differentiating the loss directly, with one U-Net graph
+held at a time. The backward is scaled against fp16 underflow as the closeness term's is. The closeness term stays on.
+
 The closeness term is read outside the dial's purpose (setup plan task 3, item 2). `closeness-cache` runs first,
 in its own process, with no dial attached to the U-Net at all: for every prompt in a file of single-animal and
 unlike-pair prompts (paper2_closeness_prompts.txt) and every starting noise, CO3's own rollout under that prompt
@@ -82,6 +97,9 @@ after the dial first moved, not at step 1, because, in item 2's own words, "a ne
     python paper2_identity_dial.py probe --ckpt <smoke>/ckpt-50/dial.pt --pairs-file tuning-pairs.txt --seed 12001 \\
         --reward trained --judge-head <head.pt> --out <smoke>/probe
     python paper2_identity_dial.py random --like <ckpt-1000/dial.pt> --out <random/dial.pt> --seed 0
+    # the preference route: picks settled into preferences.jsonl, no judge, no pairs file
+    python paper2_identity_dial.py train --objective dpo --preferences <pilot>/picks/preferences.jsonl --window 6 16 \
+        --closeness-cache <closeness-cache.pt> --closeness-weight <w> --steps 1000 --ckpt-steps 250 500 1000 --out <dir>
     python paper2_identity_dial.py draw --ckpt <dial.pt> --strength 1 --dial-from-step 15 \\
         --pairs-file test-pairs.txt --seeds 13001:13004 --out <folder>
 """
@@ -116,6 +134,7 @@ CLOSENESS_REPORT_STEP = 50      # the smoke's step at which the closeness weight
 REWARD_GUARD_WITHIN = 10        # the reward term must show a gradient within this many steps
 CLOSENESS_GRAD_SCALE = 2.0 ** 16   # the closeness term's backward is scaled by this, then its gradient divided by it
 WANDB_PROJECT = "prime_lab/poe-repair-animals-compose"
+DPO_BETA = 5000.0               # Diffusion-DPO's beta for SDXL (Wallace et al., 2311.12908)
 
 
 # ---------------------------------------------------------------- the adapter
@@ -945,6 +964,90 @@ def write_pictures(path: Path, rows: list[dict]) -> None:
         w.writerows(rows)
 
 
+# ---------------------------------------------------------------- the preference route (Diffusion-DPO)
+
+def read_preferences(path: Path) -> list[dict]:
+    """preferences.jsonl from paper2_pick_sheets.py settle: one {"a", "b", "seed", "winner", "loser", ...} per line, the
+    winner and loser being the two finished latents' .pt paths. Returns each with its latents loaded on the CPU."""
+    out = []
+    for n, ln in enumerate(Path(path).read_text().splitlines(), 1):
+        if not ln.strip():
+            continue
+        r = json.loads(ln)
+        for need in ("a", "b", "seed", "winner", "loser"):
+            if need not in r:
+                raise SystemExit(f"{path} line {n}: no {need!r}")
+        if r["winner"] == r["loser"]:
+            raise SystemExit(f"{path} line {n}: the winner and the loser are the same latent")
+        w = torch.load(str(r["winner"]), map_location="cpu", weights_only=False)
+        l = torch.load(str(r["loser"]), map_location="cpu", weights_only=False)
+        if w.shape != l.shape:
+            raise SystemExit(f"{path} line {n}: the two latents differ in shape, {tuple(w.shape)} and {tuple(l.shape)}")
+        out.append({**r, "seed": int(r["seed"]), "winner_latent": w, "loser_latent": l})
+    if not out:
+        raise SystemExit(f"{path}: no preferences (every page a tie?)")
+    return out
+
+
+def stand_in_preferences(sampler: "Sampler", out: Path) -> Path:
+    """Dry run only: two preferences on the stand-in's latent shape, written as settle writes them."""
+    folder = out / "stand-in-latents"
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = []
+    for i, (pa, pb, seed) in enumerate((("cheetah", "cougar", 15001), ("duck", "goose", 15002))):
+        paths = []
+        for side in ("w", "l"):
+            x = sampler.start(seed * 10 + len(paths))
+            path = folder / f"{i}-{side}.pt"
+            torch.save(x, path)
+            paths.append(str(path))
+        lines.append(json.dumps({"a": pa, "b": pb, "seed": seed, "winner": paths[0], "loser": paths[1]}))
+    path = out / "stand-in-preferences.jsonl"
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def dpo_backward(sampler: "Sampler", dial: Dial, params, winner: torch.Tensor, loser: torch.Tensor, k: int,
+                 noise: torch.Tensor, beta: float, scale: float = CLOSENESS_GRAD_SCALE) -> dict:
+    """Diffusion-DPO's loss for one preference, its gradient added to the dial's parameters (see the module's note).
+
+    Returns the loss, the term inside the sigmoid (above 0 when the dial prefers the winner more than the frozen
+    model does), the four squared errors, the coefficient and the gradient scale used. Leaves the dial at strength 1."""
+    at = sampler.alpha(k)
+
+    def noised(x0):
+        return (at.sqrt() * x0.float() + (1 - at).sqrt() * noise).to(x0.dtype)
+
+    def err(x):
+        return ((sampler.cond_eps(x, k).float() - noise) ** 2).mean()
+
+    xw, xl = noised(winner), noised(loser)
+    with torch.no_grad():
+        dial.set_strength(0.0)
+        ref_w, ref_l = float(err(xw)), float(err(xl))
+        dial.set_strength(1.0)
+        dial_w, dial_l = float(err(xw)), float(err(xl))
+    inside = -0.5 * beta * ((dial_w - dial_l) - (ref_w - ref_l))
+    loss = float(-F.logsigmoid(torch.tensor(inside, dtype=torch.float64)))
+    coef = 0.5 * beta * (1.0 - float(torch.sigmoid(torch.tensor(inside, dtype=torch.float64))))
+    before = grad_snapshot(params)
+    while True:
+        for p in params:
+            p.grad = None
+        (scale * coef * err(xw)).backward()
+        (-scale * coef * err(xl)).backward()
+        finite = all(p.grad is None or bool(torch.isfinite(p.grad).all()) for p in params)
+        if finite or scale <= 1.0:
+            break
+        scale /= 2.0
+    if not finite:
+        raise SystemExit("the preference loss's gradient is not finite even unscaled")
+    for p, b in zip(params, before):
+        p.grad = b + (torch.zeros_like(p) if p.grad is None else p.grad) / scale
+    return {"loss": loss, "inside": inside, "implicit_acc": float(inside > 0), "coef": coef, "dial_w": dial_w,
+            "dial_l": dial_l, "ref_w": ref_w, "ref_l": ref_l, "grad_scale": scale}
+
+
 def train(a: argparse.Namespace) -> dict:
     if a.closeness_weight is None or a.closeness_weight <= 0:
         raise SystemExit("closeness weight must be above 0: every dial run carries the closeness term "
@@ -954,6 +1057,8 @@ def train(a: argparse.Namespace) -> dict:
     rng = random.Random(a.seed)
     torch.manual_seed(a.seed)
     mem = MemoryLog(a.device)
+    dpo = getattr(a, "objective", "reward") == "dpo"
+    prefs, prefs_path = None, None
 
     if a.dry_run:
         window = tuple(a.window) if a.window else (2, 5)
@@ -970,6 +1075,20 @@ def train(a: argparse.Namespace) -> dict:
         pairs = [("cheetah", "cougar", 3.0), ("duck", "goose", 1.0)]
         seeds = [11001, 11002]
         reward = StandInReward() if a.route == "gradient" else StandInKeep()
+        if dpo:
+            prefs_path = a.preferences or stand_in_preferences(sampler, out)
+            prefs = read_preferences(prefs_path)
+    elif dpo:
+        for need in ("preferences", "window", "closeness_cache"):
+            if not getattr(a, need):
+                raise SystemExit(f"--{need.replace('_', '-')} is required with --objective dpo")
+        cache_path = a.closeness_cache
+        sampler = co3_sampler(a.device, out)
+        mem.mark("after_model")
+        prefs_path = a.preferences
+        prefs = read_preferences(prefs_path)
+        window = tuple(a.window)
+        reward = None
     else:
         judge_input = "judge_head" if a.reward == "trained" else "judge_settings"
         for need in ("pairs_file", "seeds", "window", "closeness_cache", judge_input):
@@ -991,6 +1110,11 @@ def train(a: argparse.Namespace) -> dict:
         else:
             reward = JudgeKeep(a.reward, a.device, a.judge_settings)
         mem.mark("after_judge")
+    if dpo:
+        if a.log_pairs_file:
+            raise SystemExit("--log-pairs-file judges the logged pictures; the preference route has no judge")
+        pairs = sorted({(r["a"], r["b"], 1.0) for r in prefs})
+        seeds = sorted({r["seed"] for r in prefs})
     log_pairs = read_pairs(a.log_pairs_file) if a.log_pairs_file else []
     log_seeds = parse_seeds(a.log_seeds) if a.log_seeds else []
     if bool(log_pairs) != bool(log_seeds) or (log_pairs and not a.log_every_steps):
@@ -1036,7 +1160,12 @@ def train(a: argparse.Namespace) -> dict:
             "closeness_cache": str(cache_path), "closeness_batch": a.closeness_batch,
             "closeness_grad_scale": a.closeness_grad_scale,
             "closeness_prompts": sorted({e["prompt"] for e in cache}), "init_from": init_from}
-    if not a.dry_run and a.reward == "trained":
+    if dpo:
+        meta.update({"objective": "dpo", "route": None, "reward": None, "dpo_beta": a.dpo_beta,
+                     "preferences": str(prefs_path), "n_preferences": len(prefs),
+                     "dpo_prediction": "the joint prompt's own prediction, no guidance; frozen = the dial at strength 0",
+                     "dpo_noise": "one fresh noise per step from --seed * 1,000,000 + step, the same for both latents"})
+    elif not a.dry_run and a.reward == "trained":
         import hashlib
         meta["judge_head"] = str(a.judge_head)
         meta["judge_head_sha256"] = hashlib.sha256(Path(a.judge_head).read_bytes()).hexdigest()
@@ -1045,7 +1174,8 @@ def train(a: argparse.Namespace) -> dict:
     tracker = Tracker("disabled" if a.dry_run and a.wandb_mode == "online" else a.wandb_mode,
                       a.wandb_project, out.name, meta, out)
     print(f"dial: {len(dial.layers)} attention projections at rank {RANK}, "
-          f"{sum(p.numel() for p in params):,} trainable weights; route {a.route}; window {window}; "
+          f"{sum(p.numel() for p in params):,} trainable weights; "
+          f"{f'preference route, beta {a.dpo_beta}, {len(prefs)} preferences' if dpo else f'route {a.route}'}; window {window}; "
           f"dial on from step {dial_from}; pairs and weights {meta['pairs']}; {len(seeds)} seeds; "
           f"closeness on {a.closeness_batch} of {len(cache)} cached states a step, weight {a.closeness_weight}",
           flush=True)
@@ -1061,20 +1191,35 @@ def train(a: argparse.Namespace) -> dict:
     skipped = 0
     t0 = time.time()
     for step in range(1, a.steps + 1):
-        pa, pb, _ = rng.choices(pairs, weights=weights)[0]
-        seed = rng.choice(seeds)
+        if dpo:
+            pref = rng.choice(prefs)
+            pa, pb, seed = pref["a"], pref["b"], pref["seed"]
+        else:
+            pa, pb, _ = rng.choices(pairs, weights=weights)[0]
+            seed = rng.choice(seeds)
         k = rng.randrange(window[0], window[1])
         batch = rng.sample(cache, min(a.closeness_batch, len(cache)))
         sampler.set_pair(pa, pb)
-        x = sampler.start(seed)
+        x = None if dpo else sampler.start(seed)
         at = sampler.alpha(k)
         opt.zero_grad(set_to_none=True)
         if step == 1:
             mem.mark("before_task")
             mem.reset_peak()
 
-        # The task term: the reward's gradient (gradient route) or the denoising loss on a kept draw.
-        if a.route == "gradient":
+        # The task term: the reward's gradient (gradient route), the denoising loss on a kept draw, or the preference
+        # loss (its backward runs inside dpo_backward, one latent at a time).
+        if dpo:
+            device = next(sampler.unet.parameters()).device
+            w_lat = pref["winner_latent"].to(device)
+            noise = torch.randn(w_lat.shape, generator=torch.Generator().manual_seed(a.seed * 1_000_000 + step))
+            noise = noise.to(device, torch.float32)
+            before_dpo = grad_snapshot(params)
+            info = dpo_backward(sampler, dial, params, w_lat, pref["loser_latent"].to(device), k, noise, a.dpo_beta)
+            info["n_bodies"] = 2
+            score = info["implicit_acc"]
+            task_loss = info["loss"]
+        elif a.route == "gradient":
             x = sampler.rollout(x, 0, k, dial, dial_from, 1.0)
             dial.set_strength(1.0)
             eps = sampler.guided_eps(x, k)
@@ -1094,9 +1239,9 @@ def train(a: argparse.Namespace) -> dict:
             if float(score) == 0:
                 skipped += 1
         task_value = float(task_loss.detach()) if torch.is_tensor(task_loss) else float(task_loss)
-        task_has_graph = torch.is_tensor(task_loss) and task_loss.requires_grad
-        before = grad_snapshot(params)
-        if task_has_graph:
+        task_has_graph = dpo or (torch.is_tensor(task_loss) and task_loss.requires_grad)
+        before = before_dpo if dpo else grad_snapshot(params)
+        if task_has_graph and not dpo:
             task_loss.backward()
         task_grad = grad_norm_since(params, before)
         if step == 1:
@@ -1156,11 +1301,16 @@ def train(a: argparse.Namespace) -> dict:
                "closeness_term": term, "closeness_grad_norm": close_grad, "closeness_share": share,
                "closeness_grad_scale": grad_scale,
                "grad_norm": gnorm, "seconds": round(time.time() - t0, 2)}
+        if dpo:
+            row["dpo"] = {key_: info[key_] for key_ in ("loss", "inside", "implicit_acc", "coef", "dial_w", "dial_l",
+                                                        "ref_w", "ref_l", "grad_scale")}
+            row["preference"] = {"winner": pref["winner"], "loser": pref["loser"]}
         log.write(json.dumps(row) + "\n")
         log.flush()
-        tracker.log({f"reward/pair/{slug_of(pa, pb)}": value, "reward/all": value, "train/task_loss": task_value,
+        tag = "dpo_implicit_acc" if dpo else "reward"
+        tracker.log({f"{tag}/pair/{slug_of(pa, pb)}": value, f"{tag}/all": value, "train/task_loss": task_value,
                      "train/drift": drift, "train/closeness_share": share, "train/grad_norm": gnorm,
-                     "train/k": k}, step)
+                     "train/k": k, **({"dpo/inside": info["inside"], "dpo/loss": info["loss"]} if dpo else {})}, step)
         if step % a.log_every == 0 or step <= 2:
             print(f"step {step}/{a.steps} {pa} and {pb} seed {seed} k {k}: reward {value:.4f} "
                   f"(grad {task_grad:.3g}); closeness on {len(batch)} cached states: drift {drift:.3g}, "
@@ -1188,6 +1338,8 @@ def train(a: argparse.Namespace) -> dict:
         print(f"  {k:28s} {v['n']:4d}  {v['mean']:+.4f}  {v['spread']:.4f}")
     print(f"  {'all':28s} {len(every):4d}  {statistics.fmean(every):+.4f}  "
           f"{statistics.pstdev(every) if len(every) > 1 else 0.0:.4f}")
+    if dpo:
+        meta["reward_per_pair_is"] = "the preference route's implicit accuracy: 1 when the dial prefers the winner more than the frozen U-Net does"
     summary = {**meta, "skipped_draws": skipped, "reward_per_pair": per_pair,
                "reward_mean": statistics.fmean(every),
                "reward_spread": statistics.pstdev(every) if len(every) > 1 else 0.0,
@@ -1360,6 +1512,11 @@ def main(argv=None):
                    help=f"run folder; cluster runs use {PAPER2_DATASETS}/<run-name>")
     t.add_argument("--dry-run", action="store_true", help="stand-in CO3, reward and pairs, CPU, 2 steps")
     t.add_argument("--route", choices=("gradient", "kept"), default="gradient")
+    t.add_argument("--objective", choices=("reward", "dpo"), default="reward",
+                   help="reward: the --route and --reward above; dpo: the preference route from --preferences (no judge)")
+    t.add_argument("--preferences", type=Path, default=None,
+                   help="--objective dpo: preferences.jsonl from paper2_pick_sheets.py settle")
+    t.add_argument("--dpo-beta", type=float, default=DPO_BETA, help="--objective dpo: Diffusion-DPO's beta")
     t.add_argument("--reward", choices=("clip", "imagenet", "dac", "vlm", "trained"), default="clip",
                    help="the judge: the gradient route needs clip, imagenet or trained; the kept route takes any "
                         "crop judge")
