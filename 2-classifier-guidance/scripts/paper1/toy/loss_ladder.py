@@ -281,7 +281,7 @@ class FeatDisc(nn.Module):
 
 def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pixel_w=None, p_mean=None, init=None,
                   reward_weight=None, adv_weight=None, log="", r1_every=None, r1_head_only=False, disc_experts=3,
-                  r1_chunk=None):
+                  r1_chunk=None, width=None, ema_decay=None):
     """Method A's train_delta (same seed, optimiser, batch, held-out rule) with one option set:
       pixel_w        (len(j), 1, H, H) per-pixel weights on the squared error (L1)
       p_mean         the training log-sigma mean (L2)
@@ -290,10 +290,13 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
       adv_weight     the adversarial term's weight beside the denoising loss, with a FeatDisc trained alongside and EMA weights (L4)
       r1_every, r1_head_only, disc_experts   L4c's cheaper discriminator: R1 every r1_every updates (None: L4_R1_EVERY), R1 with
                      the experts' features detached, the discriminator reading the first disc_experts experts (3: all, as L4)
-    Returns (states {"best", "final"} (EMA weights when adv_weight is set, plus "raw_final"), info)."""
+      width          the delta network's base width (None: Delta's default, 64); used by stack.py's wider steps
+      ema_decay      an EMA of the weights at this decay even without the adversarial term, the held-out choice and the final
+                     state taken on the EMA weights (None: EMA only with adv_weight, at L4_EMA, as before); used by stack.py
+    Returns (states {"best", "final"} (EMA weights when adv_weight or ema_decay is set, plus "raw_final"), info)."""
     red, blue, empty = w.nets
     torch.manual_seed(seed)
-    model = st.Delta().to(DEV)
+    model = (st.Delta() if width is None else st.Delta(width)).to(DEV)
     if init is not None:
         model.load_state_dict(init)
     opt = torch.optim.Adam(model.parameters(), lr=lr, betas=(0.9, 0.99))
@@ -301,8 +304,10 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
     PW = pixel_w[idx].to(DEV) if pixel_w is not None else None
     val_loss = make_val_loss(w)
     adv = adv_weight is not None
-    ema = copy.deepcopy(model).requires_grad_(False) if adv else None
-    judged = ema if adv else model
+    use_ema = adv or ema_decay is not None
+    decay = L4_EMA if ema_decay is None else ema_decay
+    ema = copy.deepcopy(model).requires_grad_(False) if use_ema else None
+    judged = ema if use_ema else model
     if adv:
         disc = FeatDisc(w.nets, experts=disc_experts).to(DEV)
         r1e = L4_R1_EVERY if r1_every is None else r1_every
@@ -377,10 +382,10 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
         opt.zero_grad(set_to_none=True)
         loss.backward()
         opt.step()
-        if adv:
+        if use_ema:
             with torch.no_grad():
                 for pe, pm in zip(ema.parameters(), model.parameters()):
-                    pe.lerp_(pm, 1 - L4_EMA)
+                    pe.lerp_(pm, 1 - decay)
         if u % val_every == 0 or u == updates:
             vl = val_loss(judged)
             curve.append((u, float(loss.detach()), vl))
@@ -389,7 +394,7 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
             if vl < best[0]:
                 best = (vl, u, {kk: v.clone() for kk, v in judged.state_dict().items()})
     states = {"best": best[2], "final": {kk: v.clone() for kk, v in judged.state_dict().items()}}
-    if adv:
+    if use_ema:
         states["raw_final"] = {kk: v.clone() for kk, v in model.state_dict().items()}
     info = {"best_update": best[1], "best_val_loss": best[0], "final_val_loss": curve[-1][2], "curve": curve}
     if extra:
