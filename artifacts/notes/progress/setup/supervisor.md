@@ -417,6 +417,20 @@ Reads: the combined candidate beats the paste by 22 seeds, beyond the spread, at
 
 2026-11-29 10:55 UTC, Paper 1, why the candidate loses at 2 objects per colour, seen on the pictures (8 seeds where the paste is right and the candidate is not; contact sheet in the session scratchpad): the candidate drops an object (seeds 20053, 20051: one red object missing) or repaints a small object the other colour (20065, 20021: a small red object comes out blue), while the paste keeps each expert's objects whole. Decided by best expected result: (1) an automatic count read (red and blue objects counted from pixels), its settings tuned on the real scenes and half the method pictures and its agreement measured against the 460 settled blind calls on the other half, so a count-aware read exists before any more blind calls; (2) Method A gated to a band around where red and blue meet, the experts' own objects everywhere else, at sampling time with no retraining, read on the same 626 touching seeds with the contact read and the validated count read. A builder runs both.
 
+2026-11-29 11:10 UTC, Paper 1, the owner: "stack them on the toy, taking the best of all; wider network, more training data, better architecture and good loss functions; do everything we can for paper 1 on the toy." **The best-of stack**, built cumulatively so each layer's share of the gain is measured, on the harder toy (32 by 32, occlusion with depth order; bars unchanged: works at a clean touching share of at least 0.8 and 0.5 above the neural plain sum, 256 shared evaluation seeds), each step read plain and with the corrector (20 steps at 0.05 sigma squared). Choices that need tuning are made on tuning seeds, never on the evaluation seeds.
+
+| Step | Adds to the step before | Prediction, plain / with the corrector |
+|---|---|---|
+| S0 | Method A at 4,096 scenes, 5,000 updates (exists: 0.547 / 0.859) | |
+| S1 | width doubled | 0.60 to 0.70 / 0.85 to 0.92 |
+| S2 | every training scene (118,551) | 0.62 to 0.75 / 0.86 to 0.93 |
+| S3 | three times the updates | 0.68 to 0.80 / 0.88 to 0.95 |
+| S4 | EMA of the weights | within 0.03 of S3 |
+| S5 | adversarial training at weight 0.03 | 0.78 to 0.90 / 0.93 to 0.98 |
+| S6 | reward fine-tune on top, with a no-reward fine-tune as its control | at least the control's share; control within 0.03 of S5 or above |
+
+The prediction for the whole stack: works on the plain sampler (at least 0.8) and at least 0.95 with the corrector. Left out, with the measured reason: the guidance head and a vision transformer (neither beat Method A's network on the toy), the noise shift (lowered the share), contact weighting (no gain beyond noise). The same stack is also run on the squares toy at 1,024 scenes as a cross-check, where Method A already reads 0.891 / 0.996. A builder runs it on bigbatch.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
