@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: blind test inconclusive; contact gate closed (shared noise makes the band swallow objects); repeated correction and presence loss next",
-    "Paper 2: literature review saved; VQAScore judge test and identity-lock timing running; early-window dial retrain and broadened judge pool running",
+    "Paper 2: VQAScore fails (best 137 of 240, bar 200); distillation from Claude labels goes ahead; early-window retrain and identity-lock timing running",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
