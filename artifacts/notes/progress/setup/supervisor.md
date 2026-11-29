@@ -520,6 +520,18 @@ Owner-only: an Anthropic API key usable from cluster jobs, needed only for onlin
 
 2026-11-29 17:45 UTC (cluster clock), Paper 2, **the second identity-dial blind sheet is ready for reviewers.** It copies step 6 of the first test (`p2-dial-first-commands.sh`) and changes only the dial: the early-window dial at 1,000 updates (`paper2-early-window-train-u1000/ckpt-500/dial.pt`, steps 6 to 16, rank 4, weight norm 4.246061), with a random dial of the same norm and window built the same way (`paper2_identity_dial.py random --like <dial> --seed 0`, at `paper2-early-window-identity-test/random-dial/dial.pt`). The test and ceiling pairs, seeds 13001 to 13003, strength 1 and the sampler are unchanged. 240 pictures: CO3, the dial and the random dial on the test pairs, and CO3 and the dial on the ceiling pairs, each row drawn in its own process. The kept judge called all 240. Sheet: `/datasets/mmolefe/poe_repair_min/paper2/paper2-early-window-identity-test/blind/sheet/`, built with shuffle seed 3102 and rules version 4. `paper2_sheets.py check` passed with 0 leaks, and `rules.txt` is byte-identical to the first test's. One difference from the first test: every row drew on a bigbatch RTX 3090 (`co3` python), not the Blackwell card on mscluster110 (`co3_bw`). The rows within this test match each other, but CO3's pictures are not the first test's pictures. Job 97621 (`2-classifier-guidance/scripts/paper2/paper2_early_window_identity_test.sbatch`, commit 65ae8b12) ran on mscluster59 for 3.37 GPU-hours. Next step for the supervisor: reviewers call the sheet. Then step 8 reads it with `paper2_first_read.py read`, pointed at this folder and plan 03's bars, unchanged.
 
+2026-11-29 18:35 UTC (cluster clock), Paper 2, **the early-window identity dial's blind test answers no** (read with `paper2_first_read.py read`, plan 03's bars unchanged; verdict at `/datasets/mmolefe/poe_repair_min/paper2/paper2-early-window-identity-read/verdict.json`). The dial at 1,000 updates (steps 6 to 16, rank 4, weight norm 4.246) against CO3 alone and a random dial of equal norm, 48 pictures a row, same pairs and seeds as the first test, rules version 4, drawn on a bigbatch RTX 3090 (job 97621, 3.37 GPU hours). Two reviewers of eight agents each agreed on 203 of 240 pages (0.85); a third settled the 37 splits (calls in `2-classifier-guidance/data/paper2/early-window-result/`, git-ignored).
+
+| Row | Two clear (of 48) | Borrowed part | Hybrid |
+|---|---|---|---|
+| CO3 on the test pairs | 26 (0.542) | 5 | 6 |
+| the dial on the test pairs | 22 (0.458) | 8 | 6 |
+| random dial of equal norm | 27 (0.563) | 6 | 5 |
+| CO3 on the ceiling pairs | 22 (0.458) | 0 | 14 |
+| the dial on the ceiling pairs | 22 (0.458) | 1 | 13 |
+
+Two-clear lead of the dial over CO3: -0.083 (yes at 0.2 or more, no at 0.05 or less); McNemar 3 up and 7 down, one-sided p 0.945; sign test over pairs 2 up, 6 down, 8 tied. **Reading:** the early window made the dial move pictures (median 10.8 grey levels) but not toward two clear animals; a random dial of the same size does as well as CO3, and the dial does slightly worse, mostly by borrowing parts. The judge the dial was trained against disagrees with the blind calls on 0.556 of test pictures (bar: at most 1 in 10), so the reward pointed the dial at what that judge likes, not at two clear animals. **Decided:** the reward-gradient identity dial is closed until a judge that agrees with the blind calls exists (the distilled judge, queue item P2-c), and the next identity attempt is the preference route (Diffusion-DPO on reviewer pairwise picks, P2-e), which needs no differentiable judge.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
