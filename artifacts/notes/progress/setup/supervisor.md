@@ -573,6 +573,8 @@ If either bar fails, the route stops there and the result is reported. The pilot
 | P1-n | auxiliary head predicting each colour's object-centre map | shared bar | queued |
 | P1-o | 8 particles per seed resampled by the count read where counts are set, compared against the paste given the same best of 8 | counts right at least 340 for Method A and beats the paste's best of 8 by more than 12 seeds | queued |
 
+2026-11-29 20:10 UTC (cluster clock), Paper 1, P1-c follow-up: the presence builder had queued a full training run with the term at weight 0.1 (job 97695) and a tune run at weight 0 (97696). **Decided:** 97695 cancelled while pending, by the 19:35 decision that the term does not go to full training; 97696 kept, because the same tune recipe without the term shows whether the falls at weights 0.1, 1 and 10 come from the term or from the shorter tuning recipe. If weight 0 also falls below the candidate, the closing reason is restated as "not shown to help", not "harms". The four held Paper 1 jobs were released at 19:48 once all six preference-pilot renders had started.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
