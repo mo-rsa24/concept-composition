@@ -21,8 +21,8 @@ Judges:
   body      per-body logistic head (A, B, MIXED, OTHER) on crop features crossed with the two asked
             names, trained with the A/B swap; page kind derived from the predicted boxed calls by
             rules v4's numbered order. Cannot see unboxed bodies or borrowed-part flags.
-  page      direct two-clear logistic head on whole-picture features crossed with the names plus a
-            summary of the boxes (count, each box's similarity to A and to B, area).
+  page      direct two-clear logistic head on a low-dimensional page summary: whole-picture CLIP similarity
+            to each name, box count, boxes nearer A or B, and the four largest boxes (similarity to A and B, area).
   stacked   page head that also takes the body head's (inner, out-of-fold) per-body probabilities,
             sorted, as features.
 The bar (fixed elsewhere, not here): at most 1 in 10 two-clear disagreement on held-out pictures.
@@ -200,9 +200,9 @@ class Data:
         order = np.argsort(-areas)[:MAX_BOXES] if len(areas) else []
         for k, j in enumerate(order):
             summ[4 * k: 4 * k + 4] = [1.0, sa[j], sb[j], areas[j]]
-        # symmetric in A and B: products with both names, plus their sum and absolute difference
-        sym = np.concatenate([cf * (ta + tb), np.abs(cf * (ta - tb))])
-        parts = [sym, df, [cf @ ta, cf @ tb, len(cb)], summ]
+        # Only the low-dimensional summary: on one pair-grouped 5-fold split of the 300 stage-1 labels, adding the
+        # whole-picture CLIP or DINOv2 vectors raised two-clear disagreement from 0.32 to 0.34-0.48 (too few labels).
+        parts = [[cf @ ta, cf @ tb, len(cb), (sa > sb).sum(), (sb > sa).sum()], summ]
         if body_probs is not None:
             parts.append(body_probs)
         return np.concatenate([np.atleast_1d(np.asarray(p, dtype=float)) for p in parts])
@@ -384,8 +384,8 @@ def main(argv=None) -> int:
     c.add_argument("--features", required=True); c.add_argument("--labels", required=True)
     c.add_argument("--out", required=True); c.add_argument("--sizes", default="75,150,225,300")
     c.add_argument("--repeats", type=int, default=10); c.add_argument("--seed", type=int, default=11)
-    c.add_argument("--C-body", dest="C_body", type=float, default=0.05)
-    c.add_argument("--C-page", dest="C_page", type=float, default=0.05)
+    c.add_argument("--C-body", dest="C_body", type=float, default=0.02)
+    c.add_argument("--C-page", dest="C_page", type=float, default=0.01)
     a = p.parse_args(argv)
     return {"features": cmd_features, "curve": cmd_curve}[a.cmd](a)
 
