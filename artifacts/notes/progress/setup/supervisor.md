@@ -581,6 +581,8 @@ If either bar fails, the route stops there and the result is reported. The pilot
 
 2026-11-29 21:20 UTC (cluster clock), Paper 2, preference-route pilot: **the picks pass the pilot's pick bar.** The six render jobs (97665 to 97670) took 40 to 56 minutes each, and the sheet job (97671) built 202 pages with a clean leak check (0 of 115 strings found). One reviewer of seven agents picked every page: left 76, right 52, tie 74, so the non-tie share is 128 of 202 = 0.634 against the bar of at least 0.5. A second reviewer of two agents re-picked the 40 overlap pages: the same pick on 33, a tie against a pick on 7, the opposite pick on none (same share 0.825, reported, no bar). Settled preferences: 128 in `/datasets/mmolefe/poe_repair_min/paper2/paper2-preference-pilot/picks-sheet/picks/preferences.jsonl` (picks in `2-classifier-guidance/data/paper2/preference-pilot/`, git-ignored). Training submitted as job 97766 on `biggpu` (the script needs more than a 3090's 24 GB; no biggpu node is free, so it waits); its pixel read against the pilot bar of a median change above 10 grey levels follows in the same job.
 
+2026-11-29 21:05 UTC (cluster clock), queue: the presence weight-0 control on `batch` (97762) ran out of GPU memory two minutes into training on a 12 GB RTX 3060; the presence builder had already submitted the same control on bigbatch (97763, running). `batch` is therefore for Paper 1 sampling, reads and toy runs only, recorded in environment/hpc/nodes.md. Running now on bigbatch: width 384 (2 h 10 min in), high noise and self-attention (27 min in), the weight-0 control, toy step S6, and the last distilled-judge pool job; toy step S1b finished.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
