@@ -21,6 +21,12 @@ digits) drawn from the shuffle seed, not derived from the path: with no digit it
 and with no vowel it cannot spell a row or source word such as own, box or old. A picture that is not
 1024 by 1024 stops the build.
 
+With --bodies (a bodies.json from the body counter, keyed by each picture's path as the list writes it), each page
+also carries the counter's boxes, drawn in the order bodies.json lists them and numbered 1, 2, 3 in large type, so a
+reviewer names the species body by body. The template then has the columns name, kind, bodies, note (bodies such as
+"1:A 2:B"), rules.txt is the rubric followed by BODIES_INSTRUCTION, the key records each page's boxes under the
+numbers drawn, and images/ stays the picture alone. A picture missing from bodies.json stops the build.
+
 `check` searches every file under sheet/ (a text file's every byte, a PNG's every chunk but its
 compressed pixels), and every file name, for what would unblind it: each picture's source folders
 (the last three) and file name, and the values of the identifying columns (IDENTIFYING_COLUMNS: pair,
@@ -124,6 +130,18 @@ V4_BODIES = ("Count as a body only an animal you can name at a glance and that i
              "to the asked animals; skip tiny, blurred, distant or half-seen shapes, shadows, statues, toys and pictures\n"
              "within the picture. A body that is a different species from both asked animals is OTHER even when it is a\n"
              "close relative (an eagle drawn for a condor, a coyote drawn for a fox).")
+# The per-body instruction a sheet built with --bodies adds after the rubric, for pages that carry the counter's
+# numbered boxes. The rubric itself is unchanged, so its version still names it.
+BODIES_INSTRUCTION = (
+    "\nNumbered boxes. Each page shows the body counter's boxes, numbered 1, 2, 3 and so on. For every numbered box,\n"
+    "write what the main subject inside it is: A (the first asked subject), B (the second asked subject), MIXED (one\n"
+    "body whose shape joins the two) or OTHER (neither asked subject, or nothing you would count as a body). Decide by\n"
+    "the shape rules above. Write these in the bodies column as number:call pairs separated by spaces, for example\n"
+    "\"1:A 2:B\" or \"1:MIXED\". A box drawn around two subjects is called by the larger one, with a note saying so.\n"
+    "If a subject you would count as a body under the rules above has no box, add it as \"unboxed:A\", \"unboxed:B\",\n"
+    "\"unboxed:MIXED\" or \"unboxed:OTHER\", once per such subject. A page with no boxes and no body leaves bodies\n"
+    "empty. Call the page's kind from all the bodies you counted, boxed or not.\n"
+)
 RULES_VERSION = 4   # what build writes unless told otherwise
 RULES_VERSIONS = (1, 2, 3, 4)
 
@@ -150,6 +168,30 @@ def rules_text(version: int = RULES_VERSION) -> str:
     raise SystemExit(f"no rubric version {version}; versions {', '.join(map(str, RULES_VERSIONS))} exist")
 
 
+def sheet_rules(version: int, with_bodies: bool) -> str:
+    """rules.txt as build writes it: the rubric, and the per-body instruction when the pages carry numbered boxes."""
+    return rules_text(version) + (BODIES_INSTRUCTION if with_bodies else "")
+
+
+BOX_COLOURS = [(255, 220, 0), (0, 230, 255), (255, 60, 220), (90, 255, 60), (255, 140, 0), (255, 50, 50)]
+
+
+def draw_boxes(page: Image.Image, boxes: list[list[int]], top: int) -> None:
+    """Each box on the page (the picture starts `top` pixels down), numbered from 1 in large type on a dark tag."""
+    d = ImageDraw.Draw(page)
+    tag_font = font(64)
+    for j, (x0, y0, x1, y1) in enumerate(boxes):
+        colour = BOX_COLOURS[j % len(BOX_COLOURS)]
+        d.rectangle([x0, y0 + top, x1, y1 + top], outline=colour, width=6)
+        label = str(j + 1)
+        l, t, r, b = d.textbbox((0, 0), label, font=tag_font)
+        w, h = r - l + 24, b - t + 20
+        tx = min(max(x0, 0), SIZE - w)
+        ty = min(max(y0, 0), SIZE - h) + top
+        d.rectangle([tx, ty, tx + w, ty + h], fill=(0, 0, 0), outline=colour, width=4)
+        d.text((tx + 12 - l, ty + 10 - t), label, fill=colour, font=tag_font)
+
+
 def build(a: argparse.Namespace) -> dict:
     rows = read_list(a.pictures)
     clash = [c for c in RESERVED_FIELDS if rows and c in rows[0]]
@@ -159,6 +201,13 @@ def build(a: argparse.Namespace) -> dict:
     sheet, keydir = Path(a.out) / "sheet", Path(a.out) / "key"
     if sheet.exists() and any(sheet.iterdir()):
         raise SystemExit(f"{sheet} is not empty; build each batch into a new folder")
+    bodies = None
+    if getattr(a, "bodies", None):
+        from paper2_common import load_bodies
+        bodies = load_bodies(a.bodies)
+        missing = [r["picture"] for r in rows if r["picture"] not in bodies]
+        if missing:
+            raise SystemExit(f"{len(missing)} pictures have no entry in {a.bodies}, for example {missing[:2]}")
     bad = []
     for r in rows:
         with Image.open(r["picture"]) as im:
@@ -187,8 +236,12 @@ def build(a: argparse.Namespace) -> dict:
         d = ImageDraw.Draw(page)
         d.text((20, 14), asked_line(r["a"], r["b"]), fill="black", font=big)
         d.text((SIZE - 20, BAND - 30), name, fill=(120, 120, 120), font=small, anchor="ra")
+        if bodies is not None:
+            draw_boxes(page, bodies[r["picture"]], BAND)
         page.save(sheet / "pages" / f"{name}.png")
         key[name] = {**{k: v for k, v in r.items() if k != "picture"}, "picture_path": r["picture"]}
+        if bodies is not None:
+            key[name]["boxes"] = {str(j + 1): b for j, b in enumerate(bodies[r["picture"]])}
         listed.append((name, asked_line(r["a"], r["b"])[len("Asked: "):]))
 
     with open(sheet / "sheet.csv", "w", newline="") as f:
@@ -197,10 +250,15 @@ def build(a: argparse.Namespace) -> dict:
         w.writerows(listed)
     with open(sheet / "calls-template.csv", "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["name", "kind", "note"])
-        w.writerows([(n, "", "") for n, _ in listed])
-    (sheet / "rules.txt").write_text(rules_text(a.rules_version))
+        if bodies is None:
+            w.writerow(["name", "kind", "note"])
+            w.writerows([(n, "", "") for n, _ in listed])
+        else:
+            w.writerow(["name", "kind", "bodies", "note"])
+            w.writerows([(n, "", "", "") for n, _ in listed])
+    (sheet / "rules.txt").write_text(sheet_rules(a.rules_version, bodies is not None))
     (keydir / "key.json").write_text(json.dumps({"seed": a.seed, "rules_version": a.rules_version,
+                                                 "numbered_boxes": bodies is not None,
                                                  "list": str(Path(a.pictures).resolve()),
                                                  "pictures": key}, indent=1))
     summary = {"pages": len(names), "sheet": str(sheet), "key": str(keydir / "key.json"), "seed": a.seed}
@@ -270,8 +328,10 @@ def check(a: argparse.Namespace) -> int:
     files = sorted(p for p in sheet.rglob("*") if p.is_file())
     rules = sheet / "rules.txt"
     version = int(key.get("rules_version", 1))      # a key with no version (batch-01) was built with version 1
-    if not rules.exists() or rules.read_text() != rules_text(version):
-        hits.append(f"rules.txt: is not exactly the rubric, version {version}")
+    numbered = bool(key.get("numbered_boxes", False))
+    if not rules.exists() or rules.read_text() != sheet_rules(version, numbered):
+        hits.append(f"rules.txt: is not exactly the rubric, version {version}"
+                    + (", with the numbered-box instruction" if numbered else ""))
     searched = [p for p in files if p != rules]
     for p in searched:
         data = searchable_bytes(p)
@@ -309,6 +369,8 @@ def main(argv=None):
     b.add_argument("--seed", type=int, required=True, help="the shuffle and the neutral names")
     b.add_argument("--rules-version", type=int, choices=RULES_VERSIONS, default=RULES_VERSION,
                    help="the reviewers' rubric written as rules.txt and recorded in key.json")
+    b.add_argument("--bodies", type=Path, default=None,
+                   help="bodies.json from the body counter: draw each picture's boxes, numbered from 1, on its page")
     b.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("check")
     c.add_argument("--out", type=Path, required=True)

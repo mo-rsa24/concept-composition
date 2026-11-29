@@ -329,3 +329,51 @@ def test_the_default_sheet_is_v4_and_checks(tmp_path):
     assert json.loads((out / "key/key.json").read_text())["rules_version"] == 4
     assert sheets.V4_BODIES in (out / "sheet/rules.txt").read_text()
     assert sheets.main(["check", "--out", str(out)]) == 0
+
+
+def write_bodies(tmp_path, lst, boxes_per_picture):
+    rows = list(csv.DictReader(open(lst)))
+    path = tmp_path / "bodies.json"
+    path.write_text(json.dumps({"pictures": {r["picture"]: {"n": len(b), "boxes": [{"box": x, "confidence": 0.5} for x in b]}
+                                             for r, b in zip(rows, boxes_per_picture)}}))
+    return path
+
+
+def test_a_sheet_with_numbered_boxes_checks_and_records_the_boxes(tmp_path):
+    lst = make_list(tmp_path, n=3)
+    boxes = [[[10, 20, 400, 500], [500, 100, 1000, 900]], [], [[0, 0, 1024, 1024]]]
+    bodies = write_bodies(tmp_path, lst, boxes)
+    out = tmp_path / "blind"
+    sheets.main(["build", "--pictures", str(lst), "--seed", "4", "--bodies", str(bodies), "--out", str(out)])
+    assert sheets.main(["check", "--out", str(out)]) == 0
+    head = next(csv.reader(open(out / "sheet" / "calls-template.csv")))
+    assert head == ["name", "kind", "bodies", "note"]
+    rules = (out / "sheet" / "rules.txt").read_text()
+    assert rules == sheets.rules_text(4) + sheets.BODIES_INSTRUCTION
+    key = json.loads((out / "key" / "key.json").read_text())
+    assert key["numbered_boxes"] is True
+    by_path = {e["picture_path"]: e["boxes"] for e in key["pictures"].values()}
+    rows = list(csv.DictReader(open(lst)))
+    assert by_path[rows[0]["picture"]] == {"1": [10, 20, 400, 500], "2": [500, 100, 1000, 900]}
+    assert by_path[rows[1]["picture"]] == {}
+    # the page differs from the plain picture where a box is drawn; images/ stays the picture alone
+    name = next(n for n, e in key["pictures"].items() if e["picture_path"] == rows[0]["picture"])
+    page = Image.open(out / "sheet" / "pages" / f"{name}.png").convert("RGB")
+    plain = Image.open(out / "sheet" / "images" / f"{name}.png").convert("RGB")
+    assert page.getpixel((10, 300 + sheets.BAND)) != plain.getpixel((10, 300))
+    assert plain.getpixel((10, 300)) == Image.open(rows[0]["picture"]).convert("RGB").getpixel((10, 300))
+
+
+def test_a_plain_sheet_fails_the_check_with_the_box_instruction_added(tmp_path):
+    lst = make_list(tmp_path, n=2)
+    out = tmp_path / "blind"
+    sheets.main(["build", "--pictures", str(lst), "--seed", "4", "--out", str(out)])
+    (out / "sheet" / "rules.txt").write_text(sheets.rules_text(4) + sheets.BODIES_INSTRUCTION)
+    assert sheets.main(["check", "--out", str(out)]) == 1
+
+
+def test_a_picture_missing_from_bodies_stops_the_build(tmp_path):
+    lst = make_list(tmp_path, n=2)
+    bodies = write_bodies(tmp_path, lst, [[[0, 0, 500, 500]]])
+    with pytest.raises(SystemExit):
+        sheets.main(["build", "--pictures", str(lst), "--seed", "4", "--bodies", str(bodies), "--out", str(tmp_path / "b")])
