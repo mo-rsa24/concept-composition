@@ -87,6 +87,13 @@ number is drawn, and the training loop runs the same operations in the same orde
   has the discriminator read red's and blue's features only. Left out, both are L4 as above.
   The weight is chosen between ADV_WEIGHTS on tuning seeds with the final averaged delta (paper1_tuning_clean.py), as on the toy.
 
+Contact-gated sampling (sample --gate-band W; off by default, and then the sample path is the lines it always was). Method A's
+D_new only inside a band where the red and blue objects meet, the region sampler (paper1_sample.region_denoiser) everywhere else:
+D = (1 - g) D_region + g D_new. The region sampler's masks are each lone sample's dilated object mask at the seed
+(paper1_sample.object_masks on --red-dir and --blue-dir), with the overlap given to the object whose base sits lower under
+--gate-overlap lower (the default, as the lower-on-top paste row); g is the overlap of the two dilated masks before that, grown by W
+pixels (contact_gate). No new model: the masks come from the lone samples the paste is built from, and delta is the trained one.
+
 Usage (cluster, through paper1_gpu.sbatch; folders absolute or relative to /datasets/mmolefe/poe_repair_min/paper1/):
   python paper1_interaction.py train --run paper1-methodA-k384 --positives paper1-diag-pack-k384/k384-s1
   python paper1_interaction.py sample --run paper1-methodA-k384-rows --checkpoint paper1-methodA-k384/interaction.pt \
@@ -276,6 +283,50 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False):
         d_r, d_b, d_e = expert_guesses(nets, x, sv, labels)
         return combined(d_r, d_b, d_e, model(x, sv, count, d_r, d_b, d_e), scale)
     return denoise
+
+
+def contact_gate(mask_red, mask_blue, width):
+    """The gate for --gate-band: 1 inside the band where the red and blue objects meet, 0 elsewhere; (n, 1, 64, 64).
+
+    The band starts from paper1_sample.overlap_band, the overlap of the two lone samples' dilated object masks (before the lower
+    object is given the overlap), about 2 pixels wide at a contact, and is grown by `width` pixels in every direction (a square
+    max pool of side 2 width + 1). width 0 is the overlap itself. A seed whose lone samples do not meet has an empty gate."""
+    band = ps.overlap_band(mask_red, mask_blue)
+    if width > 0:
+        band = F.max_pool2d(band, 2 * width + 1, 1, width)
+    return (band > 0).float()
+
+
+def gated_denoiser(nets, model, k, n, mask_red, mask_blue, gate, zero_delta=False):
+    """--gate-band: Method A's D_new inside the gate, the region sampler's D everywhere else:
+
+        D = (1 - g) * [M_red D_red + M_blue D_blue + (1 - M_red - M_blue) D_empty] + g * [D_red + D_blue - D_empty + delta]
+
+    with M_red and M_blue the region sampler's masks (paper1_sample.region_denoiser, the same lone-sample object masks) and g the
+    contact gate. The three experts and delta are each called once per evaluation, with delta given the same inputs as ungated
+    Method A, so inside the gate the value is Method A's exactly and outside it the region sampler's exactly."""
+    labels = ps.one_hot(k, n)
+    count = torch.full((n,), k, device=DEV)
+    scale = 0.0 if zero_delta else 1.0
+
+    def denoise(x, s, step, second=False):
+        sv = s.expand(len(x))
+        d_r, d_b, d_e = expert_guesses(nets, x, sv, labels)
+        region = (mask_red * d_r + mask_blue * d_b + (1 - mask_red - mask_blue) * d_e).float()
+        joint = combined(d_r, d_b, d_e, model(x, sv, count, d_r, d_b, d_e), scale)
+        return (1 - gate) * region + gate * joint
+    return denoise
+
+
+def gate_masks(args, k, batch, empty):
+    """The region sampler's two masks and the contact gate for one batch, from the lone folders (see cmd_sample)."""
+    raw_r = ps.object_masks(args.red_dir, k, batch, empty)
+    raw_b = ps.object_masks(args.blue_dir, k, batch, empty)
+    m_r, m_b = raw_r, raw_b
+    if args.gate_overlap == "lower":
+        m_r, m_b = ps.lower_owns_overlap(raw_r, raw_b, ps.object_bases(args.red_dir, k, batch, empty),
+                                         ps.object_bases(args.blue_dir, k, batch, empty))
+    return m_r, m_b, contact_gate(raw_r, raw_b, args.gate_band)
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -641,11 +692,23 @@ def cmd_sample(args):
         model, record = InteractionNet().to(DEV).eval().requires_grad_(False), {"update": None, "width": WIDTH}
     t = ps.sigmas()
     counts = ps.parse_counts(args.counts)
+    gated = args.gate_band is not None
+    if gated:
+        if args.gate_band < 0:
+            raise SystemExit("--gate-band must be 0 or more pixels")
+        ps.check_blue_offset(args.blue_dir, 0)
+        empty = ps.load_mean_empty(args.mean_empty)
+        gate_share = []
     pictures, begin = 0, time.time()
     for k in counts:
         for batch in ps.batches(ps.seeds_for(args, k), args.batch):
             x, _ = ps.starting_noise(batch)
-            denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta)
+            if gated:
+                m_r, m_b, gate = gate_masks(args, k, batch, empty)
+                gate_share += gate.flatten(1).mean(1).tolist()
+                denoise = gated_denoiser(nets, model, k, len(batch), m_r, m_b, gate, zero_delta=args.zero_delta)
+            else:
+                denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta)
             hook = corrector(denoise, batch, args.corrector_steps, args.corrector_size) if args.corrector_steps > 0 else None
             x = ps.heun(denoise, x, t, after_step=hook)
             ps.save(ps.to_uint8(encoder, x), folder / f"count-{k}", batch)
@@ -660,6 +723,10 @@ def cmd_sample(args):
                                    "denoiser_calls_per_picture": 2 * ps.STEPS - 1 + (ps.STEPS - 1) * args.corrector_steps,
                                    "seed_choice": {"seeds": args.seeds, "split": args.split, "set": args.set, "side": args.side,
                                                    "limit": args.limit},
+                                   **({"gate_band": args.gate_band, "gate_overlap": args.gate_overlap, "red_dir": args.red_dir,
+                                       "blue_dir": args.blue_dir, "mean_empty": args.mean_empty,
+                                       "gate_share_median": round(float(np.median(gate_share)), 5),
+                                       "seeds_with_empty_gate": sum(g == 0 for g in gate_share)} if gated else {}),
                                    "pictures": pictures, "seconds": round(seconds, 1),
                                    "seconds_per_picture": round(seconds / max(1, pictures), 4), "device": ps.device_name()})
 
@@ -713,6 +780,15 @@ def build_parser():
                    help="Langevin corrector steps after each Heun step above sigma 0 (default 0: no corrector)")
     p.add_argument("--corrector-size", type=float, default=CORRECTOR_SIZE,
                    help="corrector step as a fraction of sigma squared (default %(default)s)")
+    p.add_argument("--gate-band", type=int, default=None,
+                   help="contact-gated Method A: delta only inside the overlap of the two lone samples' dilated object masks, grown "
+                        "by this many pixels, and the region sampler elsewhere (default: off, Method A everywhere)")
+    p.add_argument("--gate-overlap", choices=("lower", "both"), default="lower",
+                   help="the region sampler's overlap rule outside the gate (default %(default)s: the lower object owns the overlap, "
+                        "as the lower-on-top paste row)")
+    p.add_argument("--red-dir", default=str(ps.PAPER1_ROOT / "paper1-first-lone-red"), help="the red lone run, for the gate's masks")
+    p.add_argument("--blue-dir", default=str(ps.PAPER1_ROOT / "paper1-first-lone-blue"))
+    p.add_argument("--mean-empty", default=str(ps.PAPER1_ROOT / "paper1-first-lone-red" / "mean-empty.pt"))
     return ap
 
 
