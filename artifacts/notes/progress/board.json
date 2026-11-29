@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: blind test vs paste inconclusive (96 vs 87); contact-gated A and count read queued; best-of stack on the harder toy; literature review on methods, networks and losses running",
+    "Paper 1: blind test inconclusive; with counts right, contact is tied (63 vs 59), so counts decide; literature review saved; contact-gated A, presence term and SuperDiff baseline next",
     "Paper 2: literature review saved; VQAScore judge test and identity-lock timing running; early-window dial retrain and broadened judge pool running",
     "Claude sessions moved to the cluster host job; the supervisor runs there unattended and sends the owner updates"
   ],
