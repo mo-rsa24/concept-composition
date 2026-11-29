@@ -80,7 +80,7 @@ flowchart TB
   X0["Detour: idea walk, 7 claims, paused"]:::detour -.-> P2
   X1["Detour: zoom-ladder, about 430k tokens"]:::detour -.-> P2
   X2["Detour: reading route and pictures, about 1.8M tokens"]:::detour -.-> P2
-  X3["Paper 1: counts are the bottleneck (299 right); batch partition approved, presence control running there; high-noise and self-attention runs next on bigbatch; width 384 training"]:::detour -.-> P2
+  X3["Paper 1: counts are the bottleneck (299 right); high-noise and self-attention runs training on bigbatch; width 384 training; batch partition for sampling and toys only (width 192 does not fit 12 GB)"]:::detour -.-> P2
   X4["Paper 2: preference pilot picks pass (128 of 202 non-tie, reviewers never opposite); pilot training queued on biggpu (97766); distilled-judge pool rendering"]:::detour -.-> P2
   X5["Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"]:::detour -.-> P2
   L1 ~~~ L2 ~~~ L3 ~~~ L4 ~~~ L5 ~~~ L6 ~~~ L7 ~~~ L8 ~~~ L9 ~~~ L10 ~~~ L11

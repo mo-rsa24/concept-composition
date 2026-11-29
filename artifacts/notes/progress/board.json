@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: counts are the bottleneck (299 right); batch partition approved, presence control running there; high-noise and self-attention runs next on bigbatch; width 384 training",
+    "Paper 1: counts are the bottleneck (299 right); high-noise and self-attention runs training on bigbatch; width 384 training; batch partition for sampling and toys only (width 192 does not fit 12 GB)",
     "Paper 2: preference pilot picks pass (128 of 202 non-tie, reviewers never opposite); pilot training queued on biggpu (97766); distilled-judge pool rendering",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
