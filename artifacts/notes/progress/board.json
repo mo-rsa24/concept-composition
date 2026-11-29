@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: blind test vs paste inconclusive (96 vs 87); contact-gated A and count read being built; best-of stack (width, all data, 3x updates, EMA, adversarial, reward) running on the harder toy",
-    "Paper 2: the dial acted too late (steps 40-50); early-window retrain and checks running; owner chose judge distillation from Claude calls if no candidate passes (pool rendering)",
+    "Paper 2: dial acted too late; early-window retrain and checks running; judge distillation pool broadened to mixed pairs with held-out categories; literature review on judges and reward training running",
     "Claude sessions moved to the cluster host job; the supervisor runs there unattended and sends the owner updates"
   ],
   "detours_join": "P2",
