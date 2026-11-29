@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: counts decide; toy stack S3 (15,000 updates) WORKS plain 0.840; width 384 and density-ratio teacher queued; aligned push with 5 corrector steps 56 of 626 (without 68; predicted 40-90), 20 steps queued",
+    "Paper 1: correction twice per step 572 of 626 (candidate 539, paste 517), counts unchanged so no blind test yet; toy stack S3 WORKS plain 0.840; SuperDiff 0; aligned push with corrector 56",
     "Paper 2: early-window dial passes the pixel bar at 1,000 updates (10.8 against 10); blind-test renders (97621) moved to the front of the queue. Identity decided by about step 10 (question 128); judges fail, distillation going",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
