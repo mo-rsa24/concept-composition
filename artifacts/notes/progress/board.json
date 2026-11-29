@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: blind test vs paste inconclusive (96 vs 87); contact-gated A and count read being built; best-of stack (width, all data, 3x updates, EMA, adversarial, reward) running on the harder toy",
-    "Paper 2: judge counts bodies but cannot name species (113 of 240); diagnosis of what Paper 2 gets wrong running; steering judge and toy CO3 ladder running",
+    "Paper 2: diagnosis: the dial acted only on steps 40-50 and barely changed pictures (0.3 grey levels); early-window retrain, species singles and judge best-of-seeds check running",
     "Claude sessions moved to the cluster host job; the supervisor runs there unattended and sends the owner updates"
   ],
   "detours_join": "P2",
