@@ -559,6 +559,8 @@ If either bar fails, the route stops there and the result is reported. The pilot
 
 2026-11-29 19:05 UTC (cluster clock), queue order: Paper 2's preference-route pilot renders (jobs 97665 to 97670, then the sheet job 97671) are the main remaining path for the identity dial. **Decided:** hold the four Paper 1 jobs queued ahead of them (97592 toy S1b, 97593 density-ratio teacher smoke, 97623 push with 20 corrector steps, 97655 toy S6) until all six pilot render jobs have started, then release them; nothing is cancelled and no settings change.
 
+2026-11-29 19:35 UTC (cluster clock), Paper 1, queue item P1-c closed: presence term at weight 10 (`paper1-methodA-presence-tune-w10/read/count-read.json`, 629 seeds): red meets blue 377, counts right 157, counts and contact right 121, mostly purple 23. The three weights fall in order as the term grows (red meets blue 483, 458, 377; counts right 218, 218, 157), all below the candidate (539, 295). **Decided:** the presence term does not go to full training; it costs contact and does not buy counts.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
