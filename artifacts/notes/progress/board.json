@@ -4,8 +4,8 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: CLEVR A width 192 521 vs paste 517 (within ~12-seed spread); combined candidate and adversarial run training; toy: guidance trained by denoising works (0.965 with corrector), CLEVR-head recipe fails (0.000)",
-    "Paper 2: dial inconclusive; owner delegated: a steering judge that agrees with blind calls is being built (bar: at most 1 in 10 disagreement); toy dial ladders running on both bases",
+    "Paper 1: CLEVR combined candidate 539 vs paste 517 (beyond ~12-seed spread); blind test running (460 pictures, 16 reviewer agents); adversarial loss hurt on CLEVR (471 vs 501), not stacked",
+    "Paper 2: dial inconclusive; toy reference ladder fails every stage; steering judge scoring and toy CO3 ladder relaunched",
     "Claude sessions moved to the cluster host job; the supervisor runs there unattended and sends the owner updates"
   ],
   "detours_join": "P2",
