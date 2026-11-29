@@ -6,7 +6,7 @@
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: blind test inconclusive; with counts right, contact is tied (63 vs 59), so counts decide; literature review saved; contact-gated A, presence term and SuperDiff baseline next",
     "Paper 2: literature review saved; VQAScore judge test and identity-lock timing running; early-window dial retrain and broadened judge pool running",
-    "Claude sessions moved to the cluster host job; the supervisor runs there unattended and sends the owner updates"
+    "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
   "steps": [
