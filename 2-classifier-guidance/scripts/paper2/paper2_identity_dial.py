@@ -1009,6 +1009,18 @@ def train(a: argparse.Namespace) -> dict:
                          "the dial would act at steps it never trained on")
 
     dial = attach_dial(sampler.unet, RANK)
+    init_from = None
+    if a.init_from is not None:
+        # Continue a dial: only its weights are restored. Checkpoints hold no optimiser state, so AdamW starts
+        # with fresh moments, and the run's step count, checkpoints and sample order start again from step 1.
+        saved = torch.load(str(a.init_from), map_location="cpu", weights_only=False)
+        if saved.get("rank", RANK) != RANK or list(saved.get("window") or []) != list(window):
+            raise SystemExit(f"{a.init_from} has rank {saved.get('rank')} and window {saved.get('window')}; this run "
+                             f"has rank {RANK} and window {list(window)}")
+        dial.load_state(saved["dial_state"])
+        init_from = {"ckpt": str(a.init_from), "step": saved.get("step"), "norm": saved.get("norm"),
+                     "restored": "dial weights only; optimiser state was not saved, so AdamW starts fresh"}
+        print(f"dial weights from {a.init_from} (step {saved.get('step')}, norm {saved.get('norm')})", flush=True)
     params = dial.parameters()
     for p in params:
         p.requires_grad_(True)
@@ -1023,7 +1035,7 @@ def train(a: argparse.Namespace) -> dict:
             "attention": sampler.attention,
             "closeness_cache": str(cache_path), "closeness_batch": a.closeness_batch,
             "closeness_grad_scale": a.closeness_grad_scale,
-            "closeness_prompts": sorted({e["prompt"] for e in cache})}
+            "closeness_prompts": sorted({e["prompt"] for e in cache}), "init_from": init_from}
     if not a.dry_run and a.reward == "trained":
         import hashlib
         meta["judge_head"] = str(a.judge_head)
@@ -1375,6 +1387,9 @@ def main(argv=None):
     t.add_argument("--ckpt-steps", type=int, nargs="*", default=None,
                    help=f"steps that save a checkpoint (first result: {' '.join(map(str, FIRST_RESULT_CKPT_STEPS))})")
     t.add_argument("--lr", type=float, default=1e-4)
+    t.add_argument("--init-from", type=Path, default=None,
+                   help="continue a dial: start from this checkpoint's weights (same rank and window); no optimiser "
+                        "state is saved, so AdamW starts fresh and steps count from 1 again")
     t.add_argument("--grad-clip", type=float, default=1.0)
     t.add_argument("--log-every", type=int, default=10)
     t.add_argument("--seed", type=int, default=0)
