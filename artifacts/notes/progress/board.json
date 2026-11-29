@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: counts are the bottleneck (299 right); batch partition approved, presence control running there; high-noise and self-attention runs next on bigbatch; width 384 training",
-    "Paper 2: early-window dial blind test NO (22 of 48 against CO3 26); all six preference-pilot render jobs running, pick sheet about midnight; distilled-judge pool rendering",
+    "Paper 2: preference pilot picks pass (128 of 202 non-tie, reviewers never opposite); pilot training queued on biggpu (97766); distilled-judge pool rendering",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
