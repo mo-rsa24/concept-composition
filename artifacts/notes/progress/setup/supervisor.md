@@ -555,6 +555,8 @@ If either bar fails, the route stops there and the result is reported. The pilot
 **Full route bar** (the identity question): about 2,000 comparisons (the [literature review](paper-2-literature-review.md) puts 2,000 to 4,000 as normal), drawn with the same construction on the same pairs at new seeds, trained the same way. It is then judged by the same blind test as the first two dials: `paper2_first_read.py` with plan 03's bars unchanged, a lead of 0.2 or more over CO3 in two-clear share is yes, 0.05 or less is no, and anything between is inconclusive, with McNemar and the sign test read as before. Each row has 48 pictures: CO3, the dial, and a random dial of the same weight norm and window on the test pairs, plus CO3 and the dial on the ceiling pairs, under rules version 4, with two reviewers and a third on splits.
 
 
+2026-11-29 19:00 UTC (cluster clock), Paper 1, queue item P1-c, presence term at weight 1 (`paper1-methodA-presence-tune-w1/read/count-read.json`, 629 seeds): red meets blue 458, counts right 218, counts and contact right 174, mostly purple 17. Below the candidate (539, 295, 249) and below weight 0.1 (483, 218, 186). Weight 10 is still training (job 97585). Width 384 on CLEVR (job 97591) started at 18:53 UTC.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
