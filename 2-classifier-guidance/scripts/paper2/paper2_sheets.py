@@ -25,7 +25,10 @@ With --bodies (a bodies.json from the body counter, keyed by each picture's path
 also carries the counter's boxes, drawn in the order bodies.json lists them and numbered 1, 2, 3 in large type, so a
 reviewer names the species body by body. The template then has the columns name, kind, bodies, note (bodies such as
 "1:A 2:B"), rules.txt is the rubric followed by BODIES_INSTRUCTION, the key records each page's boxes under the
-numbers drawn, and images/ stays the picture alone. A picture missing from bodies.json stops the build.
+numbers drawn, and images/ stays the picture alone. A picture missing from bodies.json stops the build. Adding
+--colours (for a sheet whose pages may ask for coloured subjects, "a red cup and a blue bench") adds a colours column
+after bodies ("1:red 2:blue") and COLOURS_INSTRUCTION after the per-body instruction: a body is A only when it is the
+first asked subject in its asked colour.
 
 `check` searches every file under sheet/ (a text file's every byte, a PNG's every chunk but its
 compressed pixels), and every file name, for what would unblind it: each picture's source folders
@@ -142,6 +145,15 @@ BODIES_INSTRUCTION = (
     "\"unboxed:MIXED\" or \"unboxed:OTHER\", once per such subject. A page with no boxes and no body leaves bodies\n"
     "empty. Call the page's kind from all the bodies you counted, boxed or not.\n"
 )
+# What a sheet built with --bodies and --colours adds after BODIES_INSTRUCTION.
+COLOURS_INSTRUCTION = (
+    "\nColours. Some pages ask for coloured subjects, for example \"a red cup and a blue bench\". On those pages a body\n"
+    "counts as A only if it is the first asked subject and carries its asked colour over most of it, and as B only if\n"
+    "it is the second asked subject in its asked colour. The asked subject in any other colour, including the other\n"
+    "asked colour, is OTHER. In the colours column write each body's main colour, in the same order as the bodies\n"
+    "column, as number:colour or unboxed:colour, for example \"1:red 2:blue\". A body split between two colours is\n"
+    "written with both, such as \"1:red/blue\", and is OTHER. Leave colours empty on pages that ask for no colours.\n"
+)
 RULES_VERSION = 4   # what build writes unless told otherwise
 RULES_VERSIONS = (1, 2, 3, 4)
 
@@ -168,9 +180,10 @@ def rules_text(version: int = RULES_VERSION) -> str:
     raise SystemExit(f"no rubric version {version}; versions {', '.join(map(str, RULES_VERSIONS))} exist")
 
 
-def sheet_rules(version: int, with_bodies: bool) -> str:
-    """rules.txt as build writes it: the rubric, and the per-body instruction when the pages carry numbered boxes."""
-    return rules_text(version) + (BODIES_INSTRUCTION if with_bodies else "")
+def sheet_rules(version: int, with_bodies: bool, with_colours: bool = False) -> str:
+    """rules.txt as build writes it: the rubric, the per-body instruction when the pages carry numbered boxes, and the
+    colour rule when the template has a colours column."""
+    return rules_text(version) + (BODIES_INSTRUCTION if with_bodies else "") + (COLOURS_INSTRUCTION if with_colours else "")
 
 
 BOX_COLOURS = [(255, 220, 0), (0, 230, 255), (255, 60, 220), (90, 255, 60), (255, 140, 0), (255, 50, 50)]
@@ -208,6 +221,9 @@ def build(a: argparse.Namespace) -> dict:
         missing = [r["picture"] for r in rows if r["picture"] not in bodies]
         if missing:
             raise SystemExit(f"{len(missing)} pictures have no entry in {a.bodies}, for example {missing[:2]}")
+    colours = bool(getattr(a, "colours", False))
+    if colours and bodies is None:
+        raise SystemExit("--colours needs --bodies: colours are written per numbered body")
     bad = []
     for r in rows:
         with Image.open(r["picture"]) as im:
@@ -253,12 +269,15 @@ def build(a: argparse.Namespace) -> dict:
         if bodies is None:
             w.writerow(["name", "kind", "note"])
             w.writerows([(n, "", "") for n, _ in listed])
-        else:
+        elif not colours:
             w.writerow(["name", "kind", "bodies", "note"])
             w.writerows([(n, "", "", "") for n, _ in listed])
-    (sheet / "rules.txt").write_text(sheet_rules(a.rules_version, bodies is not None))
+        else:
+            w.writerow(["name", "kind", "bodies", "colours", "note"])
+            w.writerows([(n, "", "", "", "") for n, _ in listed])
+    (sheet / "rules.txt").write_text(sheet_rules(a.rules_version, bodies is not None, colours))
     (keydir / "key.json").write_text(json.dumps({"seed": a.seed, "rules_version": a.rules_version,
-                                                 "numbered_boxes": bodies is not None,
+                                                 "numbered_boxes": bodies is not None, "colour_column": colours,
                                                  "list": str(Path(a.pictures).resolve()),
                                                  "pictures": key}, indent=1))
     summary = {"pages": len(names), "sheet": str(sheet), "key": str(keydir / "key.json"), "seed": a.seed}
@@ -329,9 +348,11 @@ def check(a: argparse.Namespace) -> int:
     rules = sheet / "rules.txt"
     version = int(key.get("rules_version", 1))      # a key with no version (batch-01) was built with version 1
     numbered = bool(key.get("numbered_boxes", False))
-    if not rules.exists() or rules.read_text() != sheet_rules(version, numbered):
+    coloured = bool(key.get("colour_column", False))
+    if not rules.exists() or rules.read_text() != sheet_rules(version, numbered, coloured):
         hits.append(f"rules.txt: is not exactly the rubric, version {version}"
-                    + (", with the numbered-box instruction" if numbered else ""))
+                    + (", with the numbered-box instruction" if numbered else "")
+                    + (" and the colour rule" if coloured else ""))
     searched = [p for p in files if p != rules]
     for p in searched:
         data = searchable_bytes(p)
@@ -371,6 +392,8 @@ def main(argv=None):
                    help="the reviewers' rubric written as rules.txt and recorded in key.json")
     b.add_argument("--bodies", type=Path, default=None,
                    help="bodies.json from the body counter: draw each picture's boxes, numbered from 1, on its page")
+    b.add_argument("--colours", action="store_true",
+                   help="with --bodies: a colours column per numbered body, and the colour rule in rules.txt")
     b.add_argument("--out", type=Path, required=True)
     c = sub.add_parser("check")
     c.add_argument("--out", type=Path, required=True)

@@ -12,7 +12,9 @@ committed). Writes, under --out:
                 judges' own crop), named <row>_<picture stem>_body<i>.png
   sheet.png     the first 24 pictures with their boxes drawn and numbered, to check the boxes sit on separate bodies
 
-The list is a CSV with columns picture, a, b (paper2_common.read_list). --dry-run swaps the counter for the two fixed
+The list is a CSV with columns picture, a, b (paper2_common.read_list), and optionally query: the detector's text for
+that picture (for example "cup . bench" for a picture asked for objects, which the query "animal" would not find); a
+row with no query uses "animal". Each picture's entry in bodies.json records the query it was counted with. --dry-run swaps the counter for the two fixed
 stand-in boxes (paper2_common.STAND_IN_BOXES) so the files are checked on the laptop with no torch.
 
     python3 paper2_bodies.py --pictures list.csv --out <dir> --dry-run
@@ -41,7 +43,7 @@ SHEET_COLUMNS = 6
 COLOURS = ["yellow", "cyan", "magenta", "lime", "orange", "red"]
 
 
-def stand_in_counter(path: Path) -> tuple[int, list[dict]]:
+def stand_in_counter(path: Path, query: str = QUERY) -> tuple[int, list[dict]]:
     return len(STAND_IN_BOXES), [{"box": list(b), "confidence": 0.9 - 0.1 * i} for i, b in enumerate(STAND_IN_BOXES)]
 
 
@@ -49,9 +51,9 @@ def real_counter(device):
     sys.path.insert(0, str(REPO))
     from poe_repair.experiments.compose_scorer_validation import detection_scorer as ds
 
-    def count(path: Path) -> tuple[int, list[dict]]:
-        return ds.count_instances(path, query=QUERY, device=device)
-    return count, {"query": QUERY, "min_box_fraction": ds.MIN_BOX_FRACTION,
+    def count(path: Path, query: str = QUERY) -> tuple[int, list[dict]]:
+        return ds.count_instances(path, query=query, device=device)
+    return count, {"query": f"the list's query column, else {QUERY!r}", "min_box_fraction": ds.MIN_BOX_FRACTION,
                    "detector": "IDEA-Research/grounding-dino-tiny"}
 
 
@@ -91,9 +93,10 @@ def main(argv=None) -> int:
     t0 = time.time()
     for k, r in enumerate(rows):
         pic = r["picture"]
-        n, found = count(Path(pic))
+        query = (r.get("query") or "").strip() or QUERY
+        n, found = count(Path(pic), query)
         boxes = [[int(round(v)) for v in d["box"]] for d in found]
-        pictures[pic] = {"n": n, "boxes": [{"box": b, "confidence": round(float(d["confidence"]), 4)}
+        pictures[pic] = {"n": n, "query": query, "boxes": [{"box": b, "confidence": round(float(d["confidence"]), 4)}
                                            for b, d in zip(boxes, found)]}
         if not a.no_crops:
             im = Image.open(pic).convert("RGB")

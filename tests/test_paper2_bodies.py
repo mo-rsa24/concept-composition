@@ -50,9 +50,30 @@ def test_a_counter_with_three_bodies_and_one_with_none(tmp_path, monkeypatch):
     lst.write_text("picture,a,b\n" + "".join(f"{p},cat,dog\n" for p in pics))
     found = {pics[0]: [[10, 10, 400, 400], [380, 50, 700, 600], [650, 500, 1000, 1000]], pics[1]: []}
     monkeypatch.setattr(bodies, "stand_in_counter",
-                        lambda path: (len(found[path]), [{"box": b, "confidence": 0.5} for b in found[path]]))
+                        lambda path, query="animal": (len(found[path]),
+                                                      [{"box": b, "confidence": 0.5} for b in found[path]]))
     assert bodies.main(["--pictures", str(lst), "--out", str(tmp_path / "out"), "--dry-run"]) == 0
     read = load_bodies(tmp_path / "out/bodies.json")
     assert read[str(pics[0])] == found[pics[0]] and read[str(pics[1])] == []
     assert len(list((tmp_path / "out/crops").glob("*.png"))) == 3
     assert json.loads((tmp_path / "out/bodies.json").read_text())["count_histogram"] == {"0": 1, "3": 1}
+
+
+def test_a_query_column_reaches_the_counter_and_is_recorded(tmp_path, monkeypatch):
+    pics = []
+    for i in range(2):
+        p = tmp_path / f"q{i}.png"
+        Image.new("RGB", (1024, 1024), (90, 100 + i, 140)).save(p)
+        pics.append(p)
+    lst = tmp_path / "list.csv"
+    lst.write_text("picture,a,b,query\n" f"{pics[0]},red cup,blue bench,cup . bench\n" f"{pics[1]},bear,boar,\n")
+    asked = {}
+
+    def counter(path, query="animal"):
+        asked[path] = query
+        return 1, [{"box": [0, 0, 600, 600], "confidence": 0.5}]
+    monkeypatch.setattr(bodies, "stand_in_counter", counter)
+    assert bodies.main(["--pictures", str(lst), "--out", str(tmp_path / "out"), "--dry-run", "--no-crops"]) == 0
+    assert asked == {pics[0]: "cup . bench", pics[1]: "animal"}
+    saved = json.loads((tmp_path / "out/bodies.json").read_text())["pictures"]
+    assert saved[str(pics[0])]["query"] == "cup . bench" and saved[str(pics[1])]["query"] == "animal"

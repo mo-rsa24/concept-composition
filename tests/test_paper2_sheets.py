@@ -377,3 +377,23 @@ def test_a_picture_missing_from_bodies_stops_the_build(tmp_path):
     bodies = write_bodies(tmp_path, lst, [[[0, 0, 500, 500]]])
     with pytest.raises(SystemExit):
         sheets.main(["build", "--pictures", str(lst), "--seed", "4", "--bodies", str(bodies), "--out", str(tmp_path / "b")])
+
+
+def test_a_sheet_with_a_colours_column_checks_and_carries_the_colour_rule(tmp_path):
+    lst = make_list(tmp_path, n=2)
+    bodies = write_bodies(tmp_path, lst, [[[10, 20, 400, 500]], [[0, 0, 600, 600], [500, 500, 1000, 1000]]])
+    out = tmp_path / "blind"
+    sheets.main(["build", "--pictures", str(lst), "--seed", "4", "--bodies", str(bodies), "--colours", "--out", str(out)])
+    assert sheets.main(["check", "--out", str(out)]) == 0
+    assert next(csv.reader(open(out / "sheet" / "calls-template.csv"))) == ["name", "kind", "bodies", "colours", "note"]
+    assert (out / "sheet" / "rules.txt").read_text() == (sheets.rules_text(4) + sheets.BODIES_INSTRUCTION
+                                                         + sheets.COLOURS_INSTRUCTION)
+    assert json.loads((out / "key" / "key.json").read_text())["colour_column"] is True
+    (out / "sheet" / "rules.txt").write_text(sheets.rules_text(4) + sheets.BODIES_INSTRUCTION)
+    assert sheets.main(["check", "--out", str(out)]) == 1
+
+
+def test_colours_without_bodies_is_refused(tmp_path):
+    lst = make_list(tmp_path, n=1)
+    with pytest.raises(SystemExit):
+        sheets.main(["build", "--pictures", str(lst), "--seed", "4", "--colours", "--out", str(tmp_path / "b")])
