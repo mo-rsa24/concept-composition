@@ -5,6 +5,7 @@ squares toy at N = 1,024.
 
   S0  Method A, N = 4,096 joint scenes, 5,000 updates (the harder toy's harder-N4096-u5000-parent-A; reused, not rerun)
   S1  the delta network's width doubled (Delta's w from 64 to 128)
+  S1b a branch off S0, not part of the chain: the width four times Method A's (256), everything else as S1
   S2  every scene in the training pool (118,551 on the harder toy) in place of the first 4,096
   S3  three times the updates (15,000); the learning rate is constant in Method A's trainer, so its shape is kept by keeping it
   S4  an EMA of the weights (decay 0.999 per update), the held-out choice and the final state taken on the EMA weights
@@ -51,12 +52,14 @@ CHANGES = {   # step -> (the one change, the config fields it sets)
     "S6": ("a reward fine-tune of S5's final EMA delta (L3's recipe, EMA kept), weight from L3's grid on tuning seeds; control "
            "at reward weight 0", {}),
 }
-JUDGED = {"S0": "kept", "S1": "kept", "S2": "kept", "S3": "kept", "S4": "final", "S5": "final", "S6": "final"}
+BRANCHES = {"S1b": ("a branch off S0: the delta network's width four times Method A's, 64 to 256", {"width": 256})}
+JUDGED = {"S0": "kept", "S1": "kept", "S1b": "kept", "S2": "kept", "S3": "kept", "S4": "final", "S5": "final", "S6": "final"}
 S0_KEY = "harder-N4096-u5000-parent-A"
 
 # artifacts/notes/progress/setup/supervisor.md, 2026-11-29 11:10 UTC: (plain low, plain high), (corrector low, corrector high)
 PREDICTIONS = {
     "S1": ((0.60, 0.70), (0.85, 0.92)),
+    "S1b": ((0.72, 0.80), None),       # the coordinator's message of 2026-11-29, recorded before the run; plain only
     "S2": ((0.62, 0.75), (0.86, 0.93)),
     "S3": ((0.68, 0.80), (0.88, 0.95)),
     "S4": "within 0.03 of S3",
@@ -68,6 +71,8 @@ R1_CHUNK = None
 
 
 def config(step):
+    if step in BRANCHES:
+        return dict(BASE, **BRANCHES[step][1])
     cfg = dict(BASE)
     for s in ORDER[:ORDER.index(step) + 1]:
         cfg.update(CHANGES[s][1])
@@ -144,7 +149,7 @@ def run_step(w, step, n_override):
     rows = read_both(w, states, cfg["width"], idx, fs, step)
     judged = JUDGED[step]
     delta = delta_of(states["best" if judged == "kept" else "final"], cfg["width"])
-    out = {"step": step, "change_from_step_before": CHANGES[step][0], "config": dict(cfg, n=n), "n_train_scenes": len(idx),
+    out = {"step": step, "change_from_step_before": (CHANGES.get(step) or BRANCHES[step])[0], "config": dict(cfg, n=n), "n_train_scenes": len(idx),
            "updates": updates, "judged_checkpoint": judged, "judged": short(rows[judged]["row"]),
            "rows": {ck: {"summary": short(r["row"]), "tuning_clean_share": r["tuning_clean_share"], "row": r["row"]}
                     for ck, r in rows.items()},
@@ -238,11 +243,11 @@ def cmd_report(a):
         for ck, name in (("kept", "judged_row (kept delta, lowest held-out loss)"), ("final", "final_update_row (reported, not judged)")):
             rows.append(("S0", "Method A, N 4,096, 5,000 updates", ck, short(p[name]), "kept" == ck, "exists"))
     judged_by_step = {}
-    for step in ORDER:
+    for step in ORDER[:1] + tuple(BRANCHES) + ORDER[1:]:
         n = a.n or n_of(w, config(step if step != "S6" else "S5"), None)
         r = res.get(key_of(w, step, n))
         if r is None:
-            rows.append((step, CHANGES[step][0], "-", None, True, "not run yet"))
+            rows.append((step, (CHANGES.get(step) or BRANCHES[step])[0], "-", None, True, "not run yet"))
             continue
         judged_by_step[step] = r["judged"]
         if step == "S6":
@@ -257,8 +262,9 @@ def cmd_report(a):
             if is_j:
                 pred = PREDICTIONS[step]
                 if isinstance(pred, tuple):
-                    check = (f"plain {'in' if in_range(s['plain'], pred[0]) else 'outside'} {pred[0]}, corrector "
-                             f"{'in' if in_range(s['corrector'], pred[1]) else 'outside'} {pred[1]}")
+                    check = f"plain {'in' if in_range(s['plain'], pred[0]) else 'outside'} {pred[0]}"
+                    if pred[1] is not None:
+                        check += f", corrector {'in' if in_range(s['corrector'], pred[1]) else 'outside'} {pred[1]}"
                 elif step == "S4" and "S3" in judged_by_step:
                     s3 = judged_by_step["S3"]
                     check = (f"plain {s['plain'] - s3['plain']:+.3f} from S3, corrector {s['corrector'] - s3['corrector']:+.3f}: "
@@ -269,7 +275,7 @@ def cmd_report(a):
                     ok1 = s["plain"] >= c["plain"] and s["corrector"] >= c["corrector"]
                     ok2 = c["plain"] >= s5["plain"] - 0.03 and c["corrector"] >= s5["corrector"] - 0.03
                     check = f"reward at least control: {ok1}; control within 0.03 of S5 or above: {ok2}"
-            rows.append((step, CHANGES[step][0], ck, s, is_j, check))
+            rows.append((step, (CHANGES.get(step) or BRANCHES[step])[0], ck, s, is_j, check))
     print(f"{w.name}: neural plain sum reads {w.base:.3f}; bars: {w.bars}\n")
     print("| step | adds | checkpoint | plain | corrector | empty (plain/corr) | purple (plain/corr) | verdict plain / corr | "
           "against the prediction |")
@@ -301,7 +307,7 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     q = sub.add_parser("step")
     q.add_argument("--world", default="harder", choices=("toy", "harder"))
-    q.add_argument("--step", required=True, choices=ORDER)
+    q.add_argument("--step", required=True, choices=ORDER + tuple(BRANCHES))
     q.add_argument("--n", type=int, default=0, help="joint training scenes, overriding the step's own (0: the step's)")
     q.add_argument("--r1-chunk", type=int, default=0, help="S5's R1 on sub-batches of this size (0: whole batch)")
     q.add_argument("--smoke", action="store_true", help="tiny sizes into LADDER_SMOKE_DIR, for a CPU check")
