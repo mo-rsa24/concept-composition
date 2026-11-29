@@ -561,6 +561,18 @@ If either bar fails, the route stops there and the result is reported. The pilot
 
 2026-11-29 19:35 UTC (cluster clock), Paper 1, queue item P1-c closed: presence term at weight 10 (`paper1-methodA-presence-tune-w10/read/count-read.json`, 629 seeds): red meets blue 377, counts right 157, counts and contact right 121, mostly purple 23. The three weights fall in order as the term grows (red meets blue 483, 458, 377; counts right 218, 218, 157), all below the candidate (539, 295). **Decided:** the presence term does not go to full training; it costs contact and does not buy counts.
 
+2026-11-29 20:00 UTC (cluster clock), Paper 1, **the count queue**, absorbed from [the count literature review](paper-1-count-literature-review.md) at the owner's request. Bars written now, before any run. Shared bar for a training change: on the 626 touching evaluation seeds, read by the automatic counter (trusted only between versions of Method A), counts right at least 340 with red meets blue at least 517; a run that passes goes to a blind hand count of 96 seeds before any blind test against the paste. Every change is one change from the candidate recipe (width 192, 7,274 scenes, 48,000 updates), sampled twice per step.
+
+| Item | What | Bar or rule | State |
+|---|---|---|---|
+| P1-i | read the count from the clean-image prediction at each of the 32 sampler steps, to find where counts are settled | a measurement, no bar; reported as count-settled share against step | building |
+| P1-j | half of the training noise drawn in the high-noise band where counts are set | shared bar | building |
+| P1-k | a 16 by 16 self-attention block in the correction network, so it sees the whole picture | shared bar; a fall below the candidate is also recorded, since local networks are argued to count better | building |
+| P1-l | checkpoint picked by count on tuning seeds, then training three times longer | shared bar | queued after P1-j and P1-k read |
+| P1-m | preference fine-tune on count-right against count-wrong pairs (Diffusion-DPO code from Paper 2), with the cheaper fine-tune-on-winners variant | shared bar | queued |
+| P1-n | auxiliary head predicting each colour's object-centre map | shared bar | queued |
+| P1-o | 8 particles per seed resampled by the count read where counts are set, compared against the paste given the same best of 8 | counts right at least 340 for Method A and beats the paste's best of 8 by more than 12 seeds | queued |
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
