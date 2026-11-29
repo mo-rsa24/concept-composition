@@ -281,7 +281,7 @@ class FeatDisc(nn.Module):
 
 def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pixel_w=None, p_mean=None, init=None,
                   reward_weight=None, adv_weight=None, log="", r1_every=None, r1_head_only=False, disc_experts=3,
-                  r1_chunk=None, width=None, ema_decay=None):
+                  r1_chunk=None, width=None, ema_decay=None, ratio_weight=None):
     """Method A's train_delta (same seed, optimiser, batch, held-out rule) with one option set:
       pixel_w        (len(j), 1, H, H) per-pixel weights on the squared error (L1)
       p_mean         the training log-sigma mean (L2)
@@ -293,6 +293,11 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
       width          the delta network's base width (None: Delta's default, 64); used by stack.py's wider steps
       ema_decay      an EMA of the weights at this decay even without the adversarial term, the held-out choice and the final
                      state taken on the EMA weights (None: EMA only with adv_weight, at L4_EMA, as before); used by stack.py
+      ratio_weight   the density-ratio teacher (run R1ratio): L4's discriminator trained alongside, but re-noising real scenes and
+                     the delta's one-step estimates at the batch's own training sigma, so its ratio exists at every level the
+                     delta is trained at; the delta's output is pulled toward sigma^2 grad_x logit(x, sigma) at its own input
+                     (detached) by a squared error with the denoising loss's per-sigma weight, times ratio_weight. No
+                     adversarial term and no EMA; the final discriminator is returned as states["disc"]
     Returns (states {"best", "final"} (EMA weights when adv_weight or ema_decay is set, plus "raw_final"), info)."""
     red, blue, empty = w.nets
     torch.manual_seed(seed)
@@ -304,11 +309,12 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
     PW = pixel_w[idx].to(DEV) if pixel_w is not None else None
     val_loss = make_val_loss(w)
     adv = adv_weight is not None
+    ratio = ratio_weight is not None
     use_ema = adv or ema_decay is not None
     decay = L4_EMA if ema_decay is None else ema_decay
     ema = copy.deepcopy(model).requires_grad_(False) if use_ema else None
     judged = ema if use_ema else model
-    if adv:
+    if adv or ratio:
         disc = FeatDisc(w.nets, experts=disc_experts).to(DEV)
         r1e = L4_R1_EVERY if r1_every is None else r1_every
         opt_d = torch.optim.Adam(disc.parameters(), lr=L4_D_LR, betas=(0.0, 0.99))
@@ -324,7 +330,8 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
         x = x0 + s.view(-1, 1, 1, 1) * torch.randn_like(x0)
         with torch.no_grad():
             d_r, d_b, d_e = red(x, s), blue(x, s), empty(x, s)
-        D = st.plainsum_of(d_r, d_b, d_e) + model(x, s, d_r, d_b, d_e)
+        dout = model(x, s, d_r, d_b, d_e)
+        D = st.plainsum_of(d_r, d_b, d_e) + dout
         logvar = model.net.logvar(s)
         if PW is None:
             loss = st.edm_loss(D, x0, s, logvar)
@@ -337,8 +344,8 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
             loss = loss - reward_weight * rew.mean()
             if u % 250 == 0:
                 extra.append((u, float(contact.mean()), float(purple.mean())))
-        if adv:
-            sd = torch.exp(torch.empty(batch, device=DEV).uniform_(lo, hi))
+        if adv or ratio:
+            sd = s if ratio else torch.exp(torch.empty(batch, device=DEV).uniform_(lo, hi))
             n_r, n_f = torch.randn_like(x0), torch.randn_like(x0)
             y_r = x0 + sd.view(-1, 1, 1, 1) * n_r
             y_f = D.detach() + sd.view(-1, 1, 1, 1) * n_f
@@ -374,6 +381,16 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
                 loss_d.backward()
                 opt_d.step()
             disc.requires_grad_(False)
+        if ratio:
+            xx = x.detach().requires_grad_(True)
+            g_x, = torch.autograd.grad(disc(xx, s).sum(), xx)
+            target = (s.view(-1, 1, 1, 1) ** 2 * g_x).detach()
+            r_loss = (st.loss_weight(s.view(-1, 1, 1, 1)) * (dout - target) ** 2).mean()
+            loss = loss + ratio_weight * r_loss
+            if u % 250 == 0:
+                adv_curve.append((u, float(loss_d.detach()), float(l_r.detach().mean()), float(l_f.detach().mean()),
+                                  float(r_loss.detach()), float((target ** 2).mean())))
+        if adv:
             g_adv = -disc(D + sd.view(-1, 1, 1, 1) * n_f, sd).mean()
             loss = loss + adv_weight * g_adv
             if u % 250 == 0:
@@ -401,6 +418,9 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
         info["reward_curve (update, soft contact, soft purple pixels)"] = extra
     if adv:
         info["adversarial_curve (update, disc loss, disc real, disc fake, generator term)"] = adv_curve
+    if ratio:
+        info["ratio_curve (update, disc loss, disc real, disc fake, ratio-matching loss, mean square of the target)"] = adv_curve
+        states["disc"] = {kk: v.clone() for kk, v in disc.state_dict().items()}
     return states, info
 
 
@@ -721,6 +741,76 @@ def run_L4c(w, n, updates, variant):
     return out
 
 
+RATIO_WEIGHTS = (0.1, 1.0)
+RATIO_PREDICTION = (0.55, 0.70)   # the coordinator's message of 2026-11-29, recorded before the run: plain clean share
+
+
+def run_R1ratio(w, n, updates):
+    """R1, the density-ratio teacher: Method A's training (parent recipe) plus a ratio-matching loss toward the discriminator's
+    sigma^2 grad_x logit (train_delta_x's ratio_weight), the weight chosen on tuning seeds from RATIO_WEIGHTS with the kept delta
+    (the parent's rule: lowest held-out denoising loss). Both checkpoints read plain and with the corrector, beside the parent and
+    L4's recorded rows."""
+    t0 = time.time()
+    key = f"{w.name}-N{n}-u{updates}-R1-ratio-teacher"
+    names = [f"lam{l}-{k}.pt" for l in RATIO_WEIGHTS for k in ("best", "final", "disc")]
+    names += [f"lam{l}-{ck}-{f}" for l in RATIO_WEIGHTS for ck in ("kept", "final") for f in ("samples.pt", "samples-corrected.pt")]
+    fs = files_of(w, key, names)
+    pic = w.ckpt / f"{key}.png"
+    require_new(w, key, list(fs.values()) + [pic])
+    pkey, prow, _ = parent_row(w, n, updates)
+    pc = prow["judged_row (kept delta, lowest held-out loss)"]["clean_share"]
+    l4 = load_results(w).get(f"{w.name}-N{n}-u{updates}-L4", {}).get("judged_row", {})
+    idx = w.tr[:n]
+    runs, xs = {}, {}
+    for lam in RATIO_WEIGHTS:
+        t1 = time.time()
+        states, info = train_delta_x(w, idx, updates, ratio_weight=lam, log=f"R1 ratio lam={lam}", r1_chunk=R1_CHUNK)
+        for k in ("best", "final", "disc"):
+            torch.save(states[k], fs[f"lam{lam}-{k}.pt"])
+        rows = {}
+        for ck in ("kept", "final"):
+            den = a_denoiser(w, delta_of(states["best" if ck == "kept" else "final"]))
+            row, x, xc = evaluate(w, den, idx, corrector=True)
+            torch.save(x.cpu(), fs[f"lam{lam}-{ck}-samples.pt"])
+            torch.save(xc.cpu(), fs[f"lam{lam}-{ck}-samples-corrected.pt"])
+            rows[ck] = {"row": row, "tuning_clean_share": tuning_share(w, den)}
+            xs[(lam, ck)] = (x, xc)
+        disc = FeatDisc(w.nets).to(DEV)
+        disc.load_state_dict(states["disc"])
+        disc = disc.eval().requires_grad_(False)
+        runs[lam] = {"train": info, "rows": rows,
+                     "teacher_ratio_correction_error_vs_exact_by_band": correction_error(w, disc_correction(disc)),
+                     "seconds": round(time.time() - t1, 1)}
+        print(f"R1 ratio lam={lam}: kept tuning {rows['kept']['tuning_clean_share']:.3f} eval {rows['kept']['row']['clean_share']:.3f} "
+              f"corr {rows['kept']['row']['with_corrector_20_steps']['clean_share']:.3f}; final eval "
+              f"{rows['final']['row']['clean_share']:.3f}", flush=True)
+    chosen = max(RATIO_WEIGHTS, key=lambda l: (runs[l]["rows"]["kept"]["tuning_clean_share"], -l))
+    judged = runs[chosen]["rows"]["kept"]["row"]
+    delta = delta_of(torch.load(fs[f"lam{chosen}-best.pt"], map_location=DEV))
+    val = judged["clean_share"]
+    out = {"rung": "R1 (density-ratio teacher)", "change_from_method_a": "a ratio-matching loss beside the denoising loss: the "
+           "delta's output pulled toward sigma^2 grad_x logit(x, sigma) of L4's feature discriminator (hinge, R1 penalty, Adam as "
+           "L4), trained alongside on real joint scenes against the delta's own one-step estimates, both re-noised at the batch's "
+           "own training sigma; squared error with the denoising loss's per-sigma weight, target detached; no adversarial term, "
+           "no EMA", "parent": {"key": pkey, "clean_share": pc}, "weight_chosen_on_tuning_seeds (kept delta)": chosen,
+           "judged_checkpoint": "kept (lowest held-out denoising loss, the parent's rule)", "judged_row": judged,
+           "L4_recorded": {"clean_share": l4.get("clean_share"),
+                           "with_corrector": (l4.get("with_corrector_20_steps") or {}).get("clean_share")},
+           "runs": {str(k): v for k, v in runs.items()},
+           "correction_error_vs_exact_by_band (judged delta)": correction_error(w, delta_correction(w, delta)),
+           "prediction_check": {"predicted": f"plain {RATIO_PREDICTION[0]} to {RATIO_PREDICTION[1]}", "value": round(val, 4),
+                                "held": bool(RATIO_PREDICTION[0] <= val <= RATIO_PREDICTION[1])},
+           "files": {k: str(v) for k, v in fs.items()}, "picture": str(pic)}
+    kx, kxc = xs[(chosen, "kept")]
+    fx, fxc = xs[(chosen, "final")]
+    picture(w, [kx, kxc, fx, fxc], ["R1 kept", "R1 kept +corr", "R1 final", "R1 final +corr"], pic)
+    out["gpu_seconds"] = round(time.time() - t0, 1)
+    save_result(w, key, out)
+    print(f"{key}: weight {chosen}, kept plain {val:.3f} {judged['verdict']}, corrector "
+          f"{judged['with_corrector_20_steps']['clean_share']:.3f}; parent {pc:.3f}; L4 {out['L4_recorded']}", flush=True)
+    return out
+
+
 # --- L5 ------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -985,6 +1075,8 @@ def cmd_ladder(a):
             run_L5(w, n, updates, a.l5_kinds.split(","))
         elif run == "L4c":
             run_L4c(w, n, updates, a.l4c)
+        elif run == "R1ratio":
+            run_R1ratio(w, n, updates)
         else:
             raise SystemExit(f"unknown run {run}")
         print(f"[{run} took {time.time() - t1:.0f} s]", flush=True)
