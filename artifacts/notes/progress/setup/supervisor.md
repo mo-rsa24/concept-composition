@@ -499,6 +499,8 @@ Owner-only: an Anthropic API key usable from cluster jobs, needed only for onlin
 
 2026-11-29 12:45 UTC (cluster clock), Paper 1, the owner asked to run the aligned classifier push with the Langevin corrector on CLEVR. **Prediction, written before the run:** with the 384-scene aligned head (`paper1-diag-disc-k384-aligned`) at its best weight 64, pushing on all steps, red meets blue on about 40 to 90 of the 626 touching evaluation seeds at 5 and at 20 corrector steps, against 68 without the corrector; better than 9 in 10 that it stays below 150. A count above 150, or a mostly-purple share well below Method A's, would surprise and would be looked into. The push sampler (`paper1_sample.py`) has no corrector, so the same corrector as Method A's sampler is added behind a flag whose default is unchanged.
 
+2026-11-29 13:05 UTC (cluster clock), Paper 2, queue item P2-b: the identity-lock renders finished (jobs 97561 to 97563; 20 pairs, seeds 13001 and 13002, branches from steps 0, 5, 10, 15, 20, 30 and 40, two fresh-noise branches each, 560 pictures plus 40 unbranched references kept off the sheet). **The reading rule, made exact before any call exists** (the queue entry said "agree with the finished call", and the sheet holds two branches per step, not the reference): identity is locked at step t when the two branches from step t get the same settled kind on at least 0.8 of the 40 pair and seed cases; the dial window starts at the earliest step that is locked. Blind calls: one reviewer per picture plus a second on a fifth of them to measure agreement, under rules version 4.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
