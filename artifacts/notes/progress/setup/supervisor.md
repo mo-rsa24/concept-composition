@@ -598,6 +598,16 @@ If either bar fails, the route stops there and the result is reported. The pilot
 
 Empty and purple shares are 0 everywhere except S2 (empty 0.004 / 0.008). **Reading:** width and three times the updates carry most of the gain; weight averaging removes the end-of-training spike that left S3's final checkpoint at 0.000; the adversarial term adds 0.016 plain; the reward adds nothing over the same fine-tune without it, so S6's gain over S5 is the extra 2,000 updates. The CLEVR lever this points at is longer training with weight averaging, which item P1-l (count-picked checkpoint, three times longer) covers. GPU hours 9.5. Still running: the density-ratio teacher R1 (97765, bigbatch; prediction 0.55 to 0.70 plain; design notes: the discriminator re-noises at the batch's training sigma, and the matching loss carries the denoising per-sigma weight) and the squares-toy cross-check through S5 at 1,024 scenes (97768, `batch`; comparison Method A's 0.891 / 0.996).
 
+2026-11-29 22:00 UTC (cluster clock), Paper 1, at the owner's request: **the experts' own count ceiling.** Read by the supervisor with `paper1_count_read.py` (the automatic counter, its settings unchanged) on the lone red and lone blue pictures for the 626 touching evaluation seeds (`/datasets/mmolefe/poe_repair_min/paper1/paper1-expert-count-ceiling/count-read.json`). Own count right, red: 132 of 134 at 1 object, 196 of 236 at 2, 163 of 256 at 3, 491 of 626 in all; blue: 133, 201, 165, 499 of 626. Both lone experts right on the same seed: 131 of 134, 169 of 236, 111 of 256, **411 of 626**. Method A's 299 is 0.73 of that ceiling and the paste's 199 is 0.48. The ceiling is approximate (the counter misses its trust bar, and the composed pictures are fresh draws, not the lone pictures), but it says most of the remaining count error at 3 objects comes from the experts themselves, which an interaction term between them cannot fix. The experts are already count-conditioned (a one-hot label for 1, 2 or 3 in `paper1_sample.py`), and every composed run so far has asked both colours for the same count.
+
+**Three items added to the count queue, bars written now:**
+
+| Item | What | Bar or rule | State |
+|---|---|---|---|
+| P1-p | the joint-model rival: one EDM2 model of the same size budget trained directly on the same 7,274 joint scenes (conditioned on the two counts), sampled on the same 626 seeds | reported against Method A on red meets blue and counts right; Method A is the method only if it is not beaten by more than 12 seeds on both lines; if the joint model wins, that goes to the owner | building |
+| P1-q | mixed counts: the experts asked for different counts (red k, blue m, k not equal to m), the plain sum, the paste and Method A, on fresh seeds | a measurement of controllability, no bar; reported as counts right per (k, m) | building |
+| P1-r | a count adapter on each expert (rank-4 LoRA, as Paper 2's dials), trained to draw the asked count on lone scenes, to raise the ceiling above 411 | ceiling at least 480 of 626 on the lone read, with each expert's own picture quality unchanged by eye on 16 seeds | queued after P1-p |
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
