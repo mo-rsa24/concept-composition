@@ -32,7 +32,7 @@ while read -r slug _; do
   tmp=$(mktemp); echo "$slug" > "$tmp"
   t0=$(date +%s)
   bash "$S/paper2_launch.sh" "paper2-distil-pool-${SLURM_JOB_ID:-local}" co3 16000 paper2_identity_dial.py draw-co3 \
-      --pairs-file "$tmp" --seeds "$SEEDS" --out "$out"
+      --pairs-file "$tmp" --seeds "$SEEDS" --out "$out" < /dev/null
   rc=$?
   rm -f "$tmp"
   echo "[$(date -u +%H:%M:%S)] $slug: exit $rc after $(( $(date +%s) - t0 )) s"
