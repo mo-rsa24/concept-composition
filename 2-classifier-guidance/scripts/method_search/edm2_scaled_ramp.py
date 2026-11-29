@@ -46,6 +46,25 @@ if SNAPSHOT_AT:
 
     loop.training_loop = loop_with_snapshots
 
+# Paper 1's joint-model rival (paper1_joint_model.py, queue item P1-p): with M10_STOP_AFTER_SECONDS set, EDM2's own stop request
+# (torch_utils.distributed.should_stop, read by the training loop at every status tick) answers yes once that many seconds have
+# passed since this process started, so the run ends at the first status tick past its GPU-hour budget, saving its state as at any
+# other end. Unset (every earlier run), should_stop is EDM2's own and nothing changes.
+STOP_AFTER_SECONDS = float(os.environ.get("M10_STOP_AFTER_SECONDS", "0") or 0)
+
+if STOP_AFTER_SECONDS > 0:
+    import time
+    import torch_utils.distributed as edm2_dist  # noqa: E402
+
+    _started = time.time()
+    _edm2_should_stop = edm2_dist.should_stop
+
+    def should_stop_after_budget():
+        return _edm2_should_stop() or time.time() - _started >= STOP_AFTER_SECONDS
+
+    edm2_dist.should_stop = should_stop_after_budget
+
 if __name__ == "__main__":
-    print(f"learning-rate ramp: {RAMP_MIMG * 1e6:.0f} images; snapshots at {sorted(SNAPSHOT_AT) or 'the interval'}", flush=True)
+    print(f"learning-rate ramp: {RAMP_MIMG * 1e6:.0f} images; snapshots at {sorted(SNAPSHOT_AT) or 'the interval'}"
+          + (f"; stop at the first status tick after {STOP_AFTER_SECONDS:.0f} seconds" if STOP_AFTER_SECONDS > 0 else ""), flush=True)
     train_edm2.cmdline()

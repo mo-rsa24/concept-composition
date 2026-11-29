@@ -286,9 +286,11 @@ class InteractionNet(nn.Module):
             self.attn = Attention16(2 * w, groups=groups)
 
     def raw(self, x, sigma, count, d_red, d_blue, d_empty):
-        """F, the 3-channel map before c_out. sigma (n,), count (n,) in 1 to 3, pictures (n, 3, 64, 64)."""
+        """F, the 3-channel map before c_out. sigma (n,), count (n,) in 1 to 3, pictures (n, 3, 64, 64). count may instead be an
+        (n, 3) float vector used in place of the one-hot (interaction_denoiser's blue_k: the mean of red's and blue's one-hots)."""
         s4 = sigma.float().view(-1, 1, 1, 1)
-        e = self.cond(torch.cat([fourier(sigma.float()), F.one_hot(count.long() - 1, 3).float()], 1))
+        onehot = count.float() if count.dim() == 2 else F.one_hot(count.long() - 1, 3).float()
+        e = self.cond(torch.cat([fourier(sigma.float()), onehot], 1))
         h = self.conv_in(torch.cat([c_in(s4) * x.float(), d_red.float(), d_blue.float(), d_empty.float()], 1))
         for blk in self.enc:
             h = blk(h, e)
@@ -319,10 +321,11 @@ def weight_count(model, with_logvar=False):
 # The combined denoiser
 
 
-def expert_guesses(nets, x, sigma, labels):
-    """D_red, D_blue, D_empty at x, called exactly as plainsum_denoiser calls them (red, then blue, then the empty-scene model)."""
+def expert_guesses(nets, x, sigma, labels, labels_blue=None):
+    """D_red, D_blue, D_empty at x, called exactly as plainsum_denoiser calls them (red, then blue, then the empty-scene model).
+    labels_blue (default None: blue told `labels`, as red) gives blue its own count label."""
     red, blue, empty = nets
-    return red(x, sigma, labels), blue(x, sigma, labels), empty(x, sigma, None)
+    return red(x, sigma, labels), blue(x, sigma, labels if labels_blue is None else labels_blue), empty(x, sigma, None)
 
 
 def combined(d_r, d_b, d_e, delta=None, scale=1.0):
@@ -331,7 +334,7 @@ def combined(d_r, d_b, d_e, delta=None, scale=1.0):
     return plain if delta is None else plain + scale * delta
 
 
-def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1):
+def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, blue_k=None):
     """D_new for paper1_sample.heun at count k for n pictures; --zero-delta multiplies delta by 0 in the same code path.
 
     applications > 1 (--delta-applications) applies delta again on the corrected prediction at every evaluation, as Correction
@@ -339,14 +342,22 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1):
     guesses, whose plain sum D_red + D_blue - D_empty is the base, so each further pass gives delta the red and blue guesses each
     shifted by half of the correction so far (D_red + c / 2, D_blue + c / 2, D_empty), whose plain sum is the corrected prediction,
     and adds what it returns: D_(j+1) = D_j + delta(x, sigma, count, D_red + c_j / 2, D_blue + c_j / 2, D_empty), c_j = D_j minus
-    the plain sum. applications 1 (the default) runs exactly the lines it always ran."""
+    the plain sum. applications 1 (the default) runs exactly the lines it always ran.
+
+    blue_k (paper1_mixed_counts.py, Paper 1 queue item P1-q; default None: both experts told k, as trained): red is told k and blue
+    is told blue_k, and delta, which was trained only on scenes with as many red as blue objects and reads one count, is told the
+    mean of the two one-hots (0.5 at k and 0.5 at blue_k) through its conditioning layer, favouring neither colour."""
     labels = ps.one_hot(k, n)
     count = torch.full((n,), k, device=DEV)
+    labels_blue = None
+    if blue_k is not None:
+        labels_blue = ps.one_hot(blue_k, n)
+        count = (labels + labels_blue) / 2
     scale = 0.0 if zero_delta else 1.0
 
     def denoise(x, s, step, second=False):
         sv = s.expand(len(x))
-        d_r, d_b, d_e = expert_guesses(nets, x, sv, labels)
+        d_r, d_b, d_e = expert_guesses(nets, x, sv, labels, labels_blue)
         d = combined(d_r, d_b, d_e, model(x, sv, count, d_r, d_b, d_e), scale)
         if applications > 1:
             plain = combined(d_r, d_b, d_e)
