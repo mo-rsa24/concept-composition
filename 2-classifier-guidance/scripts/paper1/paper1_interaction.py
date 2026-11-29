@@ -105,6 +105,25 @@ D = (1 - g) D_region + g D_new. The region sampler's masks are each lone sample'
 --gate-overlap lower (the default, as the lower-on-top paste row); g is the overlap of the two dilated masks before that, grown by W
 pixels (contact_gate). No new model: the masks come from the lone samples the paste is built from, and delta is the trained one.
 
+High-noise training draws (train --high-noise-share f --high-noise-band lo,hi; f 0, the default, is Method A exactly: no extra
+generator is built and the same sigmas are drawn). One change from Method A, aimed at the count, which the literature places at
+high noise, where the experts' own draw puts only about 7 percent of examples above sigma 4.5. Each batch's sigmas are drawn as
+always; then the last round(f * batch) of them are replaced by draws log-uniform on [lo, hi], from their own CPU generator
+(seed + HIGH_NOISE_SEED_OFFSET), so the positives, the noise and the other sigmas are the same draws as Method A's at the same seed.
+The validation set and the kept checkpoint's rule are unchanged (the experts' own draw).
+
+A 16 by 16 self-attention block (train --attention16; off by default, and then delta is built and run exactly as above). One change
+from Method A, so delta sees the whole picture: after the two residual blocks at 32 by 32 (2w channels), a 2 by 2 average pool to
+16 by 16, GroupNorm with the conditioning's scale and shift, one multi-head self-attention over the 256 positions (heads of 64
+channels), a 1 by 1 output projection that starts at zero, a nearest upsample to 32 by 32, added to the 32 by 32 map. At the start
+the block adds exactly 0. Its layers are built after every other layer, so the other layers' starting weights are Method A's at the
+same seed. The checkpoint records attention16, and load_interaction rebuilds the same network.
+
+Per-step clean-image predictions (sample --save-step-predictions; off by default). At each of the 32 Heun steps, the composed
+denoiser's first evaluation D(x_i, sigma_i) (the clean-image prediction the step moves toward) is decoded as the final picture is
+and written to <run>/steps/step-<ii>/count-<k>/<seed:06d>.png. The sampler's arithmetic is untouched, so the final pictures are
+byte-identical to a run without the option. paper1_count_read.py settle reads them.
+
 Usage (cluster, through paper1_gpu.sbatch; folders absolute or relative to /datasets/mmolefe/poe_repair_min/paper1/):
   python paper1_interaction.py train --run paper1-methodA-k384 --positives paper1-diag-pack-k384/k384-s1
   python paper1_interaction.py sample --run paper1-methodA-k384-rows --checkpoint paper1-methodA-k384/interaction.pt \
@@ -174,6 +193,10 @@ ADV_SEED_OFFSET = 1000        # the discriminator's own generator is seeded seed
 ADV_CURVE_EVERY = 250
 ADV_CHUNK = 8                 # pictures per pass through the experts' features, so the graphs fit a 24 GB card (same arithmetic)
 
+# High-noise training draws (--high-noise-share) and the 16 by 16 attention block (--attention16)
+HIGH_NOISE_SEED_OFFSET = 3000 # the replaced sigmas' own generator is seeded seed + this
+ATTN_HEAD_CHANNELS = 64
+
 
 def c_in(sigma):
     return 1 / (SIGMA_DATA ** 2 + sigma ** 2).sqrt()
@@ -221,12 +244,33 @@ class Block(nn.Module):
         return self.skip(h) + y
 
 
+class Attention16(nn.Module):
+    """--attention16: GroupNorm with the conditioning's scale and shift, multi-head self-attention over every position of a 16 by 16
+    map, and a 1 by 1 output projection starting at zero, so the block's output starts at exactly 0."""
+
+    def __init__(self, c, emb=EMB, groups=GROUPS):
+        super().__init__()
+        self.heads = max(1, c // ATTN_HEAD_CHANNELS)
+        self.norm, self.film = nn.GroupNorm(groups, c), nn.Linear(emb, 2 * c)
+        self.qkv, self.proj = nn.Conv2d(c, 3 * c, 1), nn.Conv2d(c, c, 1)
+        nn.init.zeros_(self.proj.weight)
+        nn.init.zeros_(self.proj.bias)
+
+    def forward(self, h, e):
+        n, c, hh, ww = h.shape
+        s, b = self.film(e)[:, :, None, None].chunk(2, 1)
+        q, k, v = self.qkv(self.norm(h) * (1 + s) + b).reshape(n, 3, self.heads, c // self.heads, hh * ww).unbind(1)
+        y = F.scaled_dot_product_attention(q.transpose(-1, -2), k.transpose(-1, -2), v.transpose(-1, -2))
+        return self.proj(y.transpose(-1, -2).reshape(n, c, hh, ww))
+
+
 class InteractionNet(nn.Module):
     """delta(x, sigma, count, D_red, D_blue, D_empty) = c_out(sigma) * F(c_in(sigma) x, D_red, D_blue, D_empty; sigma, count)."""
 
-    def __init__(self, width=WIDTH, groups=GROUPS):
+    def __init__(self, width=WIDTH, groups=GROUPS, attention16=False):
         super().__init__()
         self.width, w = width, width
+        self.attention16 = bool(attention16)
         self.cond = nn.Sequential(nn.Linear(FOURIER + 3, EMB), nn.SiLU(), nn.Linear(EMB, EMB), nn.SiLU())
         self.conv_in = nn.Conv2d(12, w, 3, padding=1)
         self.enc = nn.ModuleList([Block(w, w, groups=groups), Block(w, w, groups=groups)])
@@ -238,6 +282,8 @@ class InteractionNet(nn.Module):
         self.logvar_linear = nn.Linear(FOURIER, 1)            # EDM2's learned loss uncertainty u(sigma); loss only
         nn.init.zeros_(self.logvar_linear.weight)
         nn.init.zeros_(self.logvar_linear.bias)
+        if self.attention16:                                  # built last, so every layer above starts as Method A's
+            self.attn = Attention16(2 * w, groups=groups)
 
     def raw(self, x, sigma, count, d_red, d_blue, d_empty):
         """F, the 3-channel map before c_out. sigma (n,), count (n,) in 1 to 3, pictures (n, 3, 64, 64)."""
@@ -250,6 +296,8 @@ class InteractionNet(nn.Module):
         h = F.avg_pool2d(h, 2)
         for blk in self.mid:
             h = blk(h, e)
+        if self.attention16:
+            h = h + F.interpolate(self.attn(F.avg_pool2d(h, 2), e), scale_factor=2, mode="nearest")
         h = torch.cat([F.interpolate(h, scale_factor=2, mode="nearest"), skip], 1)
         for blk in self.dec:
             h = blk(h, e)
@@ -580,13 +628,14 @@ class Adversary:
 
 def save_checkpoint(path, model, settings, update, val):
     torch.save({"delta": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}, "width": model.width,
-                "groups": GROUPS, "update": update, "validation_loss": val, "settings": settings}, path)
+                "groups": GROUPS, "update": update, "validation_loss": val, "settings": settings,
+                **({"attention16": True} if model.attention16 else {})}, path)
 
 
 def load_interaction(path):
     """interaction.pt to an InteractionNet on DEV in eval mode with no gradients, and the checkpoint's record."""
     ckpt = torch.load(path, map_location="cpu")
-    model = InteractionNet(ckpt["width"], ckpt.get("groups", GROUPS))
+    model = InteractionNet(ckpt["width"], ckpt.get("groups", GROUPS), attention16=ckpt.get("attention16", False))
     model.load_state_dict(ckpt["delta"])
     return model.to(DEV).eval().requires_grad_(False), {k: v for k, v in ckpt.items() if k != "delta"}
 
@@ -608,7 +657,7 @@ def cmd_train(args):
     nets, _ = ps.load_three(args)
 
     torch.manual_seed(args.seed)
-    model = InteractionNet(args.width).to(DEV).train()
+    model = (InteractionNet(args.width, attention16=True) if args.attention16 else InteractionNet(args.width)).to(DEV).train()
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, betas=BETAS)
     settings = {"positives": args.positives, "positives_count": len(names), "train_scenes": len(train_idx),
                 "validation_scenes": len(val_idx), "validation_names": [names[i] for i in val_idx],
@@ -647,6 +696,22 @@ def cmd_train(args):
                          "presence_mask": f"expert's own clean prediction decoded to 0-1, > {ps.MASK_THRESHOLD} from the mean empty "
                                           "scene on any channel, dilated 1 pixel; red's alone and blue's alone, contact free",
                          "presence_weighting": "lambda(sigma) / exp(u) with u detached, the denoising term's own"})
+    if not 0 <= args.high_noise_share <= 1:
+        raise SystemExit("--high-noise-share must be between 0 and 1")
+    high = None
+    if args.high_noise_share > 0:                            # high-noise training draws (see the docstring); nothing here at 0
+        lo, hi = (float(v) for v in args.high_noise_band.split(","))
+        if not 0 < lo < hi:
+            raise SystemExit("--high-noise-band must be lo,hi with 0 < lo < hi")
+        high = (round(args.high_noise_share * args.batch), math.log(lo), math.log(hi),
+                torch.Generator().manual_seed(args.seed + HIGH_NOISE_SEED_OFFSET))
+        settings.update({"high_noise_share": args.high_noise_share, "high_noise_band": [lo, hi],
+                         "high_noise_per_batch": high[0], "high_noise_seed": args.seed + HIGH_NOISE_SEED_OFFSET,
+                         "high_noise_rule": "the last high_noise_per_batch sigmas of each batch replaced by log-uniform draws on "
+                                            "the band; validation and the kept checkpoint unchanged"})
+    if args.attention16:
+        settings.update({"attention16": True, "attention_heads": model.attn.heads,
+                         "attention_weights": sum(p.numel() for p in model.attn.parameters())})
     print(json.dumps({k: v for k, v in settings.items() if k != "validation_names"}), flush=True)
     wb = None
     if args.wandb:
@@ -678,6 +743,9 @@ def cmd_train(args):
         idx = torch.randint(len(tr_x), (args.batch,), generator=gen)                 # positives with replacement
         sigma = draw_sigma(args.batch, gen)
         noise = torch.randn((args.batch, 3, 64, 64), generator=gen)
+        if high is not None:
+            m, lo, hi, hgen = high
+            sigma[args.batch - m:] = torch.empty(m).uniform_(lo, hi, generator=hgen).exp()
         if presence is not None:
             loss, _, (p_term, p_owned) = training_loss(nets, model, tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV),
                                                        noise.to(DEV), presence=presence)
@@ -789,14 +857,27 @@ def cmd_sample(args):
                                                applications=args.delta_applications)
             else:
                 denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta)
+            if args.save_step_predictions:                   # wraps the denoiser only to keep each step's first evaluation
+                preds, inner = {}, denoise
+
+                def denoise(x, s, step, second=False, inner=inner, preds=preds):
+                    d = inner(x, s, step, second)
+                    if not second:
+                        preds[step] = ps.to_uint8(encoder, d)
+                    return d
             hook = corrector(denoise, batch, args.corrector_steps, args.corrector_size) if args.corrector_steps > 0 else None
             x = ps.heun(denoise, x, t, after_step=hook)
             ps.save(ps.to_uint8(encoder, x), folder / f"count-{k}", batch)
+            if args.save_step_predictions:
+                for step, images in preds.items():
+                    ps.save(images, folder / "steps" / f"step-{step:02d}" / f"count-{k}", batch)
             pictures += len(batch)
     seconds = time.time() - begin
     ps.log_json(folder, "timing", {"stage": "methodA-sample", "zero_delta": bool(args.zero_delta), "checkpoint": args.checkpoint,
                                    "checkpoint_update": record.get("update"), "width": record.get("width"), "counts": counts,
                                    "corrector_steps": args.corrector_steps,
+                                   **({"step_predictions": "steps/step-<ii>/count-<k>/<seed>.png: D at each step's first evaluation"}
+                                      if args.save_step_predictions else {}),
                                    **({"delta_applications": args.delta_applications,
                                        "delta_repeat_rule": "each further pass reads D_red + c/2, D_blue + c/2, D_empty, c the "
                                                             "correction so far"} if args.delta_applications != 1 else {}),
@@ -851,6 +932,11 @@ def build_parser():
                    help="experts the discriminator reads: 3 red, blue and empty (default), 2 red and blue")
     p.add_argument("--presence-weight", type=float, default=0.0,
                    help="the object-presence term's weight (default 0: Method A exactly, nothing extra computed); see the docstring")
+    p.add_argument("--high-noise-share", type=float, default=0.0,
+                   help="share of each batch's sigmas drawn log-uniform on --high-noise-band (default 0: Method A exactly)")
+    p.add_argument("--high-noise-band", default="4.5,80", help="lo,hi of the high-noise band (default %(default)s)")
+    p.add_argument("--attention16", action="store_true",
+                   help="add a 16 by 16 self-attention block after delta's 32 by 32 blocks (default: off, Method A exactly)")
     p.add_argument("--presence-mean-empty", default=str(ps.PAPER1_ROOT / "paper1-first-lone-red" / "mean-empty.pt"),
                    help="the mean empty scene the presence term's masks are read against (default %(default)s)")
 
@@ -870,6 +956,8 @@ def build_parser():
     p.add_argument("--delta-applications", type=int, default=1,
                    help="apply delta this many times per evaluation, each on the corrected prediction (default 1: Method A as "
                         "trained); see interaction_denoiser")
+    p.add_argument("--save-step-predictions", action="store_true",
+                   help="also write each Heun step's clean-image prediction to <run>/steps/step-<ii>/count-<k>/ (default: off)")
     p.add_argument("--gate-band", type=int, default=None,
                    help="contact-gated Method A: delta only inside the overlap of the two lone samples' dilated object masks, grown "
                         "by this many pixels, and the region sampler elsewhere (default: off, Method A everywhere)")

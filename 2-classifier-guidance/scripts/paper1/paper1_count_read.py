@@ -31,6 +31,12 @@ Subcommands:
             band no, occlusion correct yes; this rule reproduces the blind test's 96 and 87). Output validate.json.
   read      on picture folders at split seeds: per count and pooled, the contact read, automatic both-counts-right and combined
             right, with per-seed rows. Output count-read.json, one entry per folder, merged into an existing file.
+  settle    where the count is set during sampling. Reads a sample run made with paper1_interaction.py sample
+            --save-step-predictions: the final pictures <folder>/count-<k>/ and each step's clean-image prediction
+            <folder>/steps/step-<ii>/count-<k>/, all with the settings above. Per step and per asked count: the share of seeds whose
+            (red count, blue count) at that step equals the final picture's (the count-settled share), the share whose step counts
+            both equal the asked count, and the first step where the settled share reaches SETTLED_SHARE (0.9). Output
+            count-settle.json and count-settle.md (the table) in the run folder.
 
 Usage (CPU is enough; folders absolute or under /datasets/mmolefe/poe_repair_min/paper1/):
   python paper1_count_read.py validate --run paper1-count-read-validate
@@ -63,6 +69,7 @@ FG, MARGIN, CLOSE, MIN_SIZE = 0.06, 0.1, 0, 4
 GRID = {"fg": (0.06, 0.08, 0.1, 0.13, 0.16), "margin": (0.04, 0.07, 0.1, 0.14, 0.2), "close": (0, 1),
         "min_size": (1, 2, 3, 4, 6, 8, 10)}
 MOSTLY_PURPLE = pos.MOSTLY_PURPLE
+SETTLED_SHARE = 0.9           # settle reports the first step where this share of seeds holds its final count
 EIGHT = np.ones((3, 3), bool)
 
 
@@ -251,6 +258,50 @@ def cmd_read(args):
     path.write_text(json.dumps(result, indent=1) + "\n")
 
 
+def cmd_settle(args):
+    folder = ps.run_dir(args)
+    empty = ps.load_mean_empty(args.mean_empty)
+    src = Path(args.folder) if Path(args.folder).is_absolute() else Path(args.root) / args.folder
+    counts = ps.parse_counts(args.counts)
+    sig = ps.sigmas("cpu").tolist()
+    steps = sorted(int(d.name.split("-")[1]) for d in (src / "steps").iterdir() if d.name.startswith("step-"))
+    final, rows = {}, {}
+    for k in counts:
+        seeds = ps.seeds_for(args, k)
+        final[k] = list(zip(*count_objects(ps.load_pictures(src / f"count-{k}", seeds), empty)))
+        for i in steps:
+            got = list(zip(*count_objects(ps.load_pictures(src / "steps" / f"step-{i:02d}" / f"count-{k}", seeds), empty)))
+            rows.setdefault(i, {})[k] = {"seeds": len(seeds), "settled": sum(g == f for g, f in zip(got, final[k])),
+                                         "counts_right": sum(g == (k, k) for g in got)}
+    table = []
+    for i in steps:
+        n = sum(r["seeds"] for r in rows[i].values())
+        settled = sum(r["settled"] for r in rows[i].values())
+        right = sum(r["counts_right"] for r in rows[i].values())
+        table.append({"step": i, "sigma": round(sig[i], 4), "seeds": n, "settled": settled, "settled_share": round(settled / n, 4),
+                      "counts_right": right, **{f"settled_share_count_{k}": round(r["settled"] / r["seeds"], 4) for k, r in rows[i].items()}})
+    first = next((r for r in table if r["settled_share"] >= SETTLED_SHARE), None)
+    first_k = {k: next((r["step"] for r in table if r[f"settled_share_count_{k}"] >= SETTLED_SHARE), None) for k in counts}
+    final_right = sum(sum(f == (k, k) for f in final[k]) for k in counts)
+    result = {"folder": str(src), "settings": {"fg": FG, "margin": MARGIN, "close": CLOSE, "min_size": MIN_SIZE},
+              "seed_choice": {"split": args.split, "set": args.set, "side": args.side, "limit": args.limit},
+              "rule": "settled: the (red count, blue count) of the step's clean-image prediction equals that of the final picture",
+              "settled_share_bar": SETTLED_SHARE, "first_step_reaching": first and {"step": first["step"], "sigma": first["sigma"]},
+              "first_step_reaching_per_count": first_k, "final_counts_right": final_right, "table": table,
+              "per_step_per_count": {str(i): rows[i] for i in steps}}
+    (folder / "count-settle.json").write_text(json.dumps(result, indent=1) + "\n")
+    lines = [f"Count-settled share per sampler step, {src.name}, {table[0]['seeds']} seeds; final counts right {final_right}.", "",
+             "| step | sigma | settled share | " + " | ".join(f"count {k}" for k in counts) + " | counts right at this step |",
+             "|---|---|---|" + "---|" * len(counts) + "---|"]
+    for r in table:
+        lines.append(f"| {r['step']} | {r['sigma']} | {r['settled_share']} | "
+                     + " | ".join(str(r[f'settled_share_count_{k}']) for k in counts) + f" | {r['counts_right']} |")
+    lines += ["", f"First step where the settled share reaches {SETTLED_SHARE}: "
+              + (f"step {first['step']} (sigma {first['sigma']})" if first else "none") + f"; per count {first_k}."]
+    (folder / "count-settle.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines), flush=True)
+
+
 def summary(rows):
     return {"seeds": len(rows), "contact": sum(r["contact"] for r in rows), "counts_right": sum(r["counts_right"] for r in rows),
             "mostly_purple": sum(r["mostly_purple"] for r in rows), "right": sum(r["right"] for r in rows)}
@@ -259,13 +310,16 @@ def summary(rows):
 def build_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="stage", required=True)
-    for name in ("validate", "read"):
+    for name in ("validate", "read", "settle"):
         p = sub.add_parser(name)
         p.add_argument("--run", required=True, help="outputs go to <root>/<run>/")
         p.add_argument("--root", default=str(ps.PAPER1_ROOT))
         p.add_argument("--mean-empty", default=str(MEAN_EMPTY))
+        if name == "settle":
+            p.add_argument("--folder", required=True, help="a sample run made with --save-step-predictions")
         if name == "read":
             p.add_argument("--folders", required=True, help="comma-separated picture folders holding count-<k>/<seed:06d>.png")
+        if name in ("read", "settle"):
             p.add_argument("--counts", default="1,2,3")
             p.add_argument("--seeds", help="seed ranges; or choose them from a split file below")
             p.add_argument("--split", help="split.json from paper1_sample.py split")
@@ -277,7 +331,7 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    {"validate": cmd_validate, "read": cmd_read}[args.stage](args)
+    {"validate": cmd_validate, "read": cmd_read, "settle": cmd_settle}[args.stage](args)
 
 
 if __name__ == "__main__":
