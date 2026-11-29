@@ -4,7 +4,7 @@ Two subcommands.
 
   features  (GPU, about 10 minutes for the whole pool)
       For every page of the broadened distillation pool (key.json, 2,020 pictures) embeds the whole picture
-      and each of the counter's numbered body boxes (8% padding) with CLIP ViT-L/14 and DINOv2-with-registers
+      and each of the counter's numbered body boxes (8% padding) with CLIP ViT-L/14 and DINOv2-large
       base, and embeds each asked subject name ("a photo of a {name}", colour included when asked) with
       CLIP's text tower. Writes features.pt under --out.
 
@@ -40,7 +40,7 @@ import numpy as np
 POOL = Path("/datasets/mmolefe/poe_repair_min/paper2/paper2-distil-pool-broad")
 KEY = POOL / "blind/key/key.json"
 CLIP_NAME = "openai/clip-vit-large-patch14"
-DINO_NAME = "facebook/dinov2-with-registers-base"
+DINO_NAME = "facebook/dinov2-large"
 CALLS = ("A", "B", "MIXED", "OTHER")
 KINDS = ("two clear", "borrowed part", "hybrid", "two of one kind", "wrong species", "extra subject", "other")
 BAR = 0.10
