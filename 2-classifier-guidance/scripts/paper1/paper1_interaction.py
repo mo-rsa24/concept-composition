@@ -87,6 +87,17 @@ number is drawn, and the training loop runs the same operations in the same orde
   has the discriminator read red's and blue's features only. Left out, both are L4 as above.
   The weight is chosen between ADV_WEIGHTS on tuning seeds with the final averaged delta (paper1_tuning_clean.py), as on the toy.
 
+The object-presence term (train --presence-weight lam; 0, the default, is Method A exactly: no mask is built and the training loop
+runs the same operations in the same order). One change from Method A, aimed at the blind test's main miss (at 2 objects per colour
+Method A drops an object or repaints a small one the other colour, where the paste keeps each expert's objects whole). For each
+training example at noise sigma, the red and blue experts' own clean predictions D_red and D_blue (already computed for D_new) each
+give an object mask as the region sampler's masks are built (presence_masks: decoded to 0 to 1, more than 0.1 from the mean empty
+scene on any channel, dilated 1 pixel). The term is the squared departure of D_new from D_red inside red's mask and outside blue's,
+plus that from D_blue inside blue's mask and outside red's, so where the two masks meet (the contact) delta is free. It is weighted
+per example by the denoising term's own lambda(sigma) / exp(u) (u detached, so it does not move the learned uncertainty), averaged
+over every element, and added times lam. The validation loss and the kept checkpoint stay the denoising loss's alone; train.json
+adds presence_curve (the unweighted term and the share of pixels one expert owns alone, per block of 50 updates).
+
 Contact-gated sampling (sample --gate-band W; off by default, and then the sample path is the lines it always was). Method A's
 D_new only inside a band where the red and blue objects meet, the region sampler (paper1_sample.region_denoiser) everywhere else:
 D = (1 - g) D_region + g D_new. The region sampler's masks are each lone sample's dilated object mask at the seed
@@ -272,8 +283,15 @@ def combined(d_r, d_b, d_e, delta=None, scale=1.0):
     return plain if delta is None else plain + scale * delta
 
 
-def interaction_denoiser(nets, model, k, n, zero_delta=False):
-    """D_new for paper1_sample.heun at count k for n pictures; --zero-delta multiplies delta by 0 in the same code path."""
+def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1):
+    """D_new for paper1_sample.heun at count k for n pictures; --zero-delta multiplies delta by 0 in the same code path.
+
+    applications > 1 (--delta-applications) applies delta again on the corrected prediction at every evaluation, as Correction
+    Training (arXiv 2610.14136) applies its corrector repeatedly. delta reads its base prediction only through the three expert
+    guesses, whose plain sum D_red + D_blue - D_empty is the base, so each further pass gives delta the red and blue guesses each
+    shifted by half of the correction so far (D_red + c / 2, D_blue + c / 2, D_empty), whose plain sum is the corrected prediction,
+    and adds what it returns: D_(j+1) = D_j + delta(x, sigma, count, D_red + c_j / 2, D_blue + c_j / 2, D_empty), c_j = D_j minus
+    the plain sum. applications 1 (the default) runs exactly the lines it always ran."""
     labels = ps.one_hot(k, n)
     count = torch.full((n,), k, device=DEV)
     scale = 0.0 if zero_delta else 1.0
@@ -281,7 +299,13 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False):
     def denoise(x, s, step, second=False):
         sv = s.expand(len(x))
         d_r, d_b, d_e = expert_guesses(nets, x, sv, labels)
-        return combined(d_r, d_b, d_e, model(x, sv, count, d_r, d_b, d_e), scale)
+        d = combined(d_r, d_b, d_e, model(x, sv, count, d_r, d_b, d_e), scale)
+        if applications > 1:
+            plain = combined(d_r, d_b, d_e)
+            for _ in range(applications - 1):
+                half = (d - plain) / 2
+                d = d + scale * model(x, sv, count, d_r + half, d_b + half, d_e)
+        return d
     return denoise
 
 
@@ -402,9 +426,34 @@ def validation_loss(nets, model, val, batch=128):
     return total / max(1, n)
 
 
-def training_loss(nets, model, x0, count, sigma, noise, return_d=False):
+def presence_masks(d, empty):
+    """An expert's object mask from its own clean prediction d (n, 3, 64, 64) on the -1 to 1 scale: the pixel the EDM2 encoder would
+    decode (d * 127.5 + 128) / 255, on 0 to 1, differs from the mean empty scene `empty` (1, 3, 64, 64) by more than
+    paper1_sample.MASK_THRESHOLD (0.1) on any channel, then dilated by 1 pixel, as paper1_sample.object_masks builds the region
+    sampler's masks from finished lone samples. Returns (n, 1, 64, 64) of 0 and 1."""
+    pixels = ((d.float() * 127.5 + 128) / 255).clamp(0, 1)
+    mask = ((pixels - empty).abs().amax(1, keepdim=True) > ps.MASK_THRESHOLD).float()
+    return (F.max_pool2d(mask, 3, 1, 1) > 0).float()
+
+
+def presence_error(d_new, d_r, d_b, empty):
+    """The object-presence term's per-element error before weighting: inside the red expert's own mask and outside the blue
+    expert's, (D_new - D_red)^2; inside blue's own mask and outside red's, (D_new - D_blue)^2; zero elsewhere, so where the two masks
+    meet delta is free. Also returns the share of pixels each expert owns alone, for the log."""
+    m_r, m_b = presence_masks(d_r, empty), presence_masks(d_b, empty)
+    own_r, own_b = m_r * (1 - m_b), m_b * (1 - m_r)
+    err = own_r * (d_new - d_r.float()) ** 2 + own_b * (d_new - d_b.float()) ** 2
+    return err, float(own_r.mean() + own_b.mean())
+
+
+def training_loss(nets, model, x0, count, sigma, noise, return_d=False, presence=None):
     """EDM2Loss on D_new: lambda / exp(u) * (D_new - x0)^2 + u, averaged over every element; the experts run without gradients.
-    With return_d, also D_new itself (with its graph), for the adversarial term."""
+    With return_d, also D_new itself (with its graph), for the adversarial term.
+
+    presence = (weight, mean empty scene (1, 3, 64, 64) on 0 to 1): add weight * mean of [lambda / exp(u)] * presence_error, with
+    u detached there so the presence term does not move the learned uncertainty. The per-noise weighting is the denoising term's own,
+    so `weight` is the presence term's size relative to the denoising term at every noise level. Returns (loss, d_new or None,
+    (presence value, owned share)) when presence is given. presence None (the default) runs exactly the lines it always ran."""
     s4 = sigma.view(-1, 1, 1, 1)
     xt = x0 + s4 * noise
     with torch.no_grad():
@@ -412,7 +461,12 @@ def training_loss(nets, model, x0, count, sigma, noise, return_d=False):
     d_new = combined(d_r, d_b, d_e, model(xt, sigma, count, d_r, d_b, d_e))
     logvar = model.logvar(sigma)
     loss = ((loss_weight(s4) / logvar.exp()) * (d_new - x0) ** 2 + logvar).mean()
-    return (loss, d_new) if return_d else loss
+    if presence is None:
+        return (loss, d_new) if return_d else loss
+    weight, empty = presence
+    err, owned = presence_error(d_new, d_r, d_b, empty)
+    term = ((loss_weight(s4) / logvar.detach().exp()) * err).mean()
+    return loss + weight * term, (d_new if return_d else None), (float(term.detach()), owned)
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -581,6 +635,18 @@ def cmd_train(args):
                          "adv_r1_head_only": bool(args.adv_r1_head_only), "adv_experts": args.adv_experts,
                          "judged": "interaction-final.pt, the EMA weights at the last update; interaction.pt keeps the EMA "
                                    "weights with the lowest validation loss"})
+    if args.presence_weight < 0:
+        raise SystemExit("--presence-weight must be 0 or more")
+    presence = None
+    if args.presence_weight > 0:                             # the object-presence term (see the docstring); nothing here at 0
+        if adv:
+            raise SystemExit("--presence-weight and --adv-weight are not combined in this code")
+        empty01 = ps.load_mean_empty(args.presence_mean_empty).permute(2, 0, 1)[None].float().to(DEV)
+        presence = (args.presence_weight, empty01)
+        settings.update({"presence_weight": args.presence_weight, "presence_mean_empty": args.presence_mean_empty,
+                         "presence_mask": f"expert's own clean prediction decoded to 0-1, > {ps.MASK_THRESHOLD} from the mean empty "
+                                          "scene on any channel, dilated 1 pixel; red's alone and blue's alone, contact free",
+                         "presence_weighting": "lambda(sigma) / exp(u) with u detached, the denoising term's own"})
     print(json.dumps({k: v for k, v in settings.items() if k != "validation_names"}), flush=True)
     wb = None
     if args.wandb:
@@ -607,12 +673,16 @@ def cmd_train(args):
 
     validate(0)                                              # delta is 0 here: the plain sum's own validation loss
     gen = torch.Generator().manual_seed(args.seed)
-    losses, begin, rate, adv_curve = [], time.time(), None, []
+    losses, begin, rate, adv_curve, presence_log = [], time.time(), None, [], []
     for update in range(1, args.updates + 1):
         idx = torch.randint(len(tr_x), (args.batch,), generator=gen)                 # positives with replacement
         sigma = draw_sigma(args.batch, gen)
         noise = torch.randn((args.batch, 3, 64, 64), generator=gen)
-        if not adv:
+        if presence is not None:
+            loss, _, (p_term, p_owned) = training_loss(nets, model, tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV),
+                                                       noise.to(DEV), presence=presence)
+            presence_log.append((p_term, p_owned))
+        elif not adv:
             loss = training_loss(nets, model, tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV), noise.to(DEV))
         else:
             x0b, cb = tr_x[idx].to(DEV), tr_c[idx].to(DEV)
@@ -658,6 +728,11 @@ def cmd_train(args):
               "best_update": best["update"], "best_validation_loss": round(best["validation_loss"], 6),
               "checkpoint": str(folder / "interaction.pt"), "settings": settings, "device": ps.device_name(),
               "wandb_run": wb.url if wb is not None else None}
+    if presence is not None:                                 # the presence term (unweighted) and owned share, per block of updates
+        result.update({"presence_curve_columns": ["mean presence term before its weight", "mean share of pixels one expert owns alone"],
+                       "presence_curve": [[round(float(np.mean([p for p, _ in presence_log[i:i + LOSS_CURVE_EVERY]])), 6),
+                                           round(float(np.mean([o for _, o in presence_log[i:i + LOSS_CURVE_EVERY]])), 5)]
+                                          for i in range(0, len(presence_log), LOSS_CURVE_EVERY)]})
     if adv:
         save_checkpoint(folder / "interaction-final.pt", ema, settings, args.updates, val_curve[-1]["validation_loss"])
         save_checkpoint(folder / "interaction-final-raw.pt", model, settings, args.updates, None)
@@ -693,6 +768,8 @@ def cmd_sample(args):
     t = ps.sigmas()
     counts = ps.parse_counts(args.counts)
     gated = args.gate_band is not None
+    if args.delta_applications < 1 or (gated and args.delta_applications != 1):
+        raise SystemExit("--delta-applications must be 1 or more, and 1 under --gate-band")
     if gated:
         if args.gate_band < 0:
             raise SystemExit("--gate-band must be 0 or more pixels")
@@ -707,6 +784,9 @@ def cmd_sample(args):
                 m_r, m_b, gate = gate_masks(args, k, batch, empty)
                 gate_share += gate.flatten(1).mean(1).tolist()
                 denoise = gated_denoiser(nets, model, k, len(batch), m_r, m_b, gate, zero_delta=args.zero_delta)
+            elif args.delta_applications != 1:
+                denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta,
+                                               applications=args.delta_applications)
             else:
                 denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta)
             hook = corrector(denoise, batch, args.corrector_steps, args.corrector_size) if args.corrector_steps > 0 else None
@@ -717,6 +797,9 @@ def cmd_sample(args):
     ps.log_json(folder, "timing", {"stage": "methodA-sample", "zero_delta": bool(args.zero_delta), "checkpoint": args.checkpoint,
                                    "checkpoint_update": record.get("update"), "width": record.get("width"), "counts": counts,
                                    "corrector_steps": args.corrector_steps,
+                                   **({"delta_applications": args.delta_applications,
+                                       "delta_repeat_rule": "each further pass reads D_red + c/2, D_blue + c/2, D_empty, c the "
+                                                            "correction so far"} if args.delta_applications != 1 else {}),
                                    "corrector_size": args.corrector_size if args.corrector_steps > 0 else None,
                                    "corrector_noise": (f"one CPU generator per seed, seeded {CORRECTOR_SEED_OFFSET} + seed"
                                                        if args.corrector_steps > 0 else None),
@@ -766,6 +849,10 @@ def build_parser():
                    help="R1 with the expert features detached, through the discriminator's pixel path only (default: through the experts)")
     p.add_argument("--adv-experts", type=int, default=3, choices=(2, 3),
                    help="experts the discriminator reads: 3 red, blue and empty (default), 2 red and blue")
+    p.add_argument("--presence-weight", type=float, default=0.0,
+                   help="the object-presence term's weight (default 0: Method A exactly, nothing extra computed); see the docstring")
+    p.add_argument("--presence-mean-empty", default=str(ps.PAPER1_ROOT / "paper1-first-lone-red" / "mean-empty.pt"),
+                   help="the mean empty scene the presence term's masks are read against (default %(default)s)")
 
     p = common(sub.add_parser("sample"), ps.BATCH)
     p.add_argument("--checkpoint", help="interaction.pt from train")
@@ -780,6 +867,9 @@ def build_parser():
                    help="Langevin corrector steps after each Heun step above sigma 0 (default 0: no corrector)")
     p.add_argument("--corrector-size", type=float, default=CORRECTOR_SIZE,
                    help="corrector step as a fraction of sigma squared (default %(default)s)")
+    p.add_argument("--delta-applications", type=int, default=1,
+                   help="apply delta this many times per evaluation, each on the corrected prediction (default 1: Method A as "
+                        "trained); see interaction_denoiser")
     p.add_argument("--gate-band", type=int, default=None,
                    help="contact-gated Method A: delta only inside the overlap of the two lone samples' dilated object masks, grown "
                         "by this many pixels, and the region sampler elsewhere (default: off, Method A everywhere)")
