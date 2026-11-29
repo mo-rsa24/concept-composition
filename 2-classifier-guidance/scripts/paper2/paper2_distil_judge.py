@@ -283,6 +283,27 @@ def run_fold(D: Data, train: np.ndarray, test: np.ndarray, C_body: float, C_page
     return res
 
 
+_D = None
+_C = None
+
+
+def _one_subset(task):
+    """One random subset of labelled pages: 5 pair-grouped folds, summed over folds."""
+    from sklearn.model_selection import GroupKFold
+    size, sub, g = task
+    D, (cb, cp) = _D, _C
+    judges = ("body", "page", "stacked")
+    dis = {j: 0 for j in judges}
+    agree7, cacc = 0, []
+    for tr, te in GroupKFold(n_splits=5).split(sub, groups=g):
+        r = run_fold(D, sub[tr], sub[te], cb, cp, None)
+        for j in judges:
+            dis[j] += int(np.sum(r[j][0] != r["truth2"]))
+        agree7 += sum(p == t for p, t in zip(r["body"][1], r["truth_kind"]))
+        cacc.append(r["body_call_acc"])
+    return {"dis": {j: dis[j] / size for j in judges}, "seven": agree7 / size, "cacc": cacc}
+
+
 def cmd_curve(a) -> int:
     from sklearn.model_selection import GroupKFold
     rows = load_labels(a.labels)
@@ -295,27 +316,25 @@ def cmd_curve(a) -> int:
     seven = {}
     callacc = {}
     t0 = time.time()
+    tasks = []
     for size in sizes:
-        per = {j: [] for j in judges}
-        sev, cacc = [], []
         for rep in range(a.repeats):
             sub = np.sort(rng.choice(N, size=size, replace=False)) if size < N else np.arange(N)
             # shuffle pair-to-fold assignment by permuting group labels
             groups = D.pairs[sub]
             uniq = np.unique(groups)
             perm = dict(zip(uniq, rng.permutation(len(uniq))))
-            g = np.array([perm[x] for x in groups])
-            dis = {j: [] for j in judges}
-            agree7 = []
-            for tr, te in GroupKFold(n_splits=5).split(sub, groups=g):
-                r = run_fold(D, sub[tr], sub[te], a.C_body, a.C_page, rng)
-                for j in judges:
-                    dis[j].append(np.sum(r[j][0] != r["truth2"]))
-                agree7.append(sum(p == t for p, t in zip(r["body"][1], r["truth_kind"])))
-                cacc.append(r["body_call_acc"])
-            for j in judges:
-                per[j].append(sum(dis[j]) / size)
-            sev.append(sum(agree7) / size)
+            tasks.append((size, sub, np.array([perm[x] for x in groups])))
+    global _D, _C
+    _D, _C = D, (a.C_body, a.C_page)
+    import multiprocessing as mp
+    with mp.get_context("fork").Pool(a.workers) as pool:
+        done = pool.map(_one_subset, tasks, chunksize=1)
+    for size in sizes:
+        mine = [d for t, d in zip(tasks, done) if t[0] == size]
+        per = {j: [d["dis"][j] for d in mine] for j in judges}
+        sev = [d["seven"] for d in mine]
+        cacc = [x for d in mine for x in d["cacc"]]
         for j in judges:
             v = np.array(per[j])
             curve[j][size] = {"mean": float(v.mean()), "sd": float(v.std(ddof=1)) if len(v) > 1 else 0.0,
@@ -383,7 +402,7 @@ def main(argv=None) -> int:
     c = s.add_parser("curve")
     c.add_argument("--features", required=True); c.add_argument("--labels", required=True)
     c.add_argument("--out", required=True); c.add_argument("--sizes", default="75,150,225,300")
-    c.add_argument("--repeats", type=int, default=10); c.add_argument("--seed", type=int, default=11)
+    c.add_argument("--repeats", type=int, default=10); c.add_argument("--workers", type=int, default=12); c.add_argument("--seed", type=int, default=11)
     c.add_argument("--C-body", dest="C_body", type=float, default=0.02)
     c.add_argument("--C-page", dest="C_page", type=float, default=0.01)
     a = p.parse_args(argv)

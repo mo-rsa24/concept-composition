@@ -17,7 +17,7 @@ cd "$REPO" || { echo "ABORT: no checkout at $REPO"; exit 7; }
 [ -x "$PY" ] || { echo "ABORT: no co3 python at $PY"; exit 5; }
 [ -s "$OUT/features.pt" ] || { echo "ABORT: no $OUT/features.pt"; exit 7; }
 echo "[$(date -u +%FT%TZ)] job=${SLURM_JOB_ID:-none} node=$(hostname -s) cpus=$(nproc) commit=$(git rev-parse --short HEAD)"
-export OMP_NUM_THREADS=$(nproc) PYTHONWARNINGS=ignore
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONWARNINGS=ignore
 "$PY" 2-classifier-guidance/scripts/paper2/paper2_distil_judge.py curve --features "$OUT/features.pt" \
-  --labels 2-classifier-guidance/data/paper2/distil-labels/stage1-calls.csv --out "$OUT" --repeats ${REPEATS:-5}
+  --labels 2-classifier-guidance/data/paper2/distil-labels/stage1-calls.csv --out "$OUT" --repeats ${REPEATS:-6} --workers $(nproc)
 echo "[$(date -u +%FT%TZ)] done exit=$?"
