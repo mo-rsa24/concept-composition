@@ -27,6 +27,7 @@ Subcommands:
   pair-sheet  two folders side by side at the same seeds (the region sampler beside mask paste)
   mask-sheet  lone samples with each object's dilated mask outlined, to check shadows fall inside
   push        ours (the region sampler plus the head's push on sampler steps 10 to 22) or --random-push, at one or more weights;
+              --corrector-steps K adds K Langevin steps after each Heun step (push_corrector; 0, the default, adds nothing);
               push.json with the push length per sigma band and the grey-level change from the region sampler; grad-maps.png
   contact     contact kept on the touching seeds of picture runs, per count and pooled; contact.json
   weight-grid the tuning weights w1 x (1, 2, 4, 8) from the push smoke's in-band change, written before tuning; weight-grid.json
@@ -837,6 +838,35 @@ class PushStats:
         return out
 
 
+# The Langevin corrector for the push, copied from paper1_interaction.py ("The Langevin corrector"), which took it from the squares
+# toy's rung 6. That file imports this one, so the few lines are repeated here rather than imported.
+
+CORRECTOR_SIZE = 0.05
+CORRECTOR_SEED_OFFSET = 200000
+
+
+def push_corrector(denoise, seeds, steps, size=CORRECTOR_SIZE):
+    """heun's after_step hook for the push: after Heun step i lands at sigma t[i+1] (above 0), `steps` Langevin steps at that sigma,
+        x <- x + eta * score + sqrt(2 eta) * z,   score = (D'(x, sigma) - x) / sigma^2,   eta = size * sigma^2,
+    with D' the same pushed denoiser the Heun steps use. Each call is made as step i's second evaluation (step=i, second=True), the
+    evaluation that sits at the same sigma, so the push acts on a corrector call exactly when it acts on the Heun evaluation at that
+    sigma (with --window 0-31, on every corrector call). Each seed's z comes from its own CPU generator seeded 200,000 + seed, drawing
+    (steps, 3, 64, 64) per noise level, so a seed's picture does not depend on how seeds are batched."""
+    gens = [torch.Generator().manual_seed(CORRECTOR_SEED_OFFSET + int(s)) for s in seeds]
+    level = [0]                                              # heun calls the hook once per step, in order, from step 0
+
+    def correct(x, sigma):
+        i = level[0]
+        level[0] += 1
+        noise = torch.stack([torch.randn(steps, 3, 64, 64, generator=g) for g in gens]).to(x.device)
+        eta = size * sigma ** 2
+        for j in range(steps):
+            score = (denoise(x, sigma, i, True) - x) / sigma ** 2
+            x = x + eta * score + (2 * eta).sqrt() * noise[:, j]
+        return x
+    return correct
+
+
 @torch.no_grad()
 def draw_pushed(nets, disc, encoder, args, k, batch, w, window, empty, stats=None, grads=None):
     """One batch of ours or the random push. The masks and the starting noise are region's: --overlap lower gives the overlap to the
@@ -857,7 +887,9 @@ def draw_pushed(nets, disc, encoder, args, k, batch, w, window, empty, stats=Non
         if grads is not None and not kw["second"] and kw["step"] in GRAD_MAP_STEPS:
             grads[kw["step"]] = kw["g"][:args.grad_maps].abs().sum(1).cpu()
     denoise = push_denoiser(nets, disc, k, m_r, m_b, w, window=window, generator=rnd if args.random_push else None, record=record)
-    return to_uint8(encoder, heun(denoise, x0, sigmas()))
+    k_steps = getattr(args, "corrector_steps", 0)
+    hook = push_corrector(denoise, batch, k_steps, args.corrector_size) if k_steps > 0 else None
+    return to_uint8(encoder, heun(denoise, x0, sigmas(), after_step=hook))
 
 
 @torch.no_grad()
@@ -884,6 +916,13 @@ def cmd_push(args):
                "pushed_evaluations": len(pushed_evaluations(window)), "weights": {}}
     if offset:
         summary["blue_seed_offset"] = offset
+    if args.corrector_steps < 0 or args.corrector_size <= 0:
+        raise SystemExit("--corrector-steps must be 0 or more and --corrector-size above 0")
+    if args.corrector_steps > 0:
+        summary["corrector"] = {"steps": args.corrector_steps, "size": args.corrector_size,
+                                "noise": f"one CPU generator per seed, seeded {CORRECTOR_SEED_OFFSET} + seed",
+                                "denoiser_calls_per_picture": 2 * STEPS - 1 + (STEPS - 1) * args.corrector_steps,
+                                "note": "PushStats count the corrector's pushed calls too"}
     if getattr(args, "overlap", "both") != "both":
         summary["overlap"] = args.overlap
     begin, pictures, maps = time.time(), 0, []
@@ -1245,6 +1284,10 @@ def build_parser():
     p.add_argument("--repeat-check", type=int, default=0, help="redraw this many seeds in the same job and record the largest difference")
     p.add_argument("--overlap", choices=("both", "lower"), default="both",
                    help="as region: both (the plan's sampler) or lower (the overlap goes to the object whose base sits lower)")
+    p.add_argument("--corrector-steps", type=int, default=0,
+                   help="Langevin corrector steps after each Heun step above sigma 0, scored by the pushed denoiser (default 0: none)")
+    p.add_argument("--corrector-size", type=float, default=CORRECTOR_SIZE,
+                   help="corrector step as a fraction of sigma squared (default %(default)s)")
     blue_offset(p)
     seed_choice(p)
 
