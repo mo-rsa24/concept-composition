@@ -14,6 +14,8 @@ card). Exits 1 until every asked picture is on disk.
 
     bash paper2_launch.sh paper2-references-sdxl co3 16000 paper2_render_references.py
     bash paper2_launch.sh paper2-references-sdxl co3 16000 paper2_render_references.py --species cat dog --seeds-limit 1
+    # species outside the asked 56 (the dial test's), into their own folder
+    python paper2_render_references.py --any-species --species alpaca okapi --out <new folder>
 """
 from __future__ import annotations
 
@@ -65,10 +67,13 @@ def main(argv=None) -> int:
     ap.add_argument("--seeds-limit", type=int, default=None, help="a smoke: the first N seeds")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--list-only", action="store_true", help="print what would be drawn and stop; no torch")
+    ap.add_argument("--any-species", action="store_true",
+                    help="allow --species outside paper2_bars.asked_species(), for test pairs with no references yet; "
+                         "use a new --out folder so the DreamSim judge's own references stay as they are")
     a = ap.parse_args(argv)
     species = a.species or asked_species()
     unknown = sorted(set(species) - set(asked_species()))
-    if unknown:
+    if unknown and not a.any_species:
         raise SystemExit(f"not an asked species: {unknown}")
     seeds = list(REFERENCE_SEEDS)[: a.seeds_limit]
     out = a.out or PAPER2_DATASETS / RUN_NAME
