@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: blind test vs paste INCONCLUSIVE (96 vs 87 of 192 right, p 0.18); wins at 1 and 3 objects, loses at 2; wrong counts are most misses",
+    "Paper 1: blind test vs paste inconclusive (96 vs 87 of 192); ours drops or recolours objects at 2 per colour; contact-gated Method A and an automatic count read being built",
     "Paper 2: dial inconclusive; toy reference ladder fails every stage; steering judge scoring and toy CO3 ladder relaunched",
     "Claude sessions moved to the cluster host job; the supervisor runs there unattended and sends the owner updates"
   ],
