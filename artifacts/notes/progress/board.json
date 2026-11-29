@@ -4,8 +4,8 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: correction twice per step 572 of 626 (candidate 539, paste 517), counts unchanged so no blind test yet; toy stack S3 WORKS plain 0.840; SuperDiff 0; aligned push with corrector 56",
-    "Paper 2: early-window identity dial blind test NO (two clear 22 of 48 against CO3 26, random 27); judge it trained on disagrees 56%; next: preference route and distilled judge",
+    "Paper 1: twice per step 572 of 626 (paste 517), counts unchanged; presence term below candidate at 0.1 and 1; width 384 started; toy S3 WORKS plain 0.840",
+    "Paper 2: early-window dial blind test NO (22 of 48 against CO3 26); preference-route pilot (202 comparisons) queued first on bigbatch; distilled-judge pool rendering",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
