@@ -1,0 +1,24 @@
+{
+ "about": "Categories for the steering judge's distillation pool (paper2_distil_pairs.py reads this). The held_out lists are the held-out test set: no pool pair names a held-out animal, object or colour. Animals come from the identity dial's training pairs (paper2-first-checks/train-pairs.txt, animal-animal pairs only, less every pair in the identity test's key and every held-out test pair of the label set); turtle and tortoise are left out because the subject guard keeps them off shown pages. The held-out animals are four whole training pairs whose animals appear in no other pair, so holding them out removes only those four pairs. Held-out objects and colours were drawn with random.Random(0).",
+ "animals": ["bear", "boar", "heron", "beaver", "raccoon", "woodpecker", "bison", "weasel", "bull", "rooster",
+             "chicken", "rabbit", "deer", "wolf", "donkey", "duck", "giraffe", "hyena", "zebra", "ostrich",
+             "horse", "pig", "sheep", "langur", "peacock", "lion", "oryx", "moose", "chipmunk",
+             "camel", "pelican", "hedgehog", "robin", "emu", "koala", "impala", "jackal"],
+ "objects": ["cup", "mug", "chair", "stool", "lamp", "candle", "bicycle", "clock", "vase", "bottle", "umbrella",
+             "backpack", "suitcase", "book", "teapot", "kettle", "bench", "sofa", "guitar", "laptop", "toaster",
+             "bowl", "bucket", "basket", "kite", "skateboard", "drum", "cactus", "television",
+             "wheelbarrow"],
+ "colours": ["red", "blue", "green", "yellow", "white", "black", "orange", "purple"],
+ "alike_objects": [["mug", "cup"], ["stool", "chair"], ["vase", "bottle"], ["backpack", "suitcase"],
+                   ["teapot", "kettle"], ["bench", "sofa"], ["bucket", "bowl"], ["basket", "bucket"],
+                   ["candle", "lamp"], ["laptop", "television"], ["bowl", "cup"], ["kettle", "bottle"],
+                   ["skateboard", "bicycle"], ["toaster", "laptop"], ["wheelbarrow", "bucket"]],
+ "held_out": {
+  "animals": ["camel", "pelican", "hedgehog", "robin", "emu", "koala", "impala", "jackal"],
+  "objects": ["cactus", "suitcase", "kite", "book", "mug", "vase"],
+  "colours": ["purple", "yellow"],
+  "rule": "objects and colours: r = random.Random(0); r.sample(objects, 6), then r.sample(colours, 2); paper2_distil_pairs.py checks these lists still match that draw"
+ },
+ "pairs_per_kind": {"animal": 20, "animal_object": 25, "object_unlike": 13, "object_alike": 12, "colour": 13},
+ "seeds": {"animal": "40001:40026", "other": "40001:40021"}
+}
