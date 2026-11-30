@@ -677,6 +677,8 @@ Passing both makes the two-count correction Method A's version for counts; faili
 
 These are evidence rules for whether to pursue an idea, not bars for the paper.
 
+2026-11-30 13:15 UTC (cluster clock), Paper 2, **prediction written before the result** (for [the Paper 2 executive summary](paper-2-executive-summary.md)): the oracle dial strength sweep (dial probe D5) will move identity toward the good picture at strength 1 to 2 on at least 10 of the 16 training pairs, and on at most 4 of the 16 new pairs before style breaks (around strength 2 to 3). A prediction, not a bar; the evidence rule of 12:55 UTC stands.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
