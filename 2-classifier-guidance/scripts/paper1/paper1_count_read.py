@@ -37,6 +37,10 @@ Subcommands:
             (red count, blue count) at that step equals the final picture's (the count-settled share), the share whose step counts
             both equal the asked count, and the first step where the settled share reaches SETTLED_SHARE (0.9). Output
             count-settle.json and count-settle.md (the table) in the run folder.
+  pick      chooses a training checkpoint by count. Reads a count-read.json written by read over sample folders named
+            u<update:06d> (one per checkpoint ckpt-<update:06d>.pt of --train-run), picks the folder with the most seeds with both
+            counts right (ties: more contact, then the earlier update), copies its checkpoint to <run>/picked.pt and writes
+            picked.json with every folder's pooled numbers. Meant for tuning seeds, so the evaluation seeds are read only once.
 
 Usage (CPU is enough; folders absolute or under /datasets/mmolefe/poe_repair_min/paper1/):
   python paper1_count_read.py validate --run paper1-count-read-validate
@@ -302,6 +306,26 @@ def cmd_settle(args):
     print("\n".join(lines), flush=True)
 
 
+def cmd_pick(args):
+    import shutil
+    folder = ps.run_dir(args)
+    read = json.loads(Path(args.count_read).read_text())
+    train = Path(args.train_run) if Path(args.train_run).is_absolute() else Path(args.root) / args.train_run
+    rows = []
+    for name, entry in read.items():
+        update = int(Path(name).name.lstrip("u"))
+        pooled = entry["pooled"]
+        rows.append({"folder": name, "update": update, "checkpoint": str(train / f"ckpt-{update:06d}.pt"), **pooled})
+    rows.sort(key=lambda r: r["update"])
+    best = max(rows, key=lambda r: (r["counts_right"], r["contact"], -r["update"]))
+    shutil.copyfile(best["checkpoint"], folder / "picked.pt")
+    result = {"rule": "most seeds with both counts right; ties more contact, then the earlier update", "count_read": args.count_read,
+              "picked": best, "picked_copy": str(folder / "picked.pt"), "rows": rows}
+    (folder / "picked.json").write_text(json.dumps(result, indent=1) + "\n")
+    print(json.dumps({"picked": best, "rows": [{k: r[k] for k in ("update", "seeds", "counts_right", "contact", "right")} for r in rows]}),
+          flush=True)
+
+
 def summary(rows):
     return {"seeds": len(rows), "contact": sum(r["contact"] for r in rows), "counts_right": sum(r["counts_right"] for r in rows),
             "mostly_purple": sum(r["mostly_purple"] for r in rows), "right": sum(r["right"] for r in rows)}
@@ -310,11 +334,14 @@ def summary(rows):
 def build_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="stage", required=True)
-    for name in ("validate", "read", "settle"):
+    for name in ("validate", "read", "settle", "pick"):
         p = sub.add_parser(name)
         p.add_argument("--run", required=True, help="outputs go to <root>/<run>/")
         p.add_argument("--root", default=str(ps.PAPER1_ROOT))
         p.add_argument("--mean-empty", default=str(MEAN_EMPTY))
+        if name == "pick":
+            p.add_argument("--count-read", required=True, help="count-read.json over sample folders named u<update:06d>")
+            p.add_argument("--train-run", required=True, help="the training run folder holding ckpt-<update:06d>.pt")
         if name == "settle":
             p.add_argument("--folder", required=True, help="a sample run made with --save-step-predictions")
         if name == "read":
@@ -331,7 +358,7 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    {"validate": cmd_validate, "read": cmd_read, "settle": cmd_settle}[args.stage](args)
+    {"validate": cmd_validate, "read": cmd_read, "settle": cmd_settle, "pick": cmd_pick}[args.stage](args)
 
 
 if __name__ == "__main__":

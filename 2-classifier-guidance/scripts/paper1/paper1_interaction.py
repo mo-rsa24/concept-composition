@@ -119,6 +119,14 @@ channels), a 1 by 1 output projection that starts at zero, a nearest upsample to
 the block adds exactly 0. Its layers are built after every other layer, so the other layers' starting weights are Method A's at the
 same seed. The checkpoint records attention16, and load_interaction rebuilds the same network.
 
+Weight averaging and periodic checkpoints (train --ema-decay d, --save-every N; both 0 by default, and then training runs exactly as
+above). --ema-decay keeps an exponential moving average of delta's weights, updated after every optimiser step as
+ema <- ema + (1 - d) (weights - ema), as the squares toy's ema_decay (toy/loss_ladder.py train_delta_x); validation then reads the
+averaged weights, interaction.pt keeps the averaged weights with the lowest validation loss, and interaction-final.pt (averaged) and
+interaction-final-raw.pt (raw) are written at the last update. --save-every writes the judged weights (averaged under --ema-decay)
+as ckpt-<update:06d>.pt every N updates, so a checkpoint can be picked afterwards by count on tuning seeds (paper1_count_read.py
+pick). Under --adv-weight the average already exists at ADV_EMA; --ema-decay there replaces its decay.
+
 Per-step clean-image predictions (sample --save-step-predictions; off by default). At each of the 32 Heun steps, the composed
 denoiser's first evaluation D(x_i, sigma_i) (the clean-image prediction the step moves toward) is decoded as the final picture is
 and written to <run>/steps/step-<ii>/count-<k>/<seed:06d>.png. The sampler's arithmetic is untouched, so the final pictures are
@@ -681,10 +689,20 @@ def cmd_train(args):
     adv = args.adv_weight > 0
     if args.adv_weight < 0:
         raise SystemExit("--adv-weight must be 0 or more")
+    if args.ema_decay < 0 or args.ema_decay >= 1 or args.save_every < 0:
+        raise SystemExit("--ema-decay must be in [0, 1) and --save-every 0 or more")
+    use_ema = adv or args.ema_decay > 0
+    decay = args.ema_decay if args.ema_decay > 0 else ADV_EMA
     ema, adversary, judged = None, None, model
-    if adv:                                                  # adversarial training (see the docstring); nothing here at 0
+    if args.ema_decay > 0:
+        settings.update({"ema_decay": args.ema_decay, "judged": "EMA weights: interaction.pt the lowest validation loss, "
+                                                                "interaction-final.pt the last update"})
+    if args.save_every > 0:
+        settings.update({"save_every": args.save_every})
+    if use_ema:
         ema = copy.deepcopy(model).requires_grad_(False)
         judged = ema
+    if adv:                                                  # adversarial training (see the docstring); nothing here at 0
         adversary = Adversary(nets, args.seed, r1_head_only=args.adv_r1_head_only, experts=args.adv_experts)
         settings.update({"adv_weight": args.adv_weight, "adv_r1": ADV_R1, "adv_r1_every": ADV_R1_EVERY, "adv_ema": ADV_EMA,
                          "adv_sigma_d": list(ADV_SIGMA_D), "adv_d_lr": ADV_D_LR, "adv_d_betas": list(ADV_D_BETAS),
@@ -780,10 +798,10 @@ def cmd_train(args):
         opt.zero_grad()
         loss.backward()
         opt.step()
-        if adv:
+        if use_ema:
             with torch.no_grad():
                 for pe, pm in zip(ema.parameters(), model.parameters()):
-                    pe.lerp_(pm, 1 - ADV_EMA)
+                    pe.lerp_(pm, 1 - decay)
         losses.append(float(loss.detach()))
         if wb is not None and update % 10 == 0:
             wb.log({"loss": float(np.mean(losses[-10:]))}, step=update)
@@ -799,6 +817,9 @@ def cmd_train(args):
                                stop_override=args.gpu_hours_stop)
         if update % args.val_every == 0 or update == args.updates:
             validate(update)
+        if args.save_every > 0 and update % args.save_every == 0:
+            save_checkpoint(folder / f"ckpt-{update:06d}.pt", judged, settings, update, val_curve[-1]["validation_loss"]
+                            if val_curve[-1]["update"] == update else None)
     seconds = time.time() - begin
     result = {"updates": args.updates, "seconds": round(seconds, 1), "seconds_per_update_first_200": rate,
               "loss_curve_every": LOSS_CURVE_EVERY,
@@ -812,13 +833,14 @@ def cmd_train(args):
                        "presence_curve": [[round(float(np.mean([p for p, _ in presence_log[i:i + LOSS_CURVE_EVERY]])), 6),
                                            round(float(np.mean([o for _, o in presence_log[i:i + LOSS_CURVE_EVERY]])), 5)]
                                           for i in range(0, len(presence_log), LOSS_CURVE_EVERY)]})
-    if adv:
+    if use_ema:
         save_checkpoint(folder / "interaction-final.pt", ema, settings, args.updates, val_curve[-1]["validation_loss"])
         save_checkpoint(folder / "interaction-final-raw.pt", model, settings, args.updates, None)
         result.update({"final_checkpoint": str(folder / "interaction-final.pt"),
                        "final_raw_checkpoint": str(folder / "interaction-final-raw.pt"),
-                       "final_validation_loss": val_curve[-1]["validation_loss"],
-                       "adversarial_curve_columns": ["update", "denoising loss", "disc loss", "disc mean real score",
+                       "final_validation_loss": val_curve[-1]["validation_loss"]})
+    if adv:
+        result.update({"adversarial_curve_columns": ["update", "denoising loss", "disc loss", "disc mean real score",
                                                      "disc mean fake score", "delta's adversarial term"],
                        "adversarial_curve": adv_curve})
     (folder / "train.json").write_text(json.dumps(result, indent=1) + "\n")
@@ -946,6 +968,10 @@ def build_parser():
     p.add_argument("--high-noise-share", type=float, default=0.0,
                    help="share of each batch's sigmas drawn log-uniform on --high-noise-band (default 0: Method A exactly)")
     p.add_argument("--high-noise-band", default="4.5,80", help="lo,hi of the high-noise band (default %(default)s)")
+    p.add_argument("--ema-decay", type=float, default=0.0,
+                   help="average delta's weights at this decay and judge the average (default 0: off; the toy's 0.999)")
+    p.add_argument("--save-every", type=int, default=0,
+                   help="write the judged weights as ckpt-<update>.pt every this many updates (default 0: off)")
     p.add_argument("--attention16", action="store_true",
                    help="add a 16 by 16 self-attention block after delta's 32 by 32 blocks (default: off, Method A exactly)")
     p.add_argument("--presence-mean-empty", default=str(ps.PAPER1_ROOT / "paper1-first-lone-red" / "mean-empty.pt"),
