@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: summary reframed (the product works apart only because of how the experts were trained); dial probes on RunPod; three count runs training on the cluster",
-    "Paper 2: oracle dial strength sweep running on RunPod (dial probe D5); baselines wait until an idea proves itself",
+    "Paper 2: executive summary written (draws on the LoRA-correction findings); oracle dial strength sweep running on RunPod, prediction recorded",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
