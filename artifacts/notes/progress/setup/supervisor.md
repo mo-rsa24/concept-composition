@@ -665,6 +665,18 @@ Passing both makes the two-count correction Method A's version for counts; faili
 
 2026-11-30 12:40 UTC (cluster clock), Paper 1, **predictions written before any result** (for [the Paper 1 executive summary](paper-1-executive-summary.md), shared with the owner for outside discussion): self-attention block, counts right 300 to 330 and contact 560 to 580 of 626; more high-noise training, counts 280 to 320 and contact 540 to 575; three times longer with weight averaging, counts 300 to 340 and contact 575 to 595; two-count correction, unequal counts right 550 to 750 of 1,536 (its bar 611) with equal counts unchanged. These are predictions, not bars; the bars written earlier stand unchanged. RunPod: the owner saved an API key on the cluster; the account answers with a balance of $12.04 (`environment/runpod.md`).
 
+2026-11-30 12:55 UTC (cluster clock), both papers, **the owner's direction: evidence before comparisons.** Baselines and benchmarks (Concept Sliders, Bounded Attention, further rival models) wait until an idea has shown it works. RunPod time goes first to **dial probes**: turn one knob at sampling time, mostly with no new training, and see whether the pictures move the way the idea predicts. Each probe's evidence rule, written now:
+
+| Probe | The knob | Evidence the idea holds |
+|---|---|---|
+| D1, Paper 1 | the correction's strength, scaled by 0, 0.5, 1, 1.5, 2 on the current best checkpoint (128 tuning touching seeds) | contact rises from 0 toward its maximum as strength goes from 0 to 1 and does not collapse at 1.5; counts are reported against strength |
+| D2, Paper 1 | the count the correction is told, changed while the experts are told the asked count (asked 2: tell 1, 2, 3) | if the drawn count follows the told count on at least a third of cases, the correction uses its count input; if the drawn count does not move, the count input is ignored and counts must come from elsewhere |
+| D3, Paper 1 | best of 8 tries per case, chosen by the count read at the step where counts settle | counts right among the chosen at least 20 seeds above the first try, on 128 tuning seeds |
+| D4, Paper 1 | a count adapter (rank-4 LoRA) on the red expert, trained briefly on its own count-correct drawings, its strength scaled 0, 0.5, 1, 1.5 at sampling | red 3-object accuracy rises with strength (it is about 0.64 at strength 0) |
+| D5, Paper 2 | the oracle dial's strength, 0, 0.5, 1, 2, 3, on its 16 training pairs and 16 held-out pairs | on training pairs the picture moves from the failed toward the good identity as strength rises; on held-out pairs, any strength at which identity moves without style breaking |
+
+These are evidence rules for whether to pursue an idea, not bars for the paper.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
