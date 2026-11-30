@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: best of 8 by count at step 22 confirmed by blind count: 113 to 162 of 192 (52 repaired, 3 broken); counts settle late; batch two running on RunPod",
+    "Paper 1: best of 8 by count at step 22 confirmed blind (113 to 162 of 192); second outage requeued the three count trainings from zero; batch two collecting on RunPod",
     "Paper 2: dial strength sweep: weak on training animals (2 of 4 readable), none on new animals; varied pairs in RunPod batch two",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
