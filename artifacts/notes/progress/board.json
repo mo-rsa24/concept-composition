@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: count ceiling 411 (Method A 299); density-ratio teacher fails (0.047); stack carries to the squares toy (0.926 plain); joint-model rival, high noise, self-attention and width 384 training",
-    "Paper 2: distilled judge stopped (flat at 0.30 disagreement, bar 0.10; frozen features are the limit); preference route is the live path: picks pass, pilot training waits for biggpu (97766)",
+    "Paper 2: distilled judge stopped (flat at 0.30); preference-route pilot training running on mscluster110 (97817, 128 preferences); pixel check follows",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
