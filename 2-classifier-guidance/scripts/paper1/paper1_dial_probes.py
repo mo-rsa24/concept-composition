@@ -115,6 +115,9 @@ def cmd_d3(args):
             early.append(counts_of(f / "steps" / f"step-{step:02d}" / f"count-{k}", ss))
             final.append(counts_of(f / f"count-{k}", ss))
         pick = [next((j for j in range(TRIES) if early[j][i] == (k, k)), 0) for i in range(len(sd))]
+        empty = ps.load_mean_empty(pcr.MEAN_EMPTY)
+        touch = [ps.contact(ps.load_pictures(f / f"count-{k}", [s + j * TRY_OFFSET for s in sd]), empty).tolist()
+                 for j, f in enumerate(folders)]
         first_right = sum(final[0][i] == (k, k) for i in range(len(sd)))
         chosen_right = sum(final[pick[i]][i] == (k, k) for i in range(len(sd)))
         any_right = sum(any(final[j][i] == (k, k) for j in range(TRIES)) for i in range(len(sd)))
@@ -122,12 +125,17 @@ def cmd_d3(args):
         # how often the count read at the settle step equals the final count, over every try
         agree = sum(early[j][i] == final[j][i] for j in range(TRIES) for i in range(len(sd))) / (TRIES * len(sd))
         res[f"count-{k}"] = {"seeds": len(sd), "first_try_counts_right": first_right, "chosen_counts_right": chosen_right,
+                             "first_try_contact": sum(touch[0]), "chosen_contact": sum(touch[pick[i]][i] for i in range(len(sd))),
+                             "chosen_counts_right_and_contact": sum(final[pick[i]][i] == (k, k) and touch[pick[i]][i] for i in range(len(sd))),
+                             "first_try_counts_right_and_contact": sum(final[0][i] == (k, k) and touch[0][i] for i in range(len(sd))),
                              "any_try_counts_right": any_right, "seeds_with_an_early_match": early_hit,
                              "early_equals_final_share": round(agree, 4), "chosen_try_histogram": {str(j): pick.count(j) for j in range(TRIES)}}
         for i in range(4):
             chosen_rows.append(([folders[j] / f"count-{k}" / f"{sd[i] + j * TRY_OFFSET:06d}.png" for j in range(TRIES)], pick[i]))
         print(k, res[f"count-{k}"])
-    pooled = {x: sum(v[x] for v in res.values()) for x in ("seeds", "first_try_counts_right", "chosen_counts_right", "any_try_counts_right")}
+    pooled = {x: sum(v[x] for v in res.values()) for x in ("seeds", "first_try_counts_right", "chosen_counts_right", "any_try_counts_right",
+                                                          "first_try_contact", "chosen_contact", "first_try_counts_right_and_contact",
+                                                          "chosen_counts_right_and_contact")}
     (out / "read.json").write_text(json.dumps({"settle_step": step, "settle_sigma": settle["first_step_reaching"]["sigma"],
                                                "rule": "counts right among the chosen at least 20 seeds above the first try",
                                                "pick_rule": "first try whose (red, blue) count at the settle step's clean-image "
