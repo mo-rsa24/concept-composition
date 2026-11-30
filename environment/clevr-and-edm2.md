@@ -55,7 +55,9 @@ scenes. The bases `m7_render.sbatch` assigns:
 
 | Paper 1's fourth joint set (`paper1-render-joint4-p0` to `p5`, 1,000 each, submitted 2026-11-28 01:15 UTC) | 8,300,000 | 8,300,000 to 8,305,999 |
 
-A new render set starts at 8,400,000 or above.
+| Paper 1's unequal-count touching sets for P1-s (`paper1-render-mixed-r<r>b<b>`, one per red r and blue b, rendered until 1,213 touching scenes each, jobs 97831 to 97836) | 8,400,000 + j × 10,000, j = 0 to 5 for 1:2, 1:3, 2:1, 2:3, 3:1, 3:2 | 8,400,000 to at most 8,459,998 (9,999 per set at most) |
+
+A new render set starts at 8,500,000 or above.
 
 ## EDM2
 
