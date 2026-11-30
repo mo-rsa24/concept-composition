@@ -17,7 +17,9 @@ TILE = 256
 
 
 def slug(a, b):
-    return f"a_{a}__x__a_{b}"
+    """The folder draw_rows writes (paper2_identity_dial.slug_of): each name with its own article, so "an_oryx"."""
+    art = lambda w: ("an_" if w[0] in "aeiou" else "a_") + w.replace(" ", "_")
+    return f"{art(a)}__x__{art(b)}"
 
 
 def main():
