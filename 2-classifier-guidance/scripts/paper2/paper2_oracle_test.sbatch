@@ -25,6 +25,7 @@ TRAIN=$D/train
 CACHE=$P/paper2-early-window-closeness-cache/closeness-cache.pt
 WEIGHT=13874.134604052408   # 10 x the pilot's 1387.41: the pilot's closeness gradient was a seventh of the DPO gradient by update 1,000
 ENVN=${P2_ENV:-co3}
+export PYTORCH_CUDA_ALLOC_CONF=${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}   # the pilot peaked at 22.5 GB; on a 24 GB 3090 (TRAIN_MIN_MIB=22000) fragmentation matters
 PY=/home-mscluster/mmolefe/miniforge3/envs/$ENVN/bin/python
 fail() { echo "[$(date -u +%FT%TZ)] STOPPED: $1"; exit "${2:-7}"; }
 echo "[$(date -u +%FT%TZ)] job=${SLURM_JOB_ID:-none} node=$(hostname -s) commit=$(git rev-parse --short HEAD)"
@@ -37,7 +38,7 @@ fi
 echo "train $(wc -l < "$D/train.jsonl"), heldout $(wc -l < "$D/heldout.jsonl")"
 if [ ! -s "$TRAIN/ckpt-1000/dial.pt" ]; then
   [ -e "$TRAIN" ] && mv "$TRAIN" "$TRAIN.part-$(date -u +%Y%m%dT%H%M%S)"
-  bash "$L" "$RUN" co3 40000 paper2_identity_dial.py train --objective dpo --preferences "$D/train.jsonl" --window 6 16 \
+  bash "$L" "$RUN" co3 "${TRAIN_MIN_MIB:-40000}" paper2_identity_dial.py train --objective dpo --preferences "$D/train.jsonl" --window 6 16 \
     --dpo-beta 5000 --lr 1e-4 --closeness-cache "$CACHE" --closeness-weight "$WEIGHT" \
     --steps 1000 --ckpt-steps 250 500 1000 --out "$TRAIN" < /dev/null || fail "training"
 fi
