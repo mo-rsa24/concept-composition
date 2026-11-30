@@ -663,6 +663,8 @@ Passing both makes the two-count correction Method A's version for counts; faili
 
 2026-11-30 09:20 UTC (cluster clock), Paper 2, P2-i style check (8 test pairs, CO3 alone against the oracle dial at 1,000 updates; `/datasets/mmolefe/poe_repair_min/paper2/paper2-oracle-test/pixel-change-1000.json`): median change 35.5 grey levels against the pilot's 50.8. Looked at by the supervisor on six pairs: the composition, poses and colours stay CO3's; pictures become cleaner and brighter, with flatter backgrounds, and no animal changes identity (camel and llama, cat and fox, goat and sheep as CO3 drew them). The ten-times closeness weight held style far better than the pilot's; on unseen pairs the dial does not move identity, matching its held-out accuracy of 0.56 to 0.63.
 
+2026-11-30 12:40 UTC (cluster clock), Paper 1, **predictions written before any result** (for [the Paper 1 executive summary](paper-1-executive-summary.md), shared with the owner for outside discussion): self-attention block, counts right 300 to 330 and contact 560 to 580 of 626; more high-noise training, counts 280 to 320 and contact 540 to 575; three times longer with weight averaging, counts 300 to 340 and contact 575 to 595; two-count correction, unequal counts right 550 to 750 of 1,536 (its bar 611) with equal counts unchanged. These are predictions, not bars; the bars written earlier stand unchanged. RunPod: the owner saved an API key on the cluster; the account answers with a balance of $12.04 (`environment/runpod.md`).
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
