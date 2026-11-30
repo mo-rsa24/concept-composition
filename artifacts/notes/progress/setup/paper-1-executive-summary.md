@@ -8,7 +8,13 @@ Make two diffusion models that were trained separately work together in one pict
 
 ## The problem in one picture
 
-Adding the two models' outputs (a "product of experts", the standard way to compose diffusion models) works when objects are apart, and fails where they touch: the two models fight over the same pixels and draw a purple blend. The sum is missing a term, the interaction between the two models, which neither model ever saw because each was trained alone.
+Adding two models' outputs (a "product of experts", the standard way to compose diffusion models) only works when each model's training data already left room for the other. A model trained on pictures that contain its own concept says nothing about what else may share the frame, where it may sit, or how many of each there should be; that information, the interaction, is what the sum is missing.
+
+- **Stable Diffusion, "a cat" times "a dog":** each single-concept model learned whole pictures centred on its one animal, so both claim the same region and the product draws one cat-dog hybrid. The joint prompt "a cat and a dog" draws two animals because co-occurrence, spatial separation, binding and counting were in its training pictures, implicitly. Two separately trained animal models (one trained only on dogs, one only on cats) would be expected to hybridise for the same reason.
+- **This project's CLEVR experts:** each was trained on scenes of its own colour with one to three objects at varied positions on a shared empty background, and the composition subtracts an empty-scene model. Where the objects land apart, the two experts claim different pixels and the sum is close to right; where they touch, both claim the same pixels and the sum draws a purple blend. The success when apart is a property of how these experts were trained, not of the product itself.
+- **A prediction this framing makes:** experts trained only on a single object in the centre of the frame would collide even when asked for separate objects, drawing hybrids (purple shapes) on most seeds, because nothing in their data says another object may exist elsewhere. This is a cheap test on the toy and would show the missing term is about the experts' data, not only about contact.
+
+The interaction term the method learns therefore stands for everything the separate training never showed: respecting space (who occupies which pixels), co-occurrence, binding (which properties belong to which object) and counting.
 
 ## Hypothesis
 
