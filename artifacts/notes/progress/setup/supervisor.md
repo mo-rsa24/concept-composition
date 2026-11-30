@@ -753,6 +753,11 @@ Pick at step 22 against the first try on the same cases: 52 repaired, 3 broken, 
 
 2026-11-30 14:45 UTC (cluster clock), **second outage of the day.** The Slurm controller and outside DNS were unreachable for a period around 14:35 UTC. The batch-two builder stopped on the network error with its three RunPod pods still running (b2-f3000, b2-f1500, b2-a; $0.89 an hour each) and was resumed to collect their results and stop them. **The three Paper 1 trainings (97753, 97757, 97816) are pending again,** requeued a second time and restarting from update 0, as after the 06:19 failure, so their verdicts move later again. The pulse loop stopped when squeue could not answer. The best-of-8 blind count above was read before the outage and is unaffected.
 
+2026-11-30 14:55 UTC (cluster clock), **a second cluster outage.** Around midday 34 bigbatch nodes went down (sinfo: 34 down, 5 drained, 9 allocated). Effects and decisions:
+- The three Paper 1 trainings were requeued a second time (restart count 2) and wait to start from zero again. **Decided:** the high-noise run (97757) is cancelled while it waits: dial probe D3 showed counts settle at step 22 of 32, so training more at high noise targets the wrong window, and the pulse already read it lowest. Self-attention (97753) and three-times-longer with weight averaging (97816) stay queued.
+- Two unequal-scene render sets died with their nodes (97832, set 2:1, at 1,206 of 1,213 touching scenes; 97833, set 1:3, at 550). Their renders are on `/datasets`, and the render script fills up to its target, so both were resubmitted unchanged as 97993 and 97994 (`--no-requeue`), and the two-count training (97837) was re-pointed at them; it had been stuck on a dependency that could never be met. Sets 3:1, 2:3 and 3:2 are rendering (97834 to 97836).
+- RunPod is unaffected: batch two's three pods (scaling curve at 1,500 and 3,000 scenes, count adapters) are running; balance $30.01.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
