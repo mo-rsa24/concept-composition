@@ -6,7 +6,7 @@
 # which give the dollars spent (hours times the pod's hourly price).
 #
 #   batch2_pod.sh up <name>                   create a Secure RTX 4090 pod and wait for SSH
-#   batch2_pod.sh push <name> <abs path>...   copy files or folders to the same paths on the pod
+#   batch2_pod.sh push <name> <abs path>...   copy files or folders to the same paths on the pod 
 #   batch2_pod.sh setup <name>                build the co3 environment (setup-co3-on-pod.sh) and copy the repo's scripts
 #   batch2_pod.sh run <name> <tag> <cmd>      start <cmd> under nohup on the pod; log /workspace/logs/<tag>.log, exit code <tag>.rc
 #   batch2_pod.sh sh <name> <cmd>             run a command on the pod and print its output
@@ -21,7 +21,8 @@ mkdir -p "$STATE"
 SSHO="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ServerAliveInterval=30 -o ConnectTimeout=20"
 load() { [ -s "$STATE/$1.env" ] || { echo "no pod named $1"; exit 2; }; . "$STATE/$1.env"; }
 ssh_pod() { ssh -i ~/.ssh/id_ed25519 -p "$PORT" $SSHO root@"$IP" "$@"; }
-rsync_to() { rsync -a -e "ssh -i $HOME/.ssh/id_ed25519 -p $PORT $SSHO" "$@"; }
+# Files travel as tar streams over SSH (some pods cannot install rsync: apt's http mirrors time out there); tar keeps mtimes.
+tar_to() { tar -C / -cf - "${@#/}" | ssh_pod "tar -C / --no-same-owner -xf -"; }
 gql() {
   local body; body=$(python3 -c 'import json,sys; print(json.dumps({"query": sys.argv[1]}))' "$1")
   curl -sS -m 60 https://api.runpod.io/graphql -H "Content-Type: application/json" -H "Authorization: Bearer $(cat ~/.runpod/key)" -d "$body"
@@ -52,16 +53,14 @@ case "${1:?up|push|setup|run|sh|pull|stop|spend}" in
     NAME=${2:?name}; shift 2; load "$NAME"
     for p in "$@"; do
       case "$p" in /*) ;; *) echo "push takes absolute paths: $p"; exit 2 ;; esac
-      ssh_pod "mkdir -p '$(dirname "$p")'"
-      if [ -d "$p" ]; then rsync_to "$p/" root@"$IP":"$p/"; else rsync_to "$p" root@"$IP":"$p"; fi
+      tar_to "$p"
     done ;;
   setup)
     NAME=${2:?name}; load "$NAME"
     ssh_pod "mkdir -p /workspace/logs '$REPO'"
-    rsync_to "$HERE/setup-co3-on-pod.sh" "$HERE/co3-image/requirements.txt" root@"$IP":/workspace/
-    ssh_pod "cd /workspace && bash setup-co3-on-pod.sh /workspace/requirements.txt" 2>&1 | tail -3
-    ssh_pod "mkdir -p '$REPO/2-classifier-guidance/scripts'"
-    rsync_to --exclude __pycache__ "$REPO/2-classifier-guidance/scripts/" root@"$IP":"$REPO/2-classifier-guidance/scripts/"
+    tar_to "$HERE/setup-co3-on-pod.sh" "$HERE/co3-image/requirements.txt"
+    ssh_pod "cd /workspace && bash '$HERE/setup-co3-on-pod.sh' '$HERE/co3-image/requirements.txt'" 2>&1 | tail -3
+    tar -C / --exclude __pycache__ -cf - "${REPO#/}/2-classifier-guidance/scripts" | ssh_pod "tar -C / --no-same-owner -xf -"
     echo "commit $(git -C "$REPO" rev-parse --short HEAD) copied" ;;
   run)
     NAME=${2:?name}; TAG=${3:?tag}; CMD=${4:?command}; load "$NAME"
@@ -71,7 +70,7 @@ case "${1:?up|push|setup|run|sh|pull|stop|spend}" in
   pull)
     NAME=${2:?name}; D=${3:?abs dir}; load "$NAME"
     mkdir -p "$D"
-    rsync -a -e "ssh -i $HOME/.ssh/id_ed25519 -p $PORT $SSHO" root@"$IP":"$D/" "$D/"
+    ssh_pod "tar -C / -cf - '${D#/}'" | tar -C / -xf -
     ssh_pod "cd '$D' && find . -type f -print0 | sort -z | xargs -0 sha256sum" > "$STATE/$NAME.pull.sha256"
     (cd "$D" && sha256sum --quiet -c "$STATE/$NAME.pull.sha256") && echo "sha256 ok: $(wc -l < "$STATE/$NAME.pull.sha256") files in $D" ;;
   stop)

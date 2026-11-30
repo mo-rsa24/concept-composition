@@ -9,8 +9,9 @@
 set -euo pipefail
 REQ="${1:-/workspace/requirements.txt}"
 export DEBIAN_FRONTEND=noninteractive PIP_NO_CACHE_DIR=1
-apt-get update -qq
-apt-get install -y -qq libgl1 libglib2.0-0 rsync curl >/dev/null
+# Some pods reach the internet only over https, so apt's http mirrors time out; the system packages are then skipped (the
+# EDM2 and CLEVR code does not need them, and curl ships with RunPod's images).
+(apt-get update -qq && apt-get install -y -qq libgl1 libglib2.0-0 rsync curl >/dev/null) || echo "apt unavailable here; system packages skipped"
 # RunPod's current PyTorch templates are Ubuntu 24.04, whose system Python is 3.12, so uv supplies
 # a standalone Python 3.10, the version co3 uses.
 curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null

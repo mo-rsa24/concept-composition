@@ -4,6 +4,8 @@
 # from the cluster). Every input sits on the pod at its cluster path; every output goes under /datasets/mmolefe/poe_repair_min/.
 #   bash batch2_pod_jobs.sh f <N>        P1-f: Method A, the candidate recipe, on the N-scene subset; then the 626 evaluation seeds
 #                                        sampled with the correction applied twice per step (read on the cluster)
+#   bash batch2_pod_jobs.sh t            P1-t: the centred-experts squares toy
+#   bash batch2_pod_jobs.sh r            P1-r: count adapters on both experts, drawn, trained, picked and drawn on the evaluation seeds
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 P=/datasets/mmolefe/poe_repair_min/paper1
@@ -14,18 +16,43 @@ GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader -i 0)
 case "$GPU" in *"RTX 4090"*) ;; *) echo "ABORT: card is $GPU; batch two runs on RTX 4090 only"; exit 4 ;; esac
 python -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 4)" || { echo "ABORT: torch sees no CUDA"; exit 4; }
 I="python $HERE/paper1_interaction.py"
+# the in-training evaluation every 1,000 updates (paper1_monitor.py), as the coordinator set for batch two
+MON="--eval-every 1000 --eval-seeds 48 --eval-reference $P/paper1-methodA-joint4-w192-u48k/interaction.pt --eval-split $SPLIT"
 
 f() {  # P1-f: one change from the candidate (width 192, seed 0, 48,000 updates asked): the joint scenes, a nested subset of N
   local N=${1:?N} R=paper1-methodA-joint4-w192-n$1
   export WANDB_DIR=$P/$R
   mkdir -p $P/$R
   [ -s $P/$R/train.json ] || step $I train --run $R --positives $P/paper1-pack-joint4-subsets/n$N --seed 0 --updates 48000 \
-      --width 192 --patience 8000 --gpu-hours-stop 14 --eval-every 2000
+      --width 192 --patience 8000 --gpu-hours-stop 14 $MON
   step $I sample --run $R-twice/rows --checkpoint $P/$R/interaction.pt --delta-applications 2 $EVAL
   echo "[$(date -u +%H:%M:%S)] P1-f N=$N DONE"
 }
 
-case "${1:?f}" in
+t() {  # P1-t: the centred-experts toy (toy/centred_experts.py)
+  export SQUARES_TOY_OUT=/datasets/mmolefe/poe_repair_min/toys/paper1 WANDB_DIR=/datasets/mmolefe/poe_repair_min/toys/paper1/centred
+  mkdir -p $WANDB_DIR
+  step python $HERE/toy/centred_experts.py
+  echo "[$(date -u +%H:%M:%S)] P1-t DONE"
+}
+
+r() {  # P1-r: count adapters on the red and blue experts (paper1_count_adapter.py); the joint read runs on the cluster's CPU
+  local A="python $HERE/paper1_count_adapter.py"
+  for c in red blue; do
+    export WANDB_DIR=$P/paper1-count-adapter-$c
+    mkdir -p $WANDB_DIR
+    [ -s $P/paper1-count-adapter-$c/draw/x0-count-3.pt ] || step $A draw --colour $c
+    [ -s $P/paper1-count-adapter-$c/keep.json ] || step $A filter --colour $c
+    [ -s $P/paper1-count-adapter-$c/train.json ] || step $A train --colour $c
+    [ -s $P/paper1-count-adapter-$c/pick.json ] || step $A pick --colour $c
+    step $A read --colour $c
+  done
+  echo "[$(date -u +%H:%M:%S)] P1-r DONE"
+}
+
+case "${1:?f|t|r}" in
   f) f "${2:?N}" ;;
+  t) t ;;
+  r) r ;;
   *) echo "unknown job $1"; exit 2 ;;
 esac
