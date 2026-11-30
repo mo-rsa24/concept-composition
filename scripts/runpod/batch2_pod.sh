@@ -16,7 +16,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
-STATE=/datasets/mmolefe/poe_repair_min/runpod-batch2/pods
+STATE=${POD_STATE:-/datasets/mmolefe/poe_repair_min/runpod-batch2/pods}   # POD_STATE keeps another batch's pods in their own ledger
 mkdir -p "$STATE"
 SSHO="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ServerAliveInterval=30 -o ConnectTimeout=20"
 load() { [ -s "$STATE/$1.env" ] || { echo "no pod named $1"; exit 2; }; . "$STATE/$1.env"; }

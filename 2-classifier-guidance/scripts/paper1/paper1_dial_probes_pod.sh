@@ -2,7 +2,7 @@
 # Paper 1's dial probes D1 to D4 (supervisor page, 2026-11-30 12:55 UTC) on one RunPod RTX 4090 whose disk mirrors the cluster's
 # paths (the experts, the EDM2 checkout, the checkpoint, split.json and mean-empty.pt copied to the same absolute paths).
 # Outputs under /datasets/mmolefe/poe_repair_min/dial-probes/<probe>/, copied back to the cluster and read there.
-#   bash paper1_dial_probes_pod.sh [d1|d2|d3|d4|all]
+#   bash paper1_dial_probes_pod.sh [d1|d2|d3|d3b|d4|all]
 # Seeds: the first 128 tuning touching seeds per count of paper1-first-lone-red/split.json; never evaluation seeds. D3's try j
 # starts from the noise of seed s + j * 1,000,000 (try 0 is the seed itself, D1's strength-1 run); D4's training drawings use
 # seeds 700000 to 700999, outside every split's sets.
@@ -37,6 +37,16 @@ d3() {
   done
   echo "D3 DONE"
 }
+d3b() {  # D3's blind check (supervisor page, 2026-11-30 14:05 UTC): 8 tries on fresh seeds, the first 64 touching check seeds per
+         # count (the tuning set has only 10 touching seeds at count 1 that D3 did not use); try j starts from seed s + j * 1,000,000
+  for j in 0 1 2 3 4 5 6 7; do
+    for k in 1 2 3; do
+      seeds=$(python -c "import json;print(','.join(str(s+$j*1000000) for s in sorted(json.load(open('$SPLIT'))['check']['count-$k']['touching'])[:64]))")
+      step sample --run d3-blind/try-$j --seeds "$seeds" --counts $k --save-step-predictions
+    done
+  done
+  echo "D3B DONE"
+}
 d4() {
   L="python $HERE/paper1_count_lora.py"
   step $L draw --root $OUT --run d4 --seeds 700000-700999
@@ -46,7 +56,7 @@ d4() {
   echo "D4 DONE"
 }
 case "${1:-all}" in
-  d1) d1 ;; d2) d2 ;; d3) d3 ;; d4) d4 ;;
+  d1) d1 ;; d2) d2 ;; d3) d3 ;; d3b) d3b ;; d4) d4 ;;
   all) d1; d2; d3; d4; echo "ALL DONE" ;;
   *) echo "unknown probe $1"; exit 2 ;;
 esac

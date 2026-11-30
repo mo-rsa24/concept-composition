@@ -13,6 +13,8 @@ Subcommands:
   build   from items.json (row, seed, count, path): each picture re-saved from its pixels at 4 times size by nearest neighbour under a
           shuffled neutral name of letters only, drawn from --shuffle-seed; key.json written outside the sheet folder; one call template
           per reviewer; index.html with the rubric version at the top and the pictures in file order
+  pages   a built sheet's pictures in file order as reviewer pages of --per-page (pages/, pages.txt), and a seeded --overlap-percent
+          of them for a second reviewer (overlap.txt, its own pages and calls-overlap.csv)
   check   search every file name, every file's text and every PNG text chunk in the sheet folder for the key's row names, seeds and
           source paths; exit 1 on any hit
   settle  field by field, the two reviewers' call where they agree and the third reviewer's where they do not; settled.csv and
@@ -169,6 +171,50 @@ def cmd_build(args):
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
+# pages
+
+
+def page_html(title, rubric_name, names):
+    tiles = "\n".join(f'<figure><img src="../{n}" width="{64 * SCALE}"><figcaption>{n}</figcaption></figure>' for n in names)
+    return ("<!doctype html><meta charset='utf-8'><title>Eye-call sheet</title>"
+            "<style>body{font-family:sans-serif;margin:16px}figure{display:inline-block;margin:6px}"
+            "figcaption{font-family:monospace;font-size:12px}</style>\n"
+            f"<h1>{title}</h1>\n<h2>Rubric {RUBRIC_VERSION}, {rubric_name}</h2>\n<p>{RUBRIC[rubric_name]}</p>\n<p>{FIELD_HELP}</p>\n"
+            f"<p>{len(names)} pictures. Record each in your calls file.</p>\n{tiles}\n")
+
+
+def cmd_pages(args):
+    """Splits a built sheet's pictures, in file order, into pages of --per-page for reviewers (pages/page-NN.html, pages.txt), and
+    draws a share of the pictures for a second reviewer by a seeded generator over the neutral names alone (overlap.txt, its pages
+    pages/overlap-NN.html and calls-overlap.csv). Everything lands inside the sheet folder, so check covers it."""
+    folder = resolve(args.root, args.run)
+    sheet = folder / SHEET_DIR
+    rubric_name = json.loads((folder / "key.json").read_text())["rubric"].split(" ", 1)[1]
+    names = sorted(p.name for p in sheet.glob("*.png"))
+    pages = sheet / "pages"
+    pages.mkdir(exist_ok=True)
+    lines = []
+    chunks = [names[i:i + args.per_page] for i in range(0, len(names), args.per_page)]
+    for n, chunk in enumerate(chunks, 1):
+        (pages / f"page-{n:02d}.html").write_text(page_html(f"Page {n} of {len(chunks)}", rubric_name, chunk))
+        lines.append(f"pages/page-{n:02d}.html\t{len(chunk)}\t{' '.join(chunk)}")
+    (sheet / "pages.txt").write_text("\n".join(lines) + "\n")
+    k = -(-len(names) * args.overlap_percent // 100)                    # at least the asked share, rounded up
+    overlap = sorted(random.Random(args.overlap_seed).sample(names, k))
+    (sheet / "overlap.txt").write_text("\n".join(overlap) + "\n")
+    ochunks = [overlap[i:i + args.per_page] for i in range(0, len(overlap), args.per_page)]
+    for n, chunk in enumerate(ochunks, 1):
+        (pages / f"overlap-{n:02d}.html").write_text(page_html(f"Second reviewer, page {n} of {len(ochunks)}", rubric_name, chunk))
+    with open(sheet / "calls-overlap.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(("picture",) + FIELDS)
+        for name in overlap:
+            writer.writerow((name,) + ("",) * len(FIELDS))
+    print(json.dumps({"pictures": len(names), "pages": len(chunks), "per_page": args.per_page, "overlap": len(overlap),
+                      "overlap_pages": len(ochunks)}), flush=True)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
 # check
 
 
@@ -304,6 +350,11 @@ def build_parser():
     p.add_argument("--shuffle-seed", type=int, required=True)
     p.add_argument("--reviewers", default="a,b,c", help="one call template per reviewer")
 
+    p = common(sub.add_parser("pages"))
+    p.add_argument("--per-page", type=int, default=48)
+    p.add_argument("--overlap-percent", type=int, default=20, help="share of pictures, rounded up, for a second reviewer")
+    p.add_argument("--overlap-seed", type=int, required=True)
+
     common(sub.add_parser("check"))
 
     p = common(sub.add_parser("settle"))
@@ -314,7 +365,7 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    {"select": cmd_select, "build": cmd_build, "check": cmd_check, "settle": cmd_settle}[args.stage](args)
+    {"select": cmd_select, "build": cmd_build, "pages": cmd_pages, "check": cmd_check, "settle": cmd_settle}[args.stage](args)
 
 
 if __name__ == "__main__":

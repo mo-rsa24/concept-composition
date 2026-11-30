@@ -10,6 +10,8 @@ with paper1_count_read's counter and contact read unchanged. CPU only. Every out
        Then per seed, the first of the 8 tries whose (red, blue) count at that step equals (k, k) is chosen (try 0 when none
        does); counts right among the chosen against try 0. read.json and grid.png (columns: the 8 tries' final pictures, the
        chosen one framed).
+  d3b  D3's blind check on the first 64 touching check seeds per count: try 0, the pick by the count at step 22, the pick by
+       the count at step 14; read.json, picks.json (which try each pick took) and items.json for paper1_sheets.py build.
   d4   own-count.json from paper1_count_lora.py sample, and grid.png (count-3 seeds, columns: strengths 0, 0.5, 1, 1.5).
   wandb  one W&B run per probe in prime_lab/poe-repair-animals-compose with the read's numbers and grid.png.
 """
@@ -146,6 +148,72 @@ def cmd_d3(args):
     grid([r for r, _ in chosen_rows], out / "grid.png", [f"try {j}" for j in range(TRIES)], frames=[p for _, p in chosen_rows])
 
 
+B_LIMIT, B_STEPS = 64, (14, 22)
+B_ROWS = {"first": "firsttry", 22: "pickstep22", 14: "pickstep14"}   # row names on the key only, never on the sheet
+
+
+def check_seeds(k, limit=B_LIMIT):
+    return sorted(json.loads(SPLIT.read_text())["check"][f"count-{k}"]["touching"])[:limit]
+
+
+def cmd_d3b(args):
+    """D3's blind check: on the first 64 touching check seeds per count, 8 tries each (try j from seed s + j * 1,000,000). Per seed,
+    three pictures: try 0; the first try whose (red, blue) count at step 22's clean-image prediction is (k, k); the same at step 14
+    (try 0 when no try matches). The counter's numbers for the three, which try each pick took, and items.json for the blind sheet."""
+    out = ROOT / "d3-blind"
+    folders = [out / f"try-{j}" for j in range(TRIES)]
+    empty = ps.load_mean_empty(pcr.MEAN_EMPTY)
+    res, items, picks_all = {}, [], {}
+    for k in (1, 2, 3):
+        sd = check_seeds(k)
+        tries = [[s + j * TRY_OFFSET for s in sd] for j in range(TRIES)]
+        final = [counts_of(folders[j] / f"count-{k}", tries[j]) for j in range(TRIES)]
+        early = {st: [counts_of(folders[j] / "steps" / f"step-{st:02d}" / f"count-{k}", tries[j]) for j in range(TRIES)] for st in B_STEPS}
+        touch = [ps.contact(ps.load_pictures(folders[j] / f"count-{k}", tries[j]), empty).tolist() for j in range(TRIES)]
+        pick = {"first": [0] * len(sd)}
+        for st in B_STEPS:
+            pick[st] = [next((j for j in range(TRIES) if early[st][j][i] == (k, k)), 0) for i in range(len(sd))]
+        per = {"seeds": len(sd), "any_try_counts_right": sum(any(final[j][i] == (k, k) for j in range(TRIES)) for i in range(len(sd)))}
+        for name, p in pick.items():
+            tag = name if name == "first" else f"pick_step{name}"
+            per[tag] = {"counts_right": sum(final[p[i]][i] == (k, k) for i in range(len(sd))),
+                        "contact": sum(touch[p[i]][i] for i in range(len(sd))),
+                        "counts_right_and_contact": sum(final[p[i]][i] == (k, k) and touch[p[i]][i] for i in range(len(sd))),
+                        "chosen_try_histogram": {str(j): p.count(j) for j in range(TRIES)}}
+        for st in B_STEPS:
+            per[f"pick_step{st}"]["seeds_with_a_match"] = sum(any(early[st][j][i] == (k, k) for j in range(TRIES)) for i in range(len(sd)))
+            per[f"pick_step{st}"]["step_count_equals_final_share"] = round(
+                sum(early[st][j][i] == final[j][i] for j in range(TRIES) for i in range(len(sd))) / (TRIES * len(sd)), 4)
+        per["same_picture"] = {"first_and_step22": sum(pick[22][i] == 0 for i in range(len(sd))),
+                               "first_and_step14": sum(pick[14][i] == 0 for i in range(len(sd))),
+                               "step22_and_step14": sum(pick[22][i] == pick[14][i] for i in range(len(sd)))}
+        res[f"count-{k}"] = per
+        picks_all[f"count-{k}"] = [{"seed": sd[i], "first": 0, "pick_step22": pick[22][i], "pick_step14": pick[14][i],
+                                    "final_counts": {"first": list(final[0][i]), "pick_step22": list(final[pick[22][i]][i]),
+                                                     "pick_step14": list(final[pick[14][i]][i])}} for i in range(len(sd))]
+        for name, p in pick.items():
+            for i, s in enumerate(sd):
+                j = p[i]
+                items.append({"row": B_ROWS[name], "seed": s + j * TRY_OFFSET, "count": k, "side": "touching",
+                              "path": str(folders[j] / f"count-{k}" / f"{s + j * TRY_OFFSET:06d}.png")})
+        print(k, json.dumps(per), flush=True)
+    pooled = {"seeds": sum(v["seeds"] for v in res.values()),
+              "any_try_counts_right": sum(v["any_try_counts_right"] for v in res.values())}
+    for tag in ("first", "pick_step22", "pick_step14"):
+        pooled[tag] = {x: sum(v[tag][x] for v in res.values()) for x in ("counts_right", "contact", "counts_right_and_contact")}
+    (out / "read.json").write_text(json.dumps({
+        "seeds": "the first 64 touching check seeds per count of paper1-first-lone-red/split.json (30000 to 30127); try j from s + j * 1,000,000",
+        "pick_rule": "first try whose (red, blue) count in that step's clean-image prediction is (k, k); try 0 when none",
+        "counter": "paper1_count_read count_objects and paper1_sample contact, unchanged", "pooled": pooled, "per_count": res}, indent=1) + "\n")
+    (out / "picks.json").write_text(json.dumps(picks_all, indent=1) + "\n")
+    missing = [it["path"] for it in items if not Path(it["path"]).is_file()]
+    (out / "items.json").write_text(json.dumps({"set": "check", "summary": {"items": len(items), "missing_files": len(missing)},
+                                                "items": items}, indent=1) + "\n")
+    print("pooled", json.dumps(pooled), "items", len(items), "missing", len(missing))
+    if missing:
+        raise SystemExit(1)
+
+
 def cmd_d4(args):
     out = ROOT / "d4"
     sd = seeds(3)[:12]
@@ -181,12 +249,12 @@ def cmd_wandb(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for n in ("d1", "d2", "d3", "d4"):
+    for n in ("d1", "d2", "d3", "d3b", "d4"):
         sub.add_parser(n)
     w = sub.add_parser("wandb")
     w.add_argument("--probes", required=True)
     a = ap.parse_args()
-    {"d1": cmd_d1, "d2": cmd_d2, "d3": cmd_d3, "d4": cmd_d4, "wandb": cmd_wandb}[a.cmd](a)
+    {"d1": cmd_d1, "d2": cmd_d2, "d3": cmd_d3, "d3b": cmd_d3b, "d4": cmd_d4, "wandb": cmd_wandb}[a.cmd](a)
 
 
 if __name__ == "__main__":
