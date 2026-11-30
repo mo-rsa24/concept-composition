@@ -132,6 +132,14 @@ denoiser's first evaluation D(x_i, sigma_i) (the clean-image prediction the step
 and written to <run>/steps/step-<ii>/count-<k>/<seed:06d>.png. The sampler's arithmetic is untouched, so the final pictures are
 byte-identical to a run without the option. paper1_count_read.py settle reads them.
 
+The two-count input (train --two-count; off by default, and then delta is built, trained and sampled exactly as above). One change
+from Method A, Paper 1 queue item P1-s: delta is told the red count and the blue count separately, as two one-hots of 3 joined (6
+values in place of 3) at its conditioning layer, and its training scenes may hold unequal counts. The positives folder then holds,
+beside count-<k>/ (k red and k blue), count-<r>-<b>/ folders of scenes with r red and b blue objects (paper1_mixed_pack.py writes
+them); the red expert is told r and the blue expert b, in training and validation alike. When sampling a two-count checkpoint, red
+is told k, blue is told blue_k (k when not given), and delta reads both counts (in place of the mean of the two one-hots that a
+one-count delta reads). The checkpoint records two_count, and load_interaction rebuilds the same network.
+
 Usage (cluster, through paper1_gpu.sbatch; folders absolute or relative to /datasets/mmolefe/poe_repair_min/paper1/):
   python paper1_interaction.py train --run paper1-methodA-k384 --positives paper1-diag-pack-k384/k384-s1
   python paper1_interaction.py sample --run paper1-methodA-k384-rows --checkpoint paper1-methodA-k384/interaction.pt \
@@ -155,6 +163,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.utils.checkpoint
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -275,11 +284,12 @@ class Attention16(nn.Module):
 class InteractionNet(nn.Module):
     """delta(x, sigma, count, D_red, D_blue, D_empty) = c_out(sigma) * F(c_in(sigma) x, D_red, D_blue, D_empty; sigma, count)."""
 
-    def __init__(self, width=WIDTH, groups=GROUPS, attention16=False):
+    def __init__(self, width=WIDTH, groups=GROUPS, attention16=False, two_count=False):
         super().__init__()
         self.width, w = width, width
         self.attention16 = bool(attention16)
-        self.cond = nn.Sequential(nn.Linear(FOURIER + 3, EMB), nn.SiLU(), nn.Linear(EMB, EMB), nn.SiLU())
+        self.two_count = bool(two_count)                      # --two-count: red's and blue's counts as two one-hots (6 values)
+        self.cond = nn.Sequential(nn.Linear(FOURIER + (6 if self.two_count else 3), EMB), nn.SiLU(), nn.Linear(EMB, EMB), nn.SiLU())
         self.conv_in = nn.Conv2d(12, w, 3, padding=1)
         self.enc = nn.ModuleList([Block(w, w, groups=groups), Block(w, w, groups=groups)])
         self.mid = nn.ModuleList([Block(w, 2 * w, groups=groups), Block(2 * w, 2 * w, groups=groups)])
@@ -295,9 +305,14 @@ class InteractionNet(nn.Module):
 
     def raw(self, x, sigma, count, d_red, d_blue, d_empty):
         """F, the 3-channel map before c_out. sigma (n,), count (n,) in 1 to 3, pictures (n, 3, 64, 64). count may instead be an
-        (n, 3) float vector used in place of the one-hot (interaction_denoiser's blue_k: the mean of red's and blue's one-hots)."""
+        (n, 3) float vector used in place of the one-hot (interaction_denoiser's blue_k: the mean of red's and blue's one-hots).
+        Under two_count, count is (n, 2) integers (red's count, blue's count), or (n,) for as many red as blue."""
         s4 = sigma.float().view(-1, 1, 1, 1)
-        onehot = count.float() if count.dim() == 2 else F.one_hot(count.long() - 1, 3).float()
+        if self.two_count:
+            c = count.long() if count.dim() == 2 else torch.stack([count.long(), count.long()], 1)
+            onehot = torch.cat([F.one_hot(c[:, 0] - 1, 3), F.one_hot(c[:, 1] - 1, 3)], 1).float()
+        else:
+            onehot = count.float() if count.dim() == 2 else F.one_hot(count.long() - 1, 3).float()
         e = self.cond(torch.cat([fourier(sigma.float()), onehot], 1))
         h = self.conv_in(torch.cat([c_in(s4) * x.float(), d_red.float(), d_blue.float(), d_empty.float()], 1))
         for blk in self.enc:
@@ -336,6 +351,14 @@ def expert_guesses(nets, x, sigma, labels, labels_blue=None):
     return red(x, sigma, labels), blue(x, sigma, labels if labels_blue is None else labels_blue), empty(x, sigma, None)
 
 
+def count_labels(count):
+    """The experts' labels for a batch's counts: (n,) counts give (red's one-hot, None), so blue is told red's label exactly as
+    before; (n, 2) counts (--two-count) give (red's one-hot, blue's one-hot)."""
+    if count.dim() == 2:
+        return F.one_hot(count[:, 0].long() - 1, 3).float(), F.one_hot(count[:, 1].long() - 1, 3).float()
+    return F.one_hot(count.long() - 1, 3).float(), None
+
+
 def combined(d_r, d_b, d_e, delta=None, scale=1.0):
     """D_new = (D_red + D_blue - D_empty) + scale * delta, the plain sum's floating-point operations first."""
     plain = (d_r + d_b - d_e).float()
@@ -354,13 +377,16 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, bl
 
     blue_k (paper1_mixed_counts.py, Paper 1 queue item P1-q; default None: both experts told k, as trained): red is told k and blue
     is told blue_k, and delta, which was trained only on scenes with as many red as blue objects and reads one count, is told the
-    mean of the two one-hots (0.5 at k and 0.5 at blue_k) through its conditioning layer, favouring neither colour."""
+    mean of the two one-hots (0.5 at k and 0.5 at blue_k) through its conditioning layer, favouring neither colour. A two-count
+    delta (--two-count, P1-s) is told both counts instead: (k, blue_k), or (k, k) when blue_k is None."""
     labels = ps.one_hot(k, n)
     count = torch.full((n,), k, device=DEV)
     labels_blue = None
     if blue_k is not None:
         labels_blue = ps.one_hot(blue_k, n)
         count = (labels + labels_blue) / 2
+    if getattr(model, "two_count", False):
+        count = torch.tensor([[k, k if blue_k is None else blue_k]] * n, device=DEV)
     scale = 0.0 if zero_delta else 1.0
 
     def denoise(x, s, step, second=False):
@@ -475,7 +501,7 @@ def validation_set(pics, counts, gen_seed=VAL_SEED, draws=VAL_DRAWS):
     x0 = pics.repeat(draws, 1, 1, 1)
     sigma = draw_sigma(len(x0), gen)
     noise = torch.randn(x0.shape, generator=gen)
-    return x0, counts.repeat(draws), sigma, noise
+    return x0, (counts.repeat(draws) if counts.dim() == 1 else counts.repeat(draws, 1)), sigma, noise
 
 
 @torch.no_grad()
@@ -486,7 +512,7 @@ def validation_loss(nets, model, val, batch=128):
     for i in range(0, len(x0), batch):
         xb, cb, sb = x0[i:i + batch].to(DEV), counts[i:i + batch].to(DEV), sigma[i:i + batch].to(DEV)
         xt = xb + sb.view(-1, 1, 1, 1) * noise[i:i + batch].to(DEV)
-        d_r, d_b, d_e = expert_guesses(nets, xt, sb, F.one_hot(cb.long() - 1, 3).float())
+        d_r, d_b, d_e = expert_guesses(nets, xt, sb, *count_labels(cb))
         d_new = combined(d_r, d_b, d_e, model(xt, sb, cb, d_r, d_b, d_e))
         total += float((loss_weight(sb.view(-1, 1, 1, 1)) * (d_new - xb) ** 2).sum())
         n += xb.numel()
@@ -524,7 +550,7 @@ def training_loss(nets, model, x0, count, sigma, noise, return_d=False, presence
     s4 = sigma.view(-1, 1, 1, 1)
     xt = x0 + s4 * noise
     with torch.no_grad():
-        d_r, d_b, d_e = expert_guesses(nets, xt, sigma, F.one_hot(count.long() - 1, 3).float())
+        d_r, d_b, d_e = expert_guesses(nets, xt, sigma, *count_labels(count))
     d_new = combined(d_r, d_b, d_e, model(xt, sigma, count, d_r, d_b, d_e))
     logvar = model.logvar(sigma)
     loss = ((loss_weight(s4) / logvar.exp()) * (d_new - x0) ** 2 + logvar).mean()
@@ -648,13 +674,14 @@ class Adversary:
 def save_checkpoint(path, model, settings, update, val):
     torch.save({"delta": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}, "width": model.width,
                 "groups": GROUPS, "update": update, "validation_loss": val, "settings": settings,
-                **({"attention16": True} if model.attention16 else {})}, path)
+                **({"attention16": True} if model.attention16 else {}), **({"two_count": True} if model.two_count else {})}, path)
 
 
 def load_interaction(path):
     """interaction.pt to an InteractionNet on DEV in eval mode with no gradients, and the checkpoint's record."""
     ckpt = torch.load(path, map_location="cpu")
-    model = InteractionNet(ckpt["width"], ckpt.get("groups", GROUPS), attention16=ckpt.get("attention16", False))
+    model = InteractionNet(ckpt["width"], ckpt.get("groups", GROUPS), attention16=ckpt.get("attention16", False),
+                           two_count=ckpt.get("two_count", False))
     model.load_state_dict(ckpt["delta"])
     return model.to(DEV).eval().requires_grad_(False), {k: v for k, v in ckpt.items() if k != "delta"}
 
@@ -663,10 +690,32 @@ def load_interaction(path):
 # train
 
 
+def load_two_count_folder(folder):
+    """--two-count positives: count-<k>/ (k red and k blue) and count-<r>-<b>/ (r red, b blue, r not equal to b), as (pictures on
+    -1 to 1, (n, 3, 64, 64)), counts (n, 2) of (red, blue), names ("count-<...>/<file>"). File numbers must be unique across folders."""
+    pics, counts, names = [], [], []
+    subs = [(f"count-{k}", k, k) for k in ps.COUNTS] + [(f"count-{r}-{b}", r, b) for r in ps.COUNTS for b in ps.COUNTS if r != b]
+    for sub, r, b in subs:
+        d = Path(folder) / sub
+        if not d.is_dir():
+            continue
+        for p in sorted(d.glob("*.png")):
+            pics.append(np.asarray(Image.open(p).convert("RGB")))
+            counts.append((r, b))
+            names.append(f"{sub}/{p.name}")
+    if not pics:
+        raise SystemExit(f"no pictures under {folder}/count-<k>/ or count-<r>-<b>/")
+    numbers = [pdisc.file_number(n) for n in names]
+    if len(set(numbers)) != len(numbers):
+        raise SystemExit("--two-count positives: file numbers repeat across count folders")
+    x = torch.from_numpy(np.stack(pics)).permute(0, 3, 1, 2).float() / 127.5 - 1
+    return x, torch.tensor(counts), names
+
+
 def cmd_train(args):
     folder = ps.run_dir(args)
     pos_dir = pdisc.resolve(args.root, args.positives)
-    pics, counts, names = pdisc.load_folder(pos_dir)
+    pics, counts, names = load_two_count_folder(pos_dir) if args.two_count else pdisc.load_folder(pos_dir)
     train_idx, val_idx = split_scenes(pics, names)
     shared = {names[i] for i in train_idx} & {names[i] for i in val_idx}
     if shared:
@@ -676,7 +725,12 @@ def cmd_train(args):
     nets, _ = ps.load_three(args)
 
     torch.manual_seed(args.seed)
-    model = (InteractionNet(args.width, attention16=True) if args.attention16 else InteractionNet(args.width)).to(DEV).train()
+    if args.two_count:
+        if args.adv_weight > 0 or args.presence_weight > 0:
+            raise SystemExit("--two-count is not combined with --adv-weight or --presence-weight in this code")
+        model = InteractionNet(args.width, attention16=args.attention16, two_count=True).to(DEV).train()
+    else:
+        model = (InteractionNet(args.width, attention16=True) if args.attention16 else InteractionNet(args.width)).to(DEV).train()
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, betas=BETAS)
     settings = {"positives": args.positives, "positives_count": len(names), "train_scenes": len(train_idx),
                 "validation_scenes": len(val_idx), "validation_names": [names[i] for i in val_idx],
@@ -738,6 +792,13 @@ def cmd_train(args):
                          "high_noise_per_batch": high[0], "high_noise_seed": args.seed + HIGH_NOISE_SEED_OFFSET,
                          "high_noise_rule": "the last high_noise_per_batch sigmas of each batch replaced by log-uniform draws on "
                                             "the band; validation and the kept checkpoint unchanged"})
+    if args.two_count:
+        per = {}
+        for r, b in counts.tolist():
+            per[f"red{r}-blue{b}"] = per.get(f"red{r}-blue{b}", 0) + 1
+        settings.update({"two_count": True, "positives_per_combination": dict(sorted(per.items())),
+                         "two_count_rule": "delta's conditioning reads red's and blue's counts as two one-hots joined (6 values); "
+                                           "red is told red's count and blue blue's, in training and validation"})
     if args.attention16:
         settings.update({"attention16": True, "attention_heads": model.attn.heads,
                          "attention_weights": sum(p.numel() for p in model.attn.parameters())})
@@ -974,6 +1035,8 @@ def build_parser():
                    help="write the judged weights as ckpt-<update>.pt every this many updates (default 0: off)")
     p.add_argument("--attention16", action="store_true",
                    help="add a 16 by 16 self-attention block after delta's 32 by 32 blocks (default: off, Method A exactly)")
+    p.add_argument("--two-count", action="store_true",
+                   help="delta told red's and blue's counts separately; positives may hold count-<r>-<b>/ (default: off, Method A exactly)")
     p.add_argument("--presence-mean-empty", default=str(ps.PAPER1_ROOT / "paper1-first-lone-red" / "mean-empty.pt"),
                    help="the mean empty scene the presence term's masks are read against (default %(default)s)")
 

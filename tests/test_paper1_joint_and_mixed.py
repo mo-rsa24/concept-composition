@@ -195,3 +195,97 @@ def test_the_launchers_time_stop_is_off_unless_asked(stop, expected):
     out = subprocess.run([sys.executable, "-c", code], cwd=str(ps.EDM2_DIR), env=env, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip().splitlines()[-1] == expected
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# P1-s: the two-count input (paper1_interaction --two-count) and the unequal-count pack (paper1_mixed_pack.py)
+
+
+def _two_count_delta(seed=0):
+    torch.manual_seed(seed)
+    model = pi.InteractionNet(SMALL, two_count=True)
+    for p in model.parameters():
+        torch.nn.init.normal_(p, std=0.05)
+    return model.eval()
+
+
+def test_two_count_delta_reads_red_and_blue_counts_separately():
+    model, n = _two_count_delta(), 2
+    x = torch.randn(n, 3, 64, 64, generator=torch.Generator().manual_seed(6))
+    s, d = torch.full((n,), 1.3), [torch.zeros(n, 3, 64, 64)] * 3
+    assert model.cond[0].in_features == pi.FOURIER + 6 and pi.InteractionNet(SMALL).cond[0].in_features == pi.FOURIER + 3
+    equal_flat = model.raw(x, s, torch.full((n,), 2), *d)
+    assert torch.equal(equal_flat, model.raw(x, s, torch.tensor([[2, 2]] * n), *d))      # (n,) means as many red as blue
+    a, b = model.raw(x, s, torch.tensor([[1, 3]] * n), *d), model.raw(x, s, torch.tensor([[3, 1]] * n), *d)
+    assert not torch.equal(a, b) and not torch.equal(a, equal_flat)                      # order matters: red first, then blue
+    red, blue = pi.count_labels(torch.tensor([[1, 3], [2, 1]]))
+    assert red.argmax(1).tolist() == [0, 1] and blue.argmax(1).tolist() == [2, 0]
+    assert pi.count_labels(torch.tensor([2, 3]))[1] is None
+
+
+def test_two_count_denoiser_tells_red_k_blue_m_and_delta_both():
+    nets, n, model = _stub_nets(), 3, _two_count_delta()
+    x = torch.randn(n, 3, 64, 64, generator=torch.Generator().manual_seed(7)) * 3
+    s = ps.sigmas("cpu")[12]
+    got = pi.interaction_denoiser(nets, model, 1, n, blue_k=3)(x, s, 12)
+    sv = s.expand(n)
+    d_r, d_b, d_e = nets[0](x, sv, ps.one_hot(1, n)), nets[1](x, sv, ps.one_hot(3, n)), nets[2](x, sv, None)
+    want = (d_r + d_b - d_e).float() + model(x, sv, torch.tensor([[1, 3]] * n), d_r, d_b, d_e)
+    assert torch.equal(got, want)
+    zeroed = pi.interaction_denoiser(nets, model, 1, n, zero_delta=True, blue_k=3)(x, s, 12)
+    assert torch.equal(zeroed, ps.plainsum_denoiser(nets, ps.one_hot(1, n), ps.one_hot(3, n))(x, s, 12))
+
+
+def test_two_count_training_reads_unequal_folders_and_round_trips(tmp_path, monkeypatch):
+    nets = _stub_nets()
+    monkeypatch.setattr(ps, "load_three", lambda args: (nets, StubEncoder()))
+    pos = tmp_path / "pack"
+    rng = np.random.default_rng(1)
+    for i, sub in enumerate(["count-1"] * 6 + ["count-2"] * 6 + ["count-1-2"] * 5 + ["count-3-1"] * 5):
+        (pos / sub).mkdir(parents=True, exist_ok=True)
+        Image.fromarray(rng.integers(0, 255, (64, 64, 3), dtype=np.uint8), "RGB").save(pos / sub / f"{100 + i:06d}.png")
+    x, counts, names = pi.load_two_count_folder(pos)
+    assert counts.shape == (22, 2) and counts[names.index("count-3-1/000117.png")].tolist() == [3, 1]
+    assert counts[names.index("count-2/000106.png")].tolist() == [2, 2]
+    seen = []
+    real = pi.expert_guesses
+    monkeypatch.setattr(pi, "expert_guesses", lambda n_, xt, s, lr, lb=None: (seen.append(lb is not None), real(n_, xt, s, lr, lb))[1])
+    pi.main(["train", "--run", "t2", "--root", str(tmp_path), "--positives", str(pos), "--updates", "4", "--batch", "4",
+             "--width", str(SMALL), "--val-every", "2", "--two-count", "--no-wandb"])
+    assert seen and all(seen)                                                            # blue always told its own count
+    out = json.loads((tmp_path / "t2" / "train.json").read_text())
+    assert out["settings"]["two_count"] is True
+    assert out["settings"]["positives_per_combination"] == {"red1-blue1": 6, "red1-blue2": 5, "red2-blue2": 6, "red3-blue1": 5}
+    model, record = pi.load_interaction(tmp_path / "t2" / "interaction.pt")
+    assert model.two_count and record["two_count"] is True
+    with pytest.raises(SystemExit):
+        pi.main(["train", "--run", "t3", "--root", str(tmp_path), "--positives", str(pos), "--updates", "1", "--two-count",
+                 "--presence-weight", "1", "--no-wandb"])
+
+
+def test_mixed_pack_takes_the_first_touching_scenes_numbers_them_above_the_equal_pack_and_copies_it(tmp_path):
+    from test_paper1_pack import _render
+    import paper1_mixed_pack as mp
+    renders = tmp_path / "r12" / "renders" / "mixed-r1b2"
+    touch = [("red", 10, 20, 10, 20, 5), ("blue", 10, 20, 20, 30, 6), ("blue", 40, 50, 40, 50, 7)]
+    apart = [("red", 10, 20, 10, 20, 5), ("blue", 40, 50, 20, 30, 6), ("blue", 40, 50, 45, 55, 7)]
+    for i, objs in enumerate([apart, touch, touch, apart, touch]):
+        _render(renders, i, [(c, r0 + i % 2, r1 + i % 2, c0, c1, d) for c, r0, r1, c0, c1, d in objs])
+    import io, contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        mp.main(["touching", "--renders", str(renders)])
+    assert buf.getvalue().split() == ["5", "3"]
+    equal = tmp_path / "equal"
+    (equal / "count-1").mkdir(parents=True)
+    Image.fromarray(np.zeros((64, 64, 3), np.uint8)).save(equal / "count-1" / "405399.png")
+    mp.main(["pack", "--run", "pk", "--root", str(tmp_path), "--sets", f"1:2={renders}", "--per-combination", "2",
+             "--equal", str(equal)])
+    got = sorted(p.name for p in (tmp_path / "pk" / "count-1-2").glob("*.png"))
+    assert got == ["720001.png", "720002.png"]                                           # 600,000 + 12 x 10,000 + index
+    assert (tmp_path / "pk" / "count-1" / "405399.png").exists()
+    assert (tmp_path / "pk" / "masks" / "count-1-2" / "720001-blue.png").exists()
+    with pytest.raises(SystemExit):                                                      # 3 touching, 4 asked
+        mp.main(["pack", "--run", "pk2", "--root", str(tmp_path), "--sets", f"1:2={renders}", "--per-combination", "4"])
+    with pytest.raises(SystemExit):                                                      # colours do not match the set
+        mp.main(["pack", "--run", "pk3", "--root", str(tmp_path), "--sets", f"2:1={renders}", "--per-combination", "1"])

@@ -89,7 +89,9 @@ def cmd_methoda(args):
     model, record = pi.load_interaction(resolve(args, args.checkpoint))
     draw(args, lambda nets, k, m, n: pi.interaction_denoiser(nets, model, k, n, applications=args.delta_applications, blue_k=m),
          "mixed-methodA", {"checkpoint": args.checkpoint, "checkpoint_update": record.get("update"),
-                           "delta_applications": args.delta_applications, "delta_count": "mean of red's and blue's one-hots"})
+                           "delta_applications": args.delta_applications,
+                           "delta_count": ("red's and blue's counts, two one-hots (--two-count)" if model.two_count
+                                           else "mean of red's and blue's one-hots")})
 
 
 def cmd_paste(args):
