@@ -4,8 +4,8 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: dial probes: correction strength works (contact 0 to 356 of 384); told count steers counts; best of 8 by count at step 22: counts 203 to 344 of 384; counts settle late (step 22 of 32)",
-    "Paper 2: executive summary written (draws on the LoRA-correction findings); oracle dial strength sweep running on RunPod, prediction recorded",
+    "Paper 1: correction strength works; told count steers counts; best of 8 gain partly circular, blind hand count being built; count adapter did not learn yet",
+    "Paper 2: dial strength sweep: weak on training animals (2 of 4 readable), none on new animals; varied pairs in RunPod batch two",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
