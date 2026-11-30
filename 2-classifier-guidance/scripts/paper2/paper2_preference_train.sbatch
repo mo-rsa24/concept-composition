@@ -38,19 +38,19 @@ echo "preferences: $(wc -l < "$PREFS")"
 
 if [ ! -s "$TRAIN/ckpt-1000/dial.pt" ]; then
   [ -e "$TRAIN" ] && mv "$TRAIN" "$TRAIN.part-$(date -u +%Y%m%dT%H%M%S)"
-  bash "$L" "$RUN" "$ENVN" 40000 paper2_identity_dial.py train --objective dpo --preferences "$PREFS" --window 6 16 \
+  bash "$L" "$RUN" co3 40000 paper2_identity_dial.py train --objective dpo --preferences "$PREFS" --window 6 16 \
     --dpo-beta 5000 --lr 1e-4 --closeness-cache "$CACHE" --closeness-weight "$WEIGHT" \
     --steps 1000 --ckpt-steps 250 500 1000 --out "$TRAIN" < /dev/null || fail "training"
 fi
 drawn() { [ -s "$1/draw.json" ]; }
 if ! drawn "$PILOT/test-co3"; then
   [ -e "$PILOT/test-co3" ] && mv "$PILOT/test-co3" "$PILOT/test-co3.part-$(date -u +%Y%m%dT%H%M%S)"
-  bash "$L" "$RUN" "$ENVN" 16000 paper2_identity_dial.py draw-co3 --pairs-file "$TEST_PAIRS" --seeds 13001:13004 \
+  bash "$L" "$RUN" co3 16000 paper2_identity_dial.py draw-co3 --pairs-file "$TEST_PAIRS" --seeds 13001:13004 \
     --out "$PILOT/test-co3" < /dev/null || fail "the CO3 row"
 fi
 if ! drawn "$PILOT/test-dial-1000"; then
   [ -e "$PILOT/test-dial-1000" ] && mv "$PILOT/test-dial-1000" "$PILOT/test-dial-1000.part-$(date -u +%Y%m%dT%H%M%S)"
-  bash "$L" "$RUN" "$ENVN" 16000 paper2_identity_dial.py draw --ckpt "$TRAIN/ckpt-1000/dial.pt" --strength 1 \
+  bash "$L" "$RUN" co3 16000 paper2_identity_dial.py draw --ckpt "$TRAIN/ckpt-1000/dial.pt" --strength 1 \
     --pairs-file "$TEST_PAIRS" --seeds 13001:13004 --out "$PILOT/test-dial-1000" < /dev/null || fail "the dial row"
 fi
 "$PY" -I "$P/paper2-early-window-test/pixel_change.py" "$PILOT/test-co3/pictures.csv" \
