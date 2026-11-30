@@ -648,6 +648,15 @@ A style guard joins the preference objective (the closeness term against CO3's o
 - **P1-p, the joint-model rival** (job 97775, 6.4 GPU hours against the candidate's 5.95; one EDM2 model trained directly on the same 7,274 joint scenes, conditioned on both counts; `/datasets/mmolefe/poe_repair_min/paper1/paper1-joint-rival/read/`). On the 626 touching evaluation seeds, read in the same call: red meets blue **522** against Method A twice per step **572**; counts right **311** against **299**; counts and contact right 250 against 266; mostly purple 20 against 14. By the bar written at 22:00 UTC on 2026-11-29 (Method A stays the method unless the rival beats it by more than 12 seeds on both lines), **Method A stays the method**: it leads on contact by 50 seeds, and the rival's count lead of 12 is at the edge of the spread. Reading: composing the separately trained experts with a learned interaction beats training one model on the same joint data at contact for the same compute; counts are level.
 - **P1-q, mixed counts** (job 97774; fresh seeds, 256 per count combination; `/datasets/mmolefe/poe_repair_min/paper1/paper1-mixed-counts/read/mixed-read.md`). Pooled over the six unequal combinations (1,536 seeds): counts right, plain sum 0, paste 611, Method A twice per step 385; red meets blue among the 1,341 touching seeds, paste 1,026, Method A 1,191. On the three equal combinations Method A beats the paste on counts (221 against 202, 117 against 93, 75 against 35). **Reading: contact carries to unequal counts, counts do not.** The correction was trained only on equal counts and is told the average of the two labels, so it pulls the two experts toward one count; a correction told both counts and trained on unequal scenes is the fix this points at.
 
+2026-11-30 07:00 UTC (cluster clock), Paper 1, the owner chose: **P1-s, a two-count correction trained on unequal scenes.** One change in the network's input: the correction is told the red count and the blue count separately (two one-hots in place of one), and its training scenes add touching scenes with unequal counts beside the equal ones. Bars written now, before any run:
+
+| Read | Bar |
+|---|---|
+| mixed counts, the same fresh seeds and reads as P1-q (six unequal combinations, 1,536 seeds) | counts right at least 611 (the paste) and red meets blue on touching seeds at least 1,191 (Method A told the average) |
+| the 626 touching equal-count evaluation seeds | not below Method A twice per step (572, 299) by more than 12 seeds on either line |
+
+Passing both makes the two-count correction Method A's version for counts; failing the first with the second intact records that the gap is data, not the label.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
