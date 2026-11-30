@@ -31,7 +31,7 @@ while true; do
     NAMES+=("$short")
   done
   [ ${#NAMES[@]} -gt 0 ] || { echo "no checkpoints"; exit 0; }
-  JOB=$(sbatch --parsable --partition=batch --exclude=mscluster171 --export=ALL,FREE_MIN_MIB=9000 --time=06:00:00 \
+  JOB=$(sbatch --parsable --partition=${PULSE_PARTITION:-batch} --exclude=${PULSE_EXCLUDE:-mscluster171} --export=ALL,FREE_MIN_MIB=9000 --time=06:00:00 \
         --job-name="$RUN" 2-classifier-guidance/scripts/paper1/paper1_gpu.sbatch "$RUN" "${CMD[@]}")
   echo "[$(date -u +%FT%TZ)] round $RUN job $JOB runs ${NAMES[*]}"
   while squeue -j "$JOB" -h 2>/dev/null | grep -q .; do sleep 120; done
