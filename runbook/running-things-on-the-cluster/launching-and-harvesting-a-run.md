@@ -112,6 +112,7 @@ W&B project `prime_lab/poe-repair-animals-compose` and evaluates itself while it
 | | `--eval-reference <ckpt>`, `--eval-split <split.json>` | the candidate (`paper1-methodA-joint4-w192-u48k`) is read once on the same seeds, cached in `monitor-reference/` and drawn as `reference/*`; `none` skips it. |
 | `loss_ladder.py ladder`, `stack.py step`, `harder_toy.py curve` / `all` | `--wandb`, `--eval-every N` (launch default 250), `--eval-seeds 64` | one W&B run per training (loss, held-out loss), and every N updates the clean touching share, contact and purple on the first 64 tuning seeds, with a grid. |
 | `paper2_identity_dial.py train` | `--eval-every N` (launch default 250), `--eval-pairs-file`, `--eval-seeds` | every N steps the 8 look-alike test pairs at seed 13001 are drawn with the current dial beside CO3's cached row, and the sheet, `eval/pixel_change_median` and a table with an empty note column are logged. |
+| | `--eval-budget 0.1` | 8 pictures cost about 60 training steps on a 3090, so after the first evaluation any one that would take evaluation past a tenth of the projected training time is skipped; a 1,000-step run keeps its step-250 sheet. `0` draws every one. |
 
 ✅ Expected: on the run's W&B page, the `eval` section gains a point and a new grid at each interval, and `<run>/monitor/` holds the
 same grids and a `monitor.jsonl` locally. A training run produces the same weights with the evaluation on or off.

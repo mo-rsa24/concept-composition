@@ -99,7 +99,8 @@ after the dial first moved, not at step 1, because, in item 2's own words, "a ne
     python paper2_identity_dial.py random --like <ckpt-1000/dial.pt> --out <random/dial.pt> --seed 0
     # while training (off by default; paper2_launch.sh's TRAIN_MONITOR=1 makes it every 250 steps): the 8 look-alike test
     # pairs at seed 13001 drawn with the current dial beside CO3's cached row, the pixel change, a sheet and a table with a
-    # note column in W&B (eval/*), monitor/step-<n>/ and monitor.jsonl locally; the trained dial is the same with it on or off
+    # note column in W&B (eval/*), monitor/step-<n>/ and monitor.jsonl locally; the trained dial is the same with it on or off.
+    # --eval-budget 0.1 skips any evaluation after the first that would take the evaluation past a tenth of the run
     python paper2_identity_dial.py train ... --eval-every 250 [--eval-pairs-file <pairs.txt> --eval-seeds 13001]
     # the preference route: picks settled into preferences.jsonl, no judge, no pairs file
     python paper2_identity_dial.py train --objective dpo --preferences <pilot>/picks/preferences.jsonl --window 6 16 \
@@ -1012,7 +1013,7 @@ class DialMonitor:
                                          "pairs": [p[:2] for p in pairs], "seeds": seeds, "finish": FINISH},
                                         sort_keys=True).encode()).hexdigest()[:12]
         self.co3_dir = Path(cache_root) / key
-        self.seconds, self.evaluations = 0.0, 0
+        self.seconds, self.evaluations, self.last, self.skipped = 0.0, 0, 0.0, []
         t0 = time.time()
         if not (self.co3_dir / "draw.json").exists():
             with _KeepRandom():
@@ -1044,6 +1045,20 @@ class DialMonitor:
         page.save(path)
         return path
 
+    def affordable(self, step: int, steps: int, elapsed: float, budget: float) -> bool:
+        """The first evaluation always runs. A later one runs only if the evaluation time so far plus the last one's cost
+        stays within `budget` times the run's projected training time (training seconds per step so far times the
+        steps); otherwise the step is recorded as skipped. budget 0 or less runs every one."""
+        if budget <= 0 or self.evaluations == 0:
+            return True
+        per_step = max(0.0, elapsed - self.seconds) / max(1, step)
+        if self.seconds + self.last <= budget * per_step * steps:
+            return True
+        self.skipped.append(step)
+        print(f"evaluation at step {step} skipped: {self.seconds + self.last:.0f} s would pass {budget:.0%} of the "
+              f"projected {per_step * steps:.0f} s of training", flush=True)
+        return False
+
     def evaluate(self, dial, dial_from: int, step: int) -> dict:
         import numpy as np
         t0 = time.time()
@@ -1074,6 +1089,7 @@ class DialMonitor:
                                   "eval/pictures": table}, step=step)
         seconds = time.time() - t0
         self.seconds += seconds
+        self.last = seconds
         self.evaluations += 1
         print(f"evaluation at step {step}: {len(m)} test pictures, median change against CO3 "
               f"{numbers['pixel_change_median']:.1f} grey levels (90th percentile {numbers['pixel_change_p90']:.1f}); "
@@ -1083,6 +1099,7 @@ class DialMonitor:
     def summary(self, train_seconds: float) -> dict:
         return {"pairs": [f"{a}|{b}" for a, b, _ in self.pairs], "seeds": self.seeds, "co3_row": str(self.co3_dir),
                 "co3_seconds_this_run": self.co3_seconds, "evaluations": self.evaluations,
+                "skipped_for_budget": self.skipped,
                 "eval_seconds": round(self.seconds, 1),
                 "eval_share_of_run": round(self.seconds / max(1e-9, train_seconds), 4)}
 
@@ -1481,7 +1498,8 @@ def train(a: argparse.Namespace) -> dict:
         if log_pairs and (step % a.log_every_steps == 0 or step == a.steps):
             logged.append(log_tuning_pictures(sampler, dial, dial_from, reward, log_pairs, log_seeds, step, out,
                                               tracker))
-        if monitor is not None and (step % a.eval_every == 0 or step == a.steps):
+        if (monitor is not None and (step % a.eval_every == 0 or step == a.steps)
+                and monitor.affordable(step, a.steps, time.time() - t0, a.eval_budget)):
             monitor.evaluate(dial, dial_from, step)
     log.close()
 
@@ -1718,6 +1736,10 @@ def main(argv=None):
                    help="every N steps (and after the last) draw the test pairs with the current dial beside CO3's row "
                         "(drawn once before the dial is attached, cached) and log the sheet, the pixel change and a table "
                         f"with a note column; 0 (the default) is off; TRAIN_MONITOR=1 makes it {EVAL_EVERY_LAUNCH}")
+    t.add_argument("--eval-budget", type=float, default=0.1,
+                   help="the first evaluation always runs; a later one is skipped if evaluation time would pass this share "
+                        "of the projected training time (default 0.1; 0 runs every one). 8 test pictures cost about 60 "
+                        "training steps on a 3090")
     t.add_argument("--eval-pairs-file", type=Path, default=None, help=f"default {EVAL_PAIRS}")
     t.add_argument("--eval-seeds", nargs="+", default=None, help="default 13001")
     t.add_argument("--log-every-steps", type=int, default=None,

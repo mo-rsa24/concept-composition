@@ -780,3 +780,16 @@ def test_dpo_refuses_logged_pictures_and_needs_preferences(tmp_path):
     r = run("train", "--dry-run", "--objective", "dpo", "--log-pairs-file", "x", "--log-seeds", "1",
             "--log-every-steps", "1", "--out", str(tmp_path))
     assert r.returncode != 0 and "no judge" in (r.stdout + r.stderr)
+
+
+def test_eval_budget_runs_the_first_evaluation_and_skips_what_would_pass_a_tenth():
+    """--eval-budget: on the 3090 one 8-picture evaluation took 351 s against 5.7 s per training step, so a 1,000-step
+    run at --eval-every 250 keeps its step-250 evaluation and skips the rest."""
+    m = pid.DialMonitor.__new__(pid.DialMonitor)
+    m.seconds, m.evaluations, m.last, m.skipped = 0.0, 0, 0.0, []
+    assert m.affordable(250, 1000, 250 * 5.7, 0.1)
+    m.seconds, m.last, m.evaluations = 351.0, 351.0, 1
+    assert not m.affordable(500, 1000, 500 * 5.7 + 351, 0.1)
+    assert m.skipped == [500]
+    assert m.affordable(500, 1000, 500 * 5.7 + 351, 0.0)          # 0 runs every one
+    assert m.affordable(500, 1000, 500 * 1.0 + 351, 1.0)          # a slower run with room left
