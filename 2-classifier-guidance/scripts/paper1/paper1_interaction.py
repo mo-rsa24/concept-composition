@@ -127,6 +127,10 @@ interaction-final-raw.pt (raw) are written at the last update. --save-every writ
 as ckpt-<update:06d>.pt every N updates, so a checkpoint can be picked afterwards by count on tuning seeds (paper1_count_read.py
 pick). Under --adv-weight the average already exists at ADV_EMA; --ema-decay there replaces its decay.
 
+The correction's strength and told count (sample --delta-scale s, --delta-count c; 1 and the asked count by default, and then the
+sample path is the lines it always was). --delta-scale multiplies delta by s at every application (dial probe D1); --delta-count
+tells a one-count delta the count c while both experts are still told the asked count k (dial probe D2).
+
 Per-step clean-image predictions (sample --save-step-predictions; off by default). At each of the 32 Heun steps, the composed
 denoiser's first evaluation D(x_i, sigma_i) (the clean-image prediction the step moves toward) is decoded as the final picture is
 and written to <run>/steps/step-<ii>/count-<k>/<seed:06d>.png. The sampler's arithmetic is untouched, so the final pictures are
@@ -374,7 +378,7 @@ def combined(d_r, d_b, d_e, delta=None, scale=1.0):
     return plain if delta is None else plain + scale * delta
 
 
-def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, blue_k=None):
+def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, blue_k=None, delta_scale=1.0, delta_k=None):
     """D_new for paper1_sample.heun at count k for n pictures; --zero-delta multiplies delta by 0 in the same code path.
 
     applications > 1 (--delta-applications) applies delta again on the corrected prediction at every evaluation, as Correction
@@ -387,7 +391,11 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, bl
     blue_k (paper1_mixed_counts.py, Paper 1 queue item P1-q; default None: both experts told k, as trained): red is told k and blue
     is told blue_k, and delta, which was trained only on scenes with as many red as blue objects and reads one count, is told the
     mean of the two one-hots (0.5 at k and 0.5 at blue_k) through its conditioning layer, favouring neither colour. A two-count
-    delta (--two-count, P1-s) is told both counts instead: (k, blue_k), or (k, k) when blue_k is None."""
+    delta (--two-count, P1-s) is told both counts instead: (k, blue_k), or (k, k) when blue_k is None.
+
+    delta_scale (sample --delta-scale; default 1.0) multiplies every application of delta: 0 is the plain sum, 1 Method A as
+    trained. delta_k (sample --delta-count; default None: delta told k) tells a one-count delta the count delta_k while both
+    experts are still told k. Both are dial probes D1 and D2 (supervisor page, 2026-11-30 12:55 UTC)."""
     labels = ps.one_hot(k, n)
     count = torch.full((n,), k, device=DEV)
     labels_blue = None
@@ -396,7 +404,11 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, bl
         count = (labels + labels_blue) / 2
     if getattr(model, "two_count", False):
         count = torch.tensor([[k, k if blue_k is None else blue_k]] * n, device=DEV)
-    scale = 0.0 if zero_delta else 1.0
+    if delta_k is not None:
+        if blue_k is not None or getattr(model, "two_count", False):
+            raise SystemExit("--delta-count is for a one-count delta with both experts told the same count")
+        count = torch.full((n,), delta_k, device=DEV)
+    scale = 0.0 if zero_delta else delta_scale
 
     def denoise(x, s, step, second=False):
         sv = s.expand(len(x))
@@ -955,6 +967,10 @@ def cmd_sample(args):
     gated = args.gate_band is not None
     if args.delta_applications < 1 or (gated and args.delta_applications != 1):
         raise SystemExit("--delta-applications must be 1 or more, and 1 under --gate-band")
+    if gated and (args.delta_scale != 1.0 or args.delta_count is not None):
+        raise SystemExit("--delta-scale and --delta-count are not available under --gate-band")
+    if args.delta_count is not None and args.delta_count not in ps.COUNTS:
+        raise SystemExit(f"--delta-count must be among {ps.COUNTS}")
     if gated:
         if args.gate_band < 0:
             raise SystemExit("--gate-band must be 0 or more pixels")
@@ -969,9 +985,10 @@ def cmd_sample(args):
                 m_r, m_b, gate = gate_masks(args, k, batch, empty)
                 gate_share += gate.flatten(1).mean(1).tolist()
                 denoise = gated_denoiser(nets, model, k, len(batch), m_r, m_b, gate, zero_delta=args.zero_delta)
-            elif args.delta_applications != 1:
+            elif args.delta_applications != 1 or args.delta_scale != 1.0 or args.delta_count is not None:
                 denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta,
-                                               applications=args.delta_applications)
+                                               applications=args.delta_applications, delta_scale=args.delta_scale,
+                                               delta_k=args.delta_count)
             else:
                 denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta)
             if args.save_step_predictions:                   # wraps the denoiser only to keep each step's first evaluation
@@ -998,6 +1015,9 @@ def cmd_sample(args):
                                    **({"delta_applications": args.delta_applications,
                                        "delta_repeat_rule": "each further pass reads D_red + c/2, D_blue + c/2, D_empty, c the "
                                                             "correction so far"} if args.delta_applications != 1 else {}),
+                                   **({"delta_scale": args.delta_scale} if args.delta_scale != 1.0 else {}),
+                                   **({"delta_count": args.delta_count, "delta_count_rule": "delta told this count; both experts "
+                                       "told the asked count k"} if args.delta_count is not None else {}),
                                    "corrector_size": args.corrector_size if args.corrector_steps > 0 else None,
                                    "corrector_noise": (f"one CPU generator per seed, seeded {CORRECTOR_SEED_OFFSET} + seed"
                                                        if args.corrector_steps > 0 else None),
@@ -1087,6 +1107,10 @@ def build_parser():
     p.add_argument("--delta-applications", type=int, default=1,
                    help="apply delta this many times per evaluation, each on the corrected prediction (default 1: Method A as "
                         "trained); see interaction_denoiser")
+    p.add_argument("--delta-scale", type=float, default=1.0,
+                   help="multiply delta by this at every application (default 1: Method A as trained; 0 is the plain sum)")
+    p.add_argument("--delta-count", type=int, default=None,
+                   help="tell a one-count delta this count while both experts are told the asked count (default: the asked count)")
     p.add_argument("--save-step-predictions", action="store_true",
                    help="also write each Heun step's clean-image prediction to <run>/steps/step-<ii>/count-<k>/ (default: off)")
     p.add_argument("--gate-band", type=int, default=None,
