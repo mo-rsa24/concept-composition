@@ -733,6 +733,21 @@ def load_two_count_folder(folder):
     return x, torch.tensor(counts), names
 
 
+CENTRE_MAPS = ps.PAPER1_ROOT / "paper1-pack-joint4-touching" / "centre-maps.pt"   # paper1_centre_maps.py build
+
+
+def centre_maps(names, path=CENTRE_MAPS):
+    """--centre-weight's targets for the training scenes `names` (count-<k>/<file>.png): each scene's red and blue object-centre
+    maps (n, 2, 64, 64), read from paper1_centre_maps.py's file (Gaussian bumps of 1.5 pixels, peak 1, at each object's visible
+    centre, from the renders' own per-object masks). Returns (maps, objects per scene found in the file's record)."""
+    saved = torch.load(path)
+    where = {n: i for i, n in enumerate(saved["names"])}
+    missing = [n for n in names if n not in where]
+    if missing:
+        raise SystemExit(f"{len(missing)} training scenes have no centre map in {path}, first {missing[0]}")
+    return saved["maps"][[where[n] for n in names]].float(), saved
+
+
 def cmd_train(args):
     folder = ps.run_dir(args)
     pos_dir = pdisc.resolve(args.root, args.positives)
@@ -752,7 +767,20 @@ def cmd_train(args):
         model = InteractionNet(args.width, attention16=args.attention16, two_count=True).to(DEV).train()
     else:
         model = (InteractionNet(args.width, attention16=True) if args.attention16 else InteractionNet(args.width)).to(DEV).train()
-    opt = torch.optim.Adam(model.parameters(), lr=args.lr, betas=BETAS)
+    centre = None
+    if args.centre_weight < 0:
+        raise SystemExit("--centre-weight must be 0 or more")
+    if args.centre_weight > 0:                               # the object-centre head (P1-n); nothing here at 0
+        if args.adv_weight > 0 or args.presence_weight > 0 or args.two_count:
+            raise SystemExit("--centre-weight is not combined with --adv-weight, --presence-weight or --two-count in this code")
+        head = nn.Conv2d(args.width, 2, 1).to(DEV).train()  # built after delta, so delta starts as Method A's at the same seed
+        feats = {}
+        model.dec[-1].register_forward_hook(lambda m, i, o: feats.__setitem__("h", o))
+        maps, saved_maps = centre_maps([names[i] for i in train_idx], args.centre_maps)
+        centre = (args.centre_weight, head, feats, maps)
+        opt = torch.optim.Adam(list(model.parameters()) + list(head.parameters()), lr=args.lr, betas=BETAS)
+    else:
+        opt = torch.optim.Adam(model.parameters(), lr=args.lr, betas=BETAS)
     settings = {"positives": args.positives, "positives_count": len(names), "train_scenes": len(train_idx),
                 "validation_scenes": len(val_idx), "validation_names": [names[i] for i in val_idx],
                 "split_rule": f"identical pictures grouped; groups in render-index order; every {VAL_NTH}th group (ranks 0, {VAL_NTH}, ...) held out",
@@ -820,6 +848,15 @@ def cmd_train(args):
         settings.update({"two_count": True, "positives_per_combination": dict(sorted(per.items())),
                          "two_count_rule": "delta's conditioning reads red's and blue's counts as two one-hots joined (6 values); "
                                            "red is told red's count and blue blue's, in training and validation"})
+    if centre is not None:
+        settings.update({"centre_weight": args.centre_weight,
+                         "centre_head": f"a 1 by 1 convolution from delta's last 64 by 64 block ({args.width} channels) to 2 maps, red's "
+                                        "and blue's object centres; trained with delta, not saved in interaction.pt, never used when sampling",
+                         "centre_loss": "centre_weight times the mean squared error of the two maps over pixels and scenes, at every noise "
+                                        "level of the batch",
+                         "centre_maps": args.centre_maps, "centre_blob_pixels": saved_maps["blob_pixels"],
+                         "centre_maps_mask_check": {"scenes": saved_maps["mask_check"]["scenes"],
+                                                    "mismatched": len(saved_maps["mask_check"]["mismatched"])}})
     if args.attention16:
         settings.update({"attention16": True, "attention_heads": model.attn.heads,
                          "attention_weights": sum(p.numel() for p in model.attn.parameters())})
@@ -861,6 +898,7 @@ def cmd_train(args):
     gen = torch.Generator().manual_seed(args.seed)
     losses, begin, rate, adv_curve, presence_log = [], time.time(), None, [], []
     stopped_at = None
+    centre_log = []
     if args.patience < 0:
         raise SystemExit("--patience must be 0 or more")
     if args.patience > 0:
@@ -880,6 +918,13 @@ def cmd_train(args):
             loss, _, (p_term, p_owned) = training_loss(nets, model, tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV),
                                                        noise.to(DEV), presence=presence)
             presence_log.append((p_term, p_owned))
+        elif not adv and centre is not None:
+            loss = training_loss(nets, model, tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV), noise.to(DEV))
+            c_term = ((centre[1](centre[2]["h"]) - centre[3][idx].to(DEV)) ** 2).mean()
+            centre_log.append(float(c_term.detach()))
+            loss = loss + centre[0] * c_term
+            if wb is not None and update % 10 == 0:
+                wb.log({"centre_term": float(np.mean(centre_log[-10:]))}, step=update)
         elif not adv:
             loss = training_loss(nets, model, tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV), noise.to(DEV))
         else:
@@ -940,6 +985,10 @@ def cmd_train(args):
               "wandb_run": wb.url if wb is not None else None}
     if monitor is not None:
         result["monitor"] = monitor.summary(seconds)
+    if centre is not None:
+        result["centre_curve"] = [round(float(np.mean(centre_log[i:i + LOSS_CURVE_EVERY])), 6)
+                                  for i in range(0, len(centre_log), LOSS_CURVE_EVERY)]
+        torch.save(centre[1].state_dict(), folder / "centre-head.pt")
     if presence is not None:                                 # the presence term (unweighted) and owned share, per block of updates
         result.update({"presence_curve_columns": ["mean presence term before its weight", "mean share of pixels one expert owns alone"],
                        "presence_curve": [[round(float(np.mean([p for p, _ in presence_log[i:i + LOSS_CURVE_EVERY]])), 6),
@@ -1077,6 +1126,10 @@ def build_parser():
     p.add_argument("--gpu-hours-stop", type=float, default=None,
                    help="replace the first result's 4 GPU-hour cost stop for this run (a spend decision, recorded in projection)")
     p.add_argument("--no-wandb", dest="wandb", action="store_false", help="do not log to W&B")
+    p.add_argument("--centre-weight", type=float, default=0.0,
+                   help="P1-n: weight of an auxiliary head predicting each colour's object-centre map from delta's last 64 by 64 block "
+                        "(default 0: Method A exactly, no head built)")
+    p.add_argument("--centre-maps", default=str(CENTRE_MAPS), help="the centre maps file for --centre-weight")
     p.add_argument("--patience", type=int, default=0,
                    help="stop once this many updates pass with no new lowest validation loss (0, the default: train every update); "
                         "the kept checkpoint's rule is unchanged")

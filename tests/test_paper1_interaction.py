@@ -315,3 +315,39 @@ def test_corrector_noise_does_not_depend_on_batching(tmp_path, stub_models):
     hook_six = pi.corrector(lambda x, s, step, second: x * 0, [6], 2)
     x, s = torch.zeros(3, 3, 64, 64), ps.sigmas("cpu")[5]
     assert torch.equal(hook_all(x, s)[1], hook_six(x[1:2], s)[0])
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# RunPod batch two: --patience (P1-f) and --centre-weight (P1-n), both off by default
+
+
+def test_patience_stops_after_no_new_best_and_keeps_the_rule(tmp_path, stub_models):
+    pos = _positives(tmp_path / "pack" / "k20-s1")
+    args = ["--root", str(tmp_path), "--positives", str(pos), "--updates", "60", "--batch", "8", "--width", str(SMALL),
+            "--lr", "0", "--val-every", "10", "--no-wandb"]
+    pi.main(["train", "--run", "p", "--patience", "20"] + args)
+    out = json.loads((tmp_path / "p" / "train.json").read_text())
+    # lr 0: delta never moves, so update 0 stays the best and the run stops at the first reading 20 updates after it
+    assert out["stopped_early_at"] == 20 and out["updates"] == 20 and out["best_update"] == 0
+    pi.main(["train", "--run", "q"] + args)
+    full = json.loads((tmp_path / "q" / "train.json").read_text())
+    assert full["stopped_early_at"] is None and full["updates"] == 60 and "patience" not in full["settings"]
+
+
+def test_centre_head_trains_and_leaves_the_checkpoint_plain(tmp_path, stub_models):
+    pos = _positives(tmp_path / "pack" / "k20-s1")
+    names = sorted(f"{p.parent.name}/{p.name}" for p in pos.glob("count-*/*.png"))
+    maps = torch.zeros(len(names), 2, 64, 64)
+    maps[:, :, 30:34, 30:34] = 1
+    torch.save({"names": names, "maps": maps.half(), "blob_pixels": 1.5, "mask_cover": 0.5, "hidden_objects": 0,
+                "mask_check": {"scenes": len(names), "mismatched": []}}, tmp_path / "maps.pt")
+    common = ["--root", str(tmp_path), "--positives", str(pos), "--updates", "40", "--batch", "8", "--width", str(SMALL),
+              "--lr", "2e-3", "--val-every", "20", "--no-wandb"]
+    pi.main(["train", "--run", "c", "--centre-weight", "10", "--centre-maps", str(tmp_path / "maps.pt")] + common)
+    out = json.loads((tmp_path / "c" / "train.json").read_text())
+    assert out["settings"]["centre_weight"] == 10 and len(out["centre_curve"]) >= 1
+    assert (tmp_path / "c" / "centre-head.pt").exists()
+    model, _ = pi.load_interaction(tmp_path / "c" / "interaction.pt")   # the head is not part of delta's checkpoint
+    assert pi.weight_count(model) == pi.weight_count(pi.InteractionNet(SMALL))
+    pi.main(["train", "--run", "d"] + common)
+    assert "centre_weight" not in json.loads((tmp_path / "d" / "train.json").read_text())["settings"]

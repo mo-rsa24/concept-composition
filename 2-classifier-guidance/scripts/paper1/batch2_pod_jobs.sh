@@ -6,6 +6,8 @@
 #                                        sampled with the correction applied twice per step (read on the cluster)
 #   bash batch2_pod_jobs.sh t            P1-t: the centred-experts squares toy
 #   bash batch2_pod_jobs.sh r            P1-r: count adapters on both experts, drawn, trained, picked and drawn on the evaluation seeds
+#   bash batch2_pod_jobs.sh n            P1-n: the object-centre head, trained, then the evaluation seeds twice per step
+#   bash batch2_pod_jobs.sh m            P1-m: the two count fine-tunes, each picked on tuning seeds, then the evaluation seeds
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 P=/datasets/mmolefe/poe_repair_min/paper1
@@ -50,7 +52,44 @@ r() {  # P1-r: count adapters on the red and blue experts (paper1_count_adapter.
   echo "[$(date -u +%H:%M:%S)] P1-r DONE"
 }
 
-case "${1:?f|t|r}" in
+n() {  # P1-n: the candidate's training line with one change, the object-centre head (--centre-weight 10, maps from the renders)
+  local R=paper1-methodA-joint4-w192-u48k-centre
+  export WANDB_DIR=$P/$R
+  mkdir -p $P/$R
+  [ -s $P/$R/train.json ] || step $I train --run $R --positives $P/paper1-pack-joint4-touching/s1 --seed 0 --updates 48000 \
+      --width 192 --centre-weight 10 --patience 8000 --gpu-hours-stop 14 $MON
+  step $I sample --run $R-twice/rows --checkpoint $P/$R/interaction.pt --delta-applications 2 $EVAL
+  echo "[$(date -u +%H:%M:%S)] P1-n DONE"
+}
+
+m() {  # P1-m: preference fine-tune (dpo) and fine-tune on count-right pictures (winners), each from the candidate
+  local C=$P/paper1-methodA-joint4-w192-u48k/interaction.pt D=$P/paper1-count-pref-draws Q="python $HERE/paper1_count_preference.py"
+  local TUNE_SEL="--split $SPLIT --side touching --counts 1,2,3 --set tuning" CR="python $HERE/paper1_count_read.py"
+  [ -s $D/count-3/741023.png ] || step $I sample --run paper1-count-pref-draws --checkpoint $C --delta-applications 2 \
+      --seeds 740000-741023 --counts 1,2,3
+  [ -s $D/labels.json ] || step $Q label --draws $D
+  for v in dpo winners; do
+    local R=paper1-count-pref-$v
+    export WANDB_DIR=$P/$R
+    mkdir -p $P/$R
+    [ -s $P/$R/train.json ] || step $Q train --variant $v --draws $D --run $R
+    local F=""
+    for u in 500 1000 1500 2000; do
+      local U=$(printf u%06d $u)
+      [ -s $P/$R/tune/$U/count-3/010255.png ] || step $I sample --run $R/tune/$U --checkpoint $P/$R/ckpt-$(printf %06d $u).pt \
+          --delta-applications 2 $TUNE_SEL
+      F="$F${F:+,}$P/$R/tune/$U"
+    done
+    step $CR read --run $R/tune --folders $F --mean-empty $P/paper1-first-lone-red/mean-empty.pt $TUNE_SEL
+    step $CR pick --run $R --count-read $P/$R/tune/count-read.json --train-run $P/$R
+    step $I sample --run $R-twice/rows --checkpoint $P/$R/picked.pt --delta-applications 2 $EVAL
+  done
+  echo "[$(date -u +%H:%M:%S)] P1-m DONE"
+}
+
+case "${1:?f|t|r|n|m}" in
+  n) n ;;
+  m) m ;;
   f) f "${2:?N}" ;;
   t) t ;;
   r) r ;;
