@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: count ceiling 411 (Method A 299); density-ratio teacher fails (0.047); stack carries to the squares toy (0.926 plain); joint-model rival, high noise, self-attention and width 384 training",
+    "Paper 1: width 384 no better (511 contact, 280 counts); training pulse every 2 hours on the running runs; longer+EMA, high noise, self-attention and joint-model rival training",
     "Paper 2: distilled judge stopped (flat at 0.30); preference-route pilot training running on mscluster110 (97818, 128 preferences; first restart stopped on a launcher argument, fixed); pixel check follows",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
