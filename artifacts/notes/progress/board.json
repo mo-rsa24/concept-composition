@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: Method A beats the joint-model rival on contact (572 vs 522); two-count correction trained on unequal scenes building (bar: mixed counts right at least 611); three count runs restarted after the outage",
-    "Paper 2: oracle test: dial learns verified pairs (16 of 16), not new animals (0.56 to 0.63); stronger closeness holds style; lever is more varied animal pairs",
+    "Paper 2: oracle test: dial learns verified pairs (16 of 16), not new animals (0.56); RunPod key working (balance $12.04); varied animal pairs next",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
