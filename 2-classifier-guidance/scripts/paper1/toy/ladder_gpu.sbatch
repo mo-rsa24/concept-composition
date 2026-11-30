@@ -40,6 +40,9 @@ SRC=$ROOT/loss-ladder/src/$COMMIT
 mkdir -p "$SRC"
 git show HEAD:$TOY/squares_toy.py > "$SRC/squares_toy.py" || { echo "ABORT: cannot copy the committed squares_toy.py"; exit 3; }
 export SQUARES_TOY_SRC=$SRC SQUARES_TOY_OUT=$ROOT SQUARES_TOY_RESULTS=$ROOT
+# New trainings log to W&B and evaluate while they train (paper1_monitor.py, loss_ladder.Monitor, paper2 DialMonitor);
+# the library default is off, so only runs started through this script get it. TRAIN_MONITOR=0 on the sbatch line turns it off.
+export TRAIN_MONITOR=${TRAIN_MONITOR:-1}
 echo "[$(date -u +%H:%M:%S)] job=${SLURM_JOB_ID:-none} node=$(hostname -s) gpu=$GPU disk=${USE}% python=$PY commit=$COMMIT args=$*"
 
 SCRIPT=$1

@@ -244,11 +244,15 @@ def main():
     q = sub.add_parser("curve")
     q.add_argument("--ns", type=int, nargs="+", default=[256, 1024, 4096])
     q.add_argument("--updates", type=int, default=ll.LADDER_UPDATES)
+    ll.add_monitor_args(q)
     q = sub.add_parser("all", help="sets, rung0, experts, rung1 and curve in one job, stopping at the first failure")
     q.add_argument("--ns", type=int, nargs="+", default=[256, 1024, 4096])
     q.add_argument("--updates", type=int, default=ll.LADDER_UPDATES)
     q.add_argument("--expert-updates", type=int, default=EXPERT_UPDATES)
+    ll.add_monitor_args(q)
     a = p.parse_args()
+    if a.cmd in ("curve", "all"):
+        ll.configure_monitor(a, "harder-curve")
     if a.cmd == "all":
         cmd_sets(a)
         if "rung0" not in results():

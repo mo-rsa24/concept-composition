@@ -4,7 +4,8 @@ Navigation: 📋 [Index](../00-INDEX.md)
 
 Contents: [1. Decide where a run goes](#1-decide-where-a-run-goes) ·
 [2. Launch on a shared device](#2-launch-on-a-shared-device) ·
-[3. Harvest what is running](#3-harvest-what-is-running)
+[3. Harvest what is running](#3-harvest-what-is-running) ·
+[4. Watch a Paper 1 or Paper 2 training in W&B](#4-watch-a-paper-1-or-paper-2-training-in-wb)
 
 The full reasoning behind each step, the mandatory safety rules for the shared-device path, and
 the disk-guard and `co3`-path checks a job must pass before it starts are in the
@@ -16,6 +17,7 @@ that file holds the why.
 - [1. Decide where a run goes](#1-decide-where-a-run-goes)
 - [2. Launch on a shared device](#2-launch-on-a-shared-device)
 - [3. Harvest what is running](#3-harvest-what-is-running)
+- [4. Watch a Paper 1 or Paper 2 training in W&B](#4-watch-a-paper-1-or-paper-2-training-in-wb)
 - [🖼️ In pictures, code and further reading](#in-pictures-code-and-further-reading)
 - [Cross-references](#cross-references)
 
@@ -76,7 +78,7 @@ the tail, for the guard that aborted it before the run started.
 
 ## 3. Harvest what is running
 
-Navigation: ⬅️ [Previous](#2-launch-on-a-shared-device) | 📋 [TOC](#table-of-contents) | [Next](#in-pictures-code-and-further-reading) ➡️
+Navigation: ⬅️ [Previous](#2-launch-on-a-shared-device) | 📋 [TOC](#table-of-contents) | [Next](#4-watch-a-paper-1-or-paper-2-training-in-wb) ➡️
 
 `unverified`, transcribed 2026-08-24, not run this sitting
 
@@ -96,12 +98,33 @@ checks `squeue` will report "nothing running" while a real run is still going on
 
 No ❌ branch beyond an unreachable node, which is an SSH/network problem, not a harvest problem.
 
+## 4. Watch a Paper 1 or Paper 2 training in W&B
+
+Navigation: ⬅️ [Previous](#3-harvest-what-is-running) | 📋 [TOC](#table-of-contents) | [Next](#in-pictures-code-and-further-reading) ➡️
+
+Every training started through `paper1_gpu.sbatch`, `paper1_train.sbatch`, `toy/ladder_gpu.sbatch` or `paper2_launch.sh` logs to
+W&B project `prime_lab/poe-repair-animals-compose` and evaluates itself while it trains, because those scripts export
+`TRAIN_MONITOR=1`. Called directly, the scripts keep every option below off. `TRAIN_MONITOR=0` on the launch line turns it off.
+
+| Script | Option | What it does |
+|---|---|---|
+| `paper1_interaction.py train` | `--eval-every N` (launch default 1000), `--eval-seeds 48` | every N updates samples 48 fixed tuning touching seeds (16 per count) with the correction applied twice per step, and logs `eval/contact`, `eval/counts_right`, `eval/both_right`, `eval/mostly_purple`, a grid and a per-picture table with a note. |
+| | `--eval-reference <ckpt>`, `--eval-split <split.json>` | the candidate (`paper1-methodA-joint4-w192-u48k`) is read once on the same seeds, cached in `monitor-reference/` and drawn as `reference/*`; `none` skips it. |
+| `loss_ladder.py ladder`, `stack.py step`, `harder_toy.py curve` / `all` | `--wandb`, `--eval-every N` (launch default 250), `--eval-seeds 64` | one W&B run per training (loss, held-out loss), and every N updates the clean touching share, contact and purple on the first 64 tuning seeds, with a grid. |
+| `paper2_identity_dial.py train` | `--eval-every N` (launch default 250), `--eval-pairs-file`, `--eval-seeds` | every N steps the 8 look-alike test pairs at seed 13001 are drawn with the current dial beside CO3's cached row, and the sheet, `eval/pixel_change_median` and a table with an empty note column are logged. |
+
+✅ Expected: on the run's W&B page, the `eval` section gains a point and a new grid at each interval, and `<run>/monitor/` holds the
+same grids and a `monitor.jsonl` locally. A training run produces the same weights with the evaluation on or off.
+
+❌ If the log shows no `eval` line after the first interval, look in it for `wandb: not logging` (the credentials) and for a
+missing `split.json` or pairs file, which stops the run at its start.
+
 <!-- related:start (drain) -->
 <a id="in-pictures-code-and-further-reading"></a>
 
 ## 🖼️ In pictures, code and further reading
 
-Navigation: ⬅️ [Previous](#3-harvest-what-is-running) | 📋 [TOC](#table-of-contents) | [Next](#cross-references) ➡️
+Navigation: ⬅️ [Previous](#4-watch-a-paper-1-or-paper-2-training-in-wb) | 📋 [TOC](#table-of-contents) | [Next](#cross-references) ➡️
 
 A launch on this cluster is an `sbatch` submission and a two-mode harvest, with an SSH route that needs the owner's yes. The pictures below are a flowchart of that order and the guard block one real launcher runs before it starts anything.
 

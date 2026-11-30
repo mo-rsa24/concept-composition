@@ -97,6 +97,10 @@ after the dial first moved, not at step 1, because, in item 2's own words, "a ne
     python paper2_identity_dial.py probe --ckpt <smoke>/ckpt-50/dial.pt --pairs-file tuning-pairs.txt --seed 12001 \\
         --reward trained --judge-head <head.pt> --out <smoke>/probe
     python paper2_identity_dial.py random --like <ckpt-1000/dial.pt> --out <random/dial.pt> --seed 0
+    # while training (off by default; paper2_launch.sh's TRAIN_MONITOR=1 makes it every 250 steps): the 8 look-alike test
+    # pairs at seed 13001 drawn with the current dial beside CO3's cached row, the pixel change, a sheet and a table with a
+    # note column in W&B (eval/*), monitor/step-<n>/ and monitor.jsonl locally; the trained dial is the same with it on or off
+    python paper2_identity_dial.py train ... --eval-every 250 [--eval-pairs-file <pairs.txt> --eval-seeds 13001]
     # the preference route: picks settled into preferences.jsonl, no judge, no pairs file
     python paper2_identity_dial.py train --objective dpo --preferences <pilot>/picks/preferences.jsonl --window 6 16 \
         --closeness-cache <closeness-cache.pt> --closeness-weight <w> --steps 1000 --ckpt-steps 250 500 1000 --out <dir>
@@ -108,6 +112,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import random
 import statistics
 import subprocess
@@ -952,6 +957,136 @@ def log_tuning_pictures(sampler: "Sampler", dial: Dial, dial_from: int, reward, 
     return record
 
 
+# ---------------------------------------------------------------- the in-training evaluation (--eval-every; off by default)
+
+EVAL_EVERY_LAUNCH = 250          # the interval a launch script turns on (TRAIN_MONITOR=1)
+EVAL_PAIRS = PAPER2_DATASETS / "paper2-oracle-test" / "style-check-pairs.txt"   # the 8 look-alike test pairs
+EVAL_SEEDS = ["13001"]
+CO3_CACHE = PAPER2_DATASETS / "monitor-co3"
+
+
+class _KeepRandom:
+    """CO3's start() reseeds torch, numpy and Python's random module (seed_everything); this puts all three back, so a
+    training run draws the same numbers with the evaluation on or off."""
+
+    def __enter__(self):
+        import numpy as np
+        self.py, self.np = random.getstate(), np.random.get_state()
+        self.fork = torch.random.fork_rng(devices=[torch.cuda.current_device()] if torch.cuda.is_available() else [])
+        self.fork.__enter__()
+
+    def __exit__(self, *exc):
+        import numpy as np
+        self.fork.__exit__(*exc)
+        random.setstate(self.py)
+        np.random.set_state(self.np)
+        return False
+
+
+def pixel_change(co3_path: str, dial_path: str) -> tuple[float, float]:
+    """(mean absolute difference in grey levels out of 255, share of pixels whose 3-channel mean difference exceeds 20):
+    paper2-early-window-test/pixel_change.py's two numbers for one picture."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(co3_path).convert("RGB"), dtype=np.float32)
+    b = np.asarray(Image.open(dial_path).convert("RGB"), dtype=np.float32)
+    d = np.abs(a - b)
+    return float(d.mean()), float((d.mean(axis=2) > 20).mean())
+
+
+class DialMonitor:
+    """Every --eval-every steps (and after the last) the current dial draws the fixed test pairs at the fixed seeds (the
+    8 look-alike test pairs at seed 13001 by default), beside CO3's own row on the same pairs and seeds. CO3's row is
+    drawn once, in this process before the dial is attached (so by a U-Net with no adapter at all), and cached under
+    monitor-co3/<key>/ for every later run with the same pairs, seeds and attention. Logs eval/pixel_change_median and
+    eval/pixel_change_p90 (grey levels out of 255, the oracle test's style measure), eval/share_over_20_median, a sheet
+    (CO3 on top, the dial below, one column per pair) and a table with pair, seed, both pictures, the change and an
+    empty note column. Locally: monitor/step-<n>/ (the pictures, pictures.csv, sheet.png) and monitor.jsonl."""
+
+    def __init__(self, sampler, pairs, seeds, out: Path, tracker: "Tracker", cache_root: Path):
+        import hashlib
+        if any(isinstance(m, DialLinear) for m in sampler.unet.modules()):
+            raise SystemExit("the evaluation's CO3 row must be drawn before the dial is attached")
+        self.sampler, self.pairs, self.seeds, self.out, self.tracker = sampler, pairs, seeds, out, tracker
+        key = hashlib.sha256(json.dumps({"kind": sampler.kind, "attention": getattr(sampler, "attention", None),
+                                         "pairs": [p[:2] for p in pairs], "seeds": seeds, "finish": FINISH},
+                                        sort_keys=True).encode()).hexdigest()[:12]
+        self.co3_dir = Path(cache_root) / key
+        self.seconds, self.evaluations = 0.0, 0
+        t0 = time.time()
+        if not (self.co3_dir / "draw.json").exists():
+            with _KeepRandom():
+                drawn = draw_rows(sampler, None, sampler.n_steps, 0.0, pairs, seeds, self.co3_dir)
+            (self.co3_dir / "draw.json").write_text(json.dumps({"ckpt": None, "row": "CO3 alone, drawn before the dial was "
+                                                                "attached", "attention": getattr(sampler, "attention", None),
+                                                                "finish": FINISH, "pictures": drawn}, indent=1))
+        self.co3 = {(d["pair"], d["seed"]): d["picture"]
+                    for d in json.loads((self.co3_dir / "draw.json").read_text())["pictures"]}
+        self.co3_seconds = round(time.time() - t0, 1)
+        if tracker.run is not None:
+            import wandb
+            tracker.run.log({"eval/co3_sheet": wandb.Image(str(self.sheet(None, self.co3_dir / "sheet.png")))}, step=0)
+
+    def sheet(self, dial_rows, path: Path, tile: int = 256) -> Path:
+        from PIL import Image, ImageDraw
+        keys = list(self.co3)
+        rows = 1 if dial_rows is None else 2
+        page = Image.new("RGB", (len(keys) * tile, rows * (tile + 14)), "white")
+        d = ImageDraw.Draw(page)
+        for c, k in enumerate(keys):
+            pics = [self.co3[k]] + ([] if dial_rows is None else [dial_rows[k]["picture"]])
+            for r, pic in enumerate(pics):
+                with Image.open(pic) as im:
+                    page.paste(im.convert("RGB").resize((tile, tile)), (c * tile, r * (tile + 14)))
+                label = f"{k[0]} {k[1]}" if r == 0 else f"dial: change {dial_rows[k]['change']:.1f}"
+                d.text((c * tile + 2, r * (tile + 14) + tile), ("CO3 " if r == 0 else "") + label, fill="black")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        page.save(path)
+        return path
+
+    def evaluate(self, dial, dial_from: int, step: int) -> dict:
+        import numpy as np
+        t0 = time.time()
+        folder = self.out / "monitor" / f"step-{step:05d}"
+        with _KeepRandom():
+            drawn = draw_rows(self.sampler, dial, dial_from, 1.0, self.pairs, self.seeds, folder)
+        dial.set_strength(0.0)
+        rows = {}
+        for d in drawn:
+            change, share = pixel_change(self.co3[(d["pair"], d["seed"])], d["picture"])
+            rows[(d["pair"], d["seed"])] = {**d, "change": change, "share_over_20": share}
+        m = np.array([r["change"] for r in rows.values()])
+        s = np.array([r["share_over_20"] for r in rows.values()])
+        numbers = {"pixel_change_median": float(np.median(m)), "pixel_change_p90": float(np.percentile(m, 90)),
+                   "share_over_20_median": float(np.median(s)), "pictures": len(m)}
+        sheet = self.sheet(rows, folder / "sheet.png")
+        with open(self.out / "monitor.jsonl", "a") as f:
+            f.write(json.dumps({"step": step, **numbers, "rows": list(rows.values())}) + "\n")
+        if self.tracker.run is not None:
+            import wandb
+            table = wandb.Table(columns=["step", "pair", "seed", "CO3", "dial", "pixel change (grey levels)",
+                                         "share of pixels over 20", "note"])
+            for (pair, seed), r in rows.items():
+                table.add_data(step, pair, seed, wandb.Image(self.co3[(pair, seed)]), wandb.Image(r["picture"]),
+                               round(r["change"], 2), round(r["share_over_20"], 4), "")
+            self.tracker.run.log({**{f"eval/{k}": v for k, v in numbers.items() if k != "pictures"},
+                                  "eval/sheet": wandb.Image(str(sheet), caption=f"step {step}: CO3 on top, the dial below"),
+                                  "eval/pictures": table}, step=step)
+        seconds = time.time() - t0
+        self.seconds += seconds
+        self.evaluations += 1
+        print(f"evaluation at step {step}: {len(m)} test pictures, median change against CO3 "
+              f"{numbers['pixel_change_median']:.1f} grey levels (90th percentile {numbers['pixel_change_p90']:.1f}); "
+              f"{seconds:.0f} s; sheet {sheet}", flush=True)
+        return numbers
+
+    def summary(self, train_seconds: float) -> dict:
+        return {"pairs": [f"{a}|{b}" for a, b, _ in self.pairs], "seeds": self.seeds, "co3_row": str(self.co3_dir),
+                "co3_seconds_this_run": self.co3_seconds, "evaluations": self.evaluations,
+                "eval_seconds": round(self.seconds, 1),
+                "eval_share_of_run": round(self.seconds / max(1e-9, train_seconds), 4)}
+
+
 def write_pictures(path: Path, rows: list[dict]) -> None:
     """picture, a, b, pair, seed (and any other columns): the list every judge and the sheet builder read."""
     import csv
@@ -1132,6 +1267,17 @@ def train(a: argparse.Namespace) -> dict:
         raise SystemExit(f"--dial-from-step {dial_from} is before the window's first step {window[0]}: "
                          "the dial would act at steps it never trained on")
 
+    monitor = None
+    if getattr(a, "eval_every", 0) > 0:                  # the in-training evaluation; nothing here when it is off
+        if a.dry_run:
+            eval_pairs = read_pairs(a.eval_pairs_file) if a.eval_pairs_file else [("cheetah", "cougar", 1.0)]
+            cache_root = out / "monitor-co3"
+        else:
+            eval_pairs, cache_root = read_pairs(a.eval_pairs_file or EVAL_PAIRS), CO3_CACHE
+        tracker_early = Tracker("disabled" if a.dry_run and a.wandb_mode == "online" else a.wandb_mode,
+                                a.wandb_project, out.name, {}, out)
+        monitor = DialMonitor(sampler, eval_pairs, parse_seeds(a.eval_seeds or EVAL_SEEDS), out, tracker_early, cache_root)
+
     dial = attach_dial(sampler.unet, RANK)
     init_from = None
     if a.init_from is not None:
@@ -1171,8 +1317,15 @@ def train(a: argparse.Namespace) -> dict:
         meta["judge_head_sha256"] = hashlib.sha256(Path(a.judge_head).read_bytes()).hexdigest()
     (out / "run.json").write_text(json.dumps({**meta, "ckpt_steps": ckpt_steps,
                                               "started": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
-    tracker = Tracker("disabled" if a.dry_run and a.wandb_mode == "online" else a.wandb_mode,
-                      a.wandb_project, out.name, meta, out)
+    if monitor is not None:
+        meta.update({"eval_every": a.eval_every, "eval_pairs": [f"{x}|{y}" for x, y, _ in monitor.pairs],
+                     "eval_seeds": monitor.seeds, "eval_co3_row": str(monitor.co3_dir)})
+        tracker = monitor.tracker
+        if tracker.run is not None:
+            tracker.run.config.update(meta, allow_val_change=True)
+    else:
+        tracker = Tracker("disabled" if a.dry_run and a.wandb_mode == "online" else a.wandb_mode,
+                          a.wandb_project, out.name, meta, out)
     print(f"dial: {len(dial.layers)} attention projections at rank {RANK}, "
           f"{sum(p.numel() for p in params):,} trainable weights; "
           f"{f'preference route, beta {a.dpo_beta}, {len(prefs)} preferences' if dpo else f'route {a.route}'}; window {window}; "
@@ -1328,6 +1481,8 @@ def train(a: argparse.Namespace) -> dict:
         if log_pairs and (step % a.log_every_steps == 0 or step == a.steps):
             logged.append(log_tuning_pictures(sampler, dial, dial_from, reward, log_pairs, log_seeds, step, out,
                                               tracker))
+        if monitor is not None and (step % a.eval_every == 0 or step == a.steps):
+            monitor.evaluate(dial, dial_from, step)
     log.close()
 
     per_pair = {k: {"n": len(v), "mean": statistics.fmean(v),
@@ -1346,6 +1501,8 @@ def train(a: argparse.Namespace) -> dict:
                "seconds": round(time.time() - t0, 2), "seconds_per_step": round((time.time() - t0) / a.steps, 3),
                "memory": mem.summary(),
                "logged": [{"step": r["step"], "trained_two_clear_share": r["trained_two_clear_share"]} for r in logged]}
+    if monitor is not None:
+        summary["monitor"] = monitor.summary(time.time() - t0)
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     tracker.finish({f"reward/pair/{k}/mean": v["mean"] for k, v in per_pair.items()})
     return summary
@@ -1557,6 +1714,12 @@ def main(argv=None):
     t.add_argument("--log-pairs-file", type=Path, default=None,
                    help="the tuning pairs whose pictures are drawn and judged while training (with --log-seeds)")
     t.add_argument("--log-seeds", nargs="+", default=None, help="their seeds; 12001 12002 gives 8 pictures on 4 pairs")
+    t.add_argument("--eval-every", type=int, default=EVAL_EVERY_LAUNCH if os.environ.get("TRAIN_MONITOR") == "1" else 0,
+                   help="every N steps (and after the last) draw the test pairs with the current dial beside CO3's row "
+                        "(drawn once before the dial is attached, cached) and log the sheet, the pixel change and a table "
+                        f"with a note column; 0 (the default) is off; TRAIN_MONITOR=1 makes it {EVAL_EVERY_LAUNCH}")
+    t.add_argument("--eval-pairs-file", type=Path, default=None, help=f"default {EVAL_PAIRS}")
+    t.add_argument("--eval-seeds", nargs="+", default=None, help="default 13001")
     t.add_argument("--log-every-steps", type=int, default=None,
                    help="draw and judge them before step 1, every this many steps, and after the last")
     c = sub.add_parser("closeness-cache", help="the frozen side of the closeness term, from a U-Net with no dial")

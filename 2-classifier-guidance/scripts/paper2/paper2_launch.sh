@@ -24,6 +24,9 @@ esac
 [ -f "$P2_SCRIPTS/$SCRIPT" ] || p2_abort 7 "no script $P2_SCRIPTS/$SCRIPT"
 p2_gpu_guard "$MIN"
 export CUDA_VISIBLE_DEVICES=0
+# New trainings log to W&B and evaluate while they train (paper1_monitor.py, loss_ladder.Monitor, paper2 DialMonitor);
+# the library default is off, so only runs started through this script get it. TRAIN_MONITOR=0 on the sbatch line turns it off.
+export TRAIN_MONITOR=${TRAIN_MONITOR:-1}
 p2_cuda_probe "$PY"
 p2_hf_env
 p2_co3_path

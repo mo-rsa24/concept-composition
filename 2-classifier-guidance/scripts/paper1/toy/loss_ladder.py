@@ -57,6 +57,11 @@ Results go to <root>/results-loss-ladder.json (toy) or <root>/results.json (hard
 <root>/loss-ladder/. Each run writes its prediction check against the ranges recorded in artifacts/notes/progress/setup/supervisor.md,
 entry 2026-11-28 04:27 UTC, and the corrector row (rung 6's Langevin corrector, 20 steps per level, step 0.05 sigma^2).
 
+In-training monitor (--wandb, --eval-every N; both off by default, and then training runs exactly as before): every training gets
+its own W&B run (loss every 10 updates, held-out loss at each reading) and every N updates the judged weights draw the first
+--eval-seeds (64) tuning seeds: clean touching share, contact, purple and a grid (Monitor below; stack.py and harder_toy.py curve
+take the same options). ladder_gpu.sbatch exports TRAIN_MONITOR=1, which turns both on at N = 250.
+
   python loss_ladder.py ladder --world toy --runs parent,L1,L2,L3,L4,L5
   CUDA_VISIBLE_DEVICES= python loss_ladder.py ladder --world toy --smoke     # a minutes-long CPU check into the scratch folder
 """
@@ -109,7 +114,13 @@ PREDICTIONS = {
 PARENT_AT_PREDICTION = 0.609
 
 SMOKE = False
-R1_CHUNK = None      # --r1-chunk: L4's R1 term on sub-batches of this many real pictures (same gradient, less memory); None whole batch
+R1_CHUNK = None
+
+# In-training monitor (--wandb, --eval-every; both off by default, and then train_delta_x runs the lines it always ran). Set by
+# configure_monitor from a command line; a launch script that exports TRAIN_MONITOR=1 turns both on (eval every MONITOR_EVERY).
+MONITOR = None
+MONITOR_EVERY = 250                  # the interval a launch script turns on; the default held-out reading is every 250 updates too
+MONITOR_SEEDS = 64                   # the first 64 tuning seeds (10,000 to 10,063), never an evaluation seed      # --r1-chunk: L4's R1 term on sub-batches of this many real pictures (same gradient, less memory); None whole batch
 
 
 # -------------------------------------------------------------------------------------------------------------------------------------
@@ -198,6 +209,115 @@ def require_new(w, key, paths):
 
 def files_of(w, key, names):
     return {n: w.ckpt / f"{key}-{n}" for n in names}
+
+
+# -------------------------------------------------------------------------------------------------------------------------------------
+# The in-training monitor
+
+
+def add_monitor_args(q):
+    on = os.environ.get("TRAIN_MONITOR") == "1"
+    q.add_argument("--wandb", action=argparse.BooleanOptionalAction, default=on,
+                   help="log each training's loss, held-out loss and evaluations to W&B (off unless TRAIN_MONITOR=1)")
+    q.add_argument("--eval-every", type=int, default=MONITOR_EVERY if on else 0,
+                   help="every N updates (and at 0 and the last) the judged weights draw the first --eval-seeds tuning seeds: "
+                        "clean touching share, contact, purple and a sample grid (0: off; TRAIN_MONITOR=1 makes it "
+                        f"{MONITOR_EVERY})")
+    q.add_argument("--eval-seeds", type=int, default=MONITOR_SEEDS)
+
+
+def configure_monitor(a, prefix):
+    """Turn the monitor on for every train_delta_x call in this process, when --wandb or --eval-every asks for it."""
+    global MONITOR
+    if getattr(a, "wandb", False) or getattr(a, "eval_every", 0) > 0:
+        MONITOR = SimpleNamespace(wandb=bool(a.wandb), every=a.eval_every, seeds=a.eval_seeds, prefix=prefix)
+
+
+def tile_sheet(x, seeds, scale, columns=8):
+    """The drawn pictures in a grid of `columns`, nearest-neighbour upscaled, each with its seed under it."""
+    from PIL import Image, ImageDraw
+    arr = ((x.clamp(-1, 1).cpu().numpy().transpose(0, 2, 3, 1) + 1) * 127.5).round().astype(np.uint8)
+    side, label, gap = x.shape[-1] * scale, 12, 2
+    rows = (len(arr) + columns - 1) // columns
+    page = Image.new("RGB", (columns * (side + gap), rows * (side + label + gap)), "white")
+    d = ImageDraw.Draw(page)
+    for i, (a, s) in enumerate(zip(arr, seeds)):
+        px, py = (i % columns) * (side + gap), (i // columns) * (side + label + gap)
+        page.paste(Image.fromarray(a).resize((side, side), Image.NEAREST), (px, py))
+        d.text((px + 1, py + side), str(s), fill="black")
+    return page
+
+
+class Monitor:
+    """One W&B run per train_delta_x call (name <prefix>-<log>), the training loss every 10 updates, the held-out loss at each
+    reading, and every `every` updates the judged weights' draw on the fixed tuning seeds. Locally the grids and a jsonl go to
+    <ckpt>/monitor/<name>/. The draw uses per-seed generators of its own, inside torch.random.fork_rng, so training is unchanged."""
+
+    def __init__(self, w, log, config):
+        self.w, self.cfg = w, MONITOR
+        self.seeds = w.tuning_seeds[:MONITOR.seeds]
+        self.name = f"{MONITOR.prefix}-{log}".replace(" ", "").replace("=", "")
+        self.folder = w.ckpt / "monitor" / self.name
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.losses, self.seconds, self.begin = [], 0.0, time.time()
+        self.run = None
+        if MONITOR.wandb:
+            try:
+                import wandb
+                self.run = wandb.init(entity="prime_lab", project="poe-repair-animals-compose", name=self.name, reinit="finish_previous",
+                                      job_type=f"paper1-toy-{w.name}", tags=["paper1", "toy", w.name],
+                                      config={"world": w.name, "log": log, "eval_every": MONITOR.every,
+                                              "eval_seeds": len(self.seeds), **config})
+            except Exception as error:      # the run still trains and writes its results file
+                print(f"  wandb: not logging: {error}", flush=True)
+
+    def evaluate(self, u, judged):
+        if not self.cfg.every:
+            return
+        t0 = time.time()
+        with torch.random.fork_rng(devices=[torch.cuda.current_device()] if torch.cuda.is_available() else []):
+            x = draw(a_denoiser(self.w, judged), self.seeds)
+        m = st.metrics(x, self.w.j)
+        m.update(st.picture_extras(x))
+        numbers = {k: m[k] for k in ("clean_share", "contact_share", "share_with_purple", "share_empty") if k in m}
+        path = self.folder / f"u{u:06d}.png"
+        tile_sheet(x, self.seeds, self.w.grid_scale).save(path)
+        with open(self.folder / "monitor.jsonl", "a") as f:
+            f.write(json.dumps({"update": u, **numbers}) + "\n")
+        if self.run is not None:
+            import wandb
+            self.run.log({**{f"eval/{k}": v for k, v in numbers.items()}, "eval/base_clean_share": self.w.base,
+                          "eval/grid": wandb.Image(str(path), caption=f"update {u}: tuning seeds {self.seeds[0]} on")}, step=u)
+        self.seconds += time.time() - t0
+        print(f"  {self.name} update {u}: tuning clean touching share {numbers['clean_share']:.3f} "
+              f"({len(self.seeds)} seeds, {time.time() - t0:.1f} s)", flush=True)
+
+    def after_update(self, u, loss, judged):
+        if self.run is not None:
+            self.losses.append(loss.detach())
+            if u % 10 == 0:
+                self.run.log({"loss": float(torch.stack(self.losses).mean())}, step=u)
+                self.losses = []
+        if self.cfg.every and u % self.cfg.every == 0:
+            self.evaluate(u, judged)
+
+    def validation(self, u, vl):
+        if self.run is not None:
+            self.run.log({"validation_loss": vl}, step=u)
+
+    def finish(self, updates, judged):
+        if self.cfg.every and updates % self.cfg.every:
+            self.evaluate(updates, judged)
+        total = time.time() - self.begin
+        out = {"name": self.name, "eval_every": self.cfg.every, "eval_seeds": len(self.seeds), "eval_seconds": round(self.seconds, 1),
+               "train_seconds_with_eval": round(total, 1), "eval_share_of_run": round(self.seconds / max(1e-9, total), 4),
+               "wandb_run": self.run.url if self.run is not None else None, "folder": str(self.folder)}
+        if self.run is not None:
+            self.run.summary.update({k: v for k, v in out.items() if k != "wandb_run"})
+            self.run.finish()
+        print(f"  {self.name}: evaluation {out['eval_seconds']} s of {out['train_seconds_with_eval']} s "
+              f"({100 * out['eval_share_of_run']:.1f}%)", flush=True)
+        return out
 
 
 # -------------------------------------------------------------------------------------------------------------------------------------
@@ -323,6 +443,14 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
     best = (val_loss(judged), 0, {k: v.clone() for k, v in judged.state_dict().items()})
     curve = [(0, None, best[0])]
     extra = []
+    mon = None
+    if MONITOR is not None:                                  # the in-training monitor; nothing here when it is off
+        mon = Monitor(w, log or "train", {"updates": updates, "seed": seed, "lr": lr, "batch": batch, "n_train": len(idx),
+                                          "width": width, "ema_decay": ema_decay, "adv_weight": adv_weight,
+                                          "reward_weight": reward_weight, "p_mean": p_mean, "pixel_weights": pixel_w is not None,
+                                          "ratio_weight": ratio_weight, "init": init is not None})
+        mon.validation(0, best[0])
+        mon.evaluate(0, judged)
     for u in range(1, updates + 1):
         k = torch.randint(len(X), (batch,), device=DEV)
         x0 = X[k]
@@ -403,8 +531,12 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
             with torch.no_grad():
                 for pe, pm in zip(ema.parameters(), model.parameters()):
                     pe.lerp_(pm, 1 - decay)
+        if mon is not None:
+            mon.after_update(u, loss, judged)
         if u % val_every == 0 or u == updates:
             vl = val_loss(judged)
+            if mon is not None:
+                mon.validation(u, vl)
             curve.append((u, float(loss.detach()), vl))
             if u % 1000 == 0:
                 print(f"  {log} update {u} loss {float(loss.detach()):.4f} val {vl:.4f}", flush=True)
@@ -414,6 +546,8 @@ def train_delta_x(w, idx, updates, seed=0, lr=5e-4, batch=256, val_every=250, pi
     if use_ema:
         states["raw_final"] = {kk: v.clone() for kk, v in model.state_dict().items()}
     info = {"best_update": best[1], "best_val_loss": best[0], "final_val_loss": curve[-1][2], "curve": curve}
+    if mon is not None:
+        info["monitor"] = mon.finish(updates, judged)
     if extra:
         info["reward_curve (update, soft contact, soft purple pixels)"] = extra
     if adv:
@@ -1095,9 +1229,11 @@ def main():
     q.add_argument("--l4c", default="", help="L4c's options, e.g. r1_every=16,r1_head_only=1,experts=2 (left out: L4's)")
     q.add_argument("--smoke", action="store_true", help="tiny sizes into LADDER_SMOKE_DIR, for a CPU check")
     q.add_argument("--r1-chunk", type=int, default=0, help="L4's R1 on sub-batches of this size (0: whole batch)")
+    add_monitor_args(q)
     a = p.parse_args()
     global R1_CHUNK
     R1_CHUNK = a.r1_chunk or None
+    configure_monitor(a, f"ladder-{a.world}-N{a.n}" + ("-smoke" if a.smoke else ""))
     {"ladder": cmd_ladder}[a.cmd](a)
 
 

@@ -59,6 +59,9 @@ APPS=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader -i 0 | wc -l)
 echo "gpu device 0: used ${USED} MiB, free ${FREE} MiB, ${APPS} processes, needs ${FREE_MIN_MIB} MiB free"
 [ "$FREE" -ge "$FREE_MIN_MIB" ] || { echo "ABORT: device 0 has ${FREE} MiB free, this job needs ${FREE_MIN_MIB}"; exit 4; }
 export CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1
+# New trainings log to W&B and evaluate while they train (paper1_monitor.py, loss_ladder.Monitor, paper2 DialMonitor);
+# the library default is off, so only runs started through this script get it. TRAIN_MONITOR=0 on the sbatch line turns it off.
+export TRAIN_MONITOR=${TRAIN_MONITOR:-1}
 "$PY" -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() and (torch.ones(100,100,device='cuda')@torch.ones(100,100,device='cuda')).sum().item()==1e6 else 6)" \
   || { echo "ABORT: CUDA probe failed"; exit 6; }
 cd "$REPO" || { echo "ABORT: no checkout at $REPO"; exit 3; }

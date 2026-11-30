@@ -140,6 +140,14 @@ them); the red expert is told r and the blue expert b, in training and validatio
 is told k, blue is told blue_k (k when not given), and delta reads both counts (in place of the mean of the two one-hots that a
 one-count delta reads). The checkpoint records two_count, and load_interaction rebuilds the same network.
 
+In-training evaluation (train --eval-every N; 0, the default, is off, and then nothing below runs or is drawn). paper1_monitor.py:
+every N updates, at update 0 and at the last, the judged weights (averaged under --ema-decay) sample --eval-seeds fixed tuning
+touching seeds (48 by default, 16 per count, from --eval-split, never evaluation seeds) with delta applied twice per step, and
+paper1_count_read's per-seed read gives contact, counts right, both right and mostly purple; W&B gets those as eval/*, a grid, a
+per-picture table with a note, and the --eval-reference checkpoint's numbers on the same seeds (read once, cached) as reference/*.
+The evaluation draws nothing from the training generators, so the trained weights are the same with it on or off. A launch script
+that exports TRAIN_MONITOR=1 (paper1_gpu.sbatch, paper1_train.sbatch) sets N to 1000.
+
 Usage (cluster, through paper1_gpu.sbatch; folders absolute or relative to /datasets/mmolefe/poe_repair_min/paper1/):
   python paper1_interaction.py train --run paper1-methodA-k384 --positives paper1-diag-pack-k384/k384-s1
   python paper1_interaction.py sample --run paper1-methodA-k384-rows --checkpoint paper1-methodA-k384/interaction.pt \
@@ -154,6 +162,7 @@ import copy
 import hashlib
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -722,7 +731,7 @@ def cmd_train(args):
         raise SystemExit(f"{len(shared)} scenes on both sides of the split")
     tr_x, tr_c = pics[train_idx], counts[train_idx]
     val = validation_set(pics[val_idx], counts[val_idx])
-    nets, _ = ps.load_three(args)
+    nets, encoder = ps.load_three(args)
 
     torch.manual_seed(args.seed)
     if args.two_count:
@@ -811,6 +820,14 @@ def cmd_train(args):
                             config={k: v for k, v in settings.items() if k != "validation_names"})
         except Exception as error:   # the curves still go to train.json
             print(json.dumps({"wandb": f"not logging: {error}"}), flush=True)
+    monitor = None
+    if args.eval_every > 0:                                  # in-training evaluation (paper1_monitor.py); nothing here at 0
+        import paper1_monitor
+        monitor = paper1_monitor.MethodAMonitor(nets, encoder, folder, wb, seeds=args.eval_seeds, split=args.eval_split,
+                                                reference=args.eval_reference)
+        if wb is not None:
+            wb.config.update({"eval_every": args.eval_every, "eval_seeds": args.eval_seeds, "eval_split": args.eval_split,
+                              "eval_reference": args.eval_reference, "eval_applications": paper1_monitor.APPLICATIONS})
 
     val_curve, best = [], {"update": None, "validation_loss": math.inf}
 
@@ -827,6 +844,8 @@ def cmd_train(args):
             wb.log({"validation_loss": v}, step=update)
 
     validate(0)                                              # delta is 0 here: the plain sum's own validation loss
+    if monitor is not None:
+        monitor.evaluate(judged, 0)
     gen = torch.Generator().manual_seed(args.seed)
     losses, begin, rate, adv_curve, presence_log = [], time.time(), None, [], []
     for update in range(1, args.updates + 1):
@@ -878,6 +897,8 @@ def cmd_train(args):
                                stop_override=args.gpu_hours_stop)
         if update % args.val_every == 0 or update == args.updates:
             validate(update)
+        if monitor is not None and (update % args.eval_every == 0 or update == args.updates):
+            monitor.evaluate(judged, update)
         if args.save_every > 0 and update % args.save_every == 0:
             save_checkpoint(folder / f"ckpt-{update:06d}.pt", judged, settings, update, val_curve[-1]["validation_loss"]
                             if val_curve[-1]["update"] == update else None)
@@ -889,6 +910,8 @@ def cmd_train(args):
               "best_update": best["update"], "best_validation_loss": round(best["validation_loss"], 6),
               "checkpoint": str(folder / "interaction.pt"), "settings": settings, "device": ps.device_name(),
               "wandb_run": wb.url if wb is not None else None}
+    if monitor is not None:
+        result["monitor"] = monitor.summary(seconds)
     if presence is not None:                                 # the presence term (unweighted) and owned share, per block of updates
         result.update({"presence_curve_columns": ["mean presence term before its weight", "mean share of pixels one expert owns alone"],
                        "presence_curve": [[round(float(np.mean([p for p, _ in presence_log[i:i + LOSS_CURVE_EVERY]])), 6),
@@ -1018,6 +1041,14 @@ def build_parser():
     p.add_argument("--gpu-hours-stop", type=float, default=None,
                    help="replace the first result's 4 GPU-hour cost stop for this run (a spend decision, recorded in projection)")
     p.add_argument("--no-wandb", dest="wandb", action="store_false", help="do not log to W&B")
+    p.add_argument("--eval-every", type=int, default=1000 if os.environ.get("TRAIN_MONITOR") == "1" else 0,
+                   help="every N updates (and at 0 and the last) sample the judged weights, twice-applied, on fixed tuning touching "
+                        "seeds and log the count read, a grid and a per-picture table (paper1_monitor.py); 0 (the default) is off; "
+                        "a launch script that sets TRAIN_MONITOR=1 makes it 1000")
+    p.add_argument("--eval-seeds", type=int, default=48, help="tuning touching seeds per evaluation, the same number per count")
+    p.add_argument("--eval-split", default=str(ps.PAPER1_ROOT / "paper1-first-lone-red" / "split.json"))
+    p.add_argument("--eval-reference", default=str(ps.PAPER1_ROOT / "paper1-methodA-joint4-w192-u48k" / "interaction.pt"),
+                   help="the candidate checkpoint read once on the same seeds as a reference line ('none' to skip)")
     p.add_argument("--adv-weight", type=float, default=0.0,
                    help="the adversarial term's weight (default 0: Method A exactly, no discriminator built); see the docstring")
     p.add_argument("--adv-r1-head-only", action="store_true",

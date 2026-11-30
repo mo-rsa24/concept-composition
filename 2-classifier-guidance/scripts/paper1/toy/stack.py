@@ -311,6 +311,7 @@ def main():
     q.add_argument("--n", type=int, default=0, help="joint training scenes, overriding the step's own (0: the step's)")
     q.add_argument("--r1-chunk", type=int, default=0, help="S5's R1 on sub-batches of this size (0: whole batch)")
     q.add_argument("--smoke", action="store_true", help="tiny sizes into LADDER_SMOKE_DIR, for a CPU check")
+    ll.add_monitor_args(q)
     q = sub.add_parser("report")
     q.add_argument("--world", default="harder", choices=("toy", "harder"))
     q.add_argument("--n", type=int, default=0)
@@ -318,6 +319,8 @@ def main():
     a = p.parse_args()
     global R1_CHUNK
     R1_CHUNK = getattr(a, "r1_chunk", 0) or None
+    if a.cmd == "step":
+        ll.configure_monitor(a, f"stack-{a.world}" + (f"-N{a.n}" if a.n else "") + ("-smoke" if a.smoke else ""))
     {"step": cmd_step, "report": cmd_report}[a.cmd](a)
 
 
