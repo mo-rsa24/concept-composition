@@ -1,0 +1,31 @@
+#!/bin/bash
+# RunPod batch two (supervisor page, 2026-11-30 13:35 UTC), the Paper 1 work that runs on a pod. Started on the pod by
+# scripts/runpod/batch2_pod.sh run, with the co3 environment active and W&B offline (the offline runs are copied back and synced
+# from the cluster). Every input sits on the pod at its cluster path; every output goes under /datasets/mmolefe/poe_repair_min/.
+#   bash batch2_pod_jobs.sh f <N>        P1-f: Method A, the candidate recipe, on the N-scene subset; then the 626 evaluation seeds
+#                                        sampled with the correction applied twice per step (read on the cluster)
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+P=/datasets/mmolefe/poe_repair_min/paper1
+SPLIT=$P/paper1-first-lone-red/split.json
+EVAL="--split $SPLIT --set evaluation --side touching --counts 1,2,3"
+step() { echo "[$(date -u +%H:%M:%S)] $*"; "$@" || { echo "FAILED: $*"; exit 1; }; }
+GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader -i 0)
+case "$GPU" in *"RTX 4090"*) ;; *) echo "ABORT: card is $GPU; batch two runs on RTX 4090 only"; exit 4 ;; esac
+python -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 4)" || { echo "ABORT: torch sees no CUDA"; exit 4; }
+I="python $HERE/paper1_interaction.py"
+
+f() {  # P1-f: one change from the candidate (width 192, seed 0, 48,000 updates asked): the joint scenes, a nested subset of N
+  local N=${1:?N} R=paper1-methodA-joint4-w192-n$1
+  export WANDB_DIR=$P/$R
+  mkdir -p $P/$R
+  [ -s $P/$R/train.json ] || step $I train --run $R --positives $P/paper1-pack-joint4-subsets/n$N --seed 0 --updates 48000 \
+      --width 192 --patience 8000 --gpu-hours-stop 14 --eval-every 2000
+  step $I sample --run $R-twice/rows --checkpoint $P/$R/interaction.pt --delta-applications 2 $EVAL
+  echo "[$(date -u +%H:%M:%S)] P1-f N=$N DONE"
+}
+
+case "${1:?f}" in
+  f) f "${2:?N}" ;;
+  *) echo "unknown job $1"; exit 2 ;;
+esac

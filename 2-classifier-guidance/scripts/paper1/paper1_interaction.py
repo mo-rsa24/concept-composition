@@ -860,6 +860,15 @@ def cmd_train(args):
         monitor.evaluate(judged, 0)
     gen = torch.Generator().manual_seed(args.seed)
     losses, begin, rate, adv_curve, presence_log = [], time.time(), None, [], []
+    stopped_at = None
+    if args.patience < 0:
+        raise SystemExit("--patience must be 0 or more")
+    if args.patience > 0:
+        settings.update({"patience": args.patience,
+                         "patience_rule": "training stops at a validation reading that comes this many updates or more after the "
+                                          "lowest validation loss so far; the kept checkpoint's rule is unchanged"})
+        if wb is not None:
+            wb.config.update({"patience": args.patience})
     for update in range(1, args.updates + 1):
         idx = torch.randint(len(tr_x), (args.batch,), generator=gen)                 # positives with replacement
         sigma = draw_sigma(args.batch, gen)
@@ -909,13 +918,20 @@ def cmd_train(args):
                                stop_override=args.gpu_hours_stop)
         if update % args.val_every == 0 or update == args.updates:
             validate(update)
-        if monitor is not None and (update % args.eval_every == 0 or update == args.updates):
+        stop_now = (args.patience > 0 and val_curve[-1]["update"] == update and best["update"] is not None
+                    and update - best["update"] >= args.patience)
+        if monitor is not None and (update % args.eval_every == 0 or update == args.updates or stop_now):
             monitor.evaluate(judged, update)
+        if stop_now:                                         # --patience: no new lowest validation loss for that many updates
+            stopped_at = update
+            print(json.dumps({"stopped_early_at": update, "best_update": best["update"], "patience": args.patience}), flush=True)
+            break
         if args.save_every > 0 and update % args.save_every == 0:
             save_checkpoint(folder / f"ckpt-{update:06d}.pt", judged, settings, update, val_curve[-1]["validation_loss"]
                             if val_curve[-1]["update"] == update else None)
     seconds = time.time() - begin
-    result = {"updates": args.updates, "seconds": round(seconds, 1), "seconds_per_update_first_200": rate,
+    result = {"updates": stopped_at if stopped_at is not None else args.updates, "updates_asked": args.updates,
+              "stopped_early_at": stopped_at, "seconds": round(seconds, 1), "seconds_per_update_first_200": rate,
               "loss_curve_every": LOSS_CURVE_EVERY,
               "loss_curve": [round(float(np.mean(losses[i:i + LOSS_CURVE_EVERY])), 6) for i in range(0, len(losses), LOSS_CURVE_EVERY)],
               "validation_curve": val_curve, "validation_loss_plain_sum": val_curve[0]["validation_loss"],
@@ -1061,6 +1077,9 @@ def build_parser():
     p.add_argument("--gpu-hours-stop", type=float, default=None,
                    help="replace the first result's 4 GPU-hour cost stop for this run (a spend decision, recorded in projection)")
     p.add_argument("--no-wandb", dest="wandb", action="store_false", help="do not log to W&B")
+    p.add_argument("--patience", type=int, default=0,
+                   help="stop once this many updates pass with no new lowest validation loss (0, the default: train every update); "
+                        "the kept checkpoint's rule is unchanged")
     p.add_argument("--eval-every", type=int, default=1000 if os.environ.get("TRAIN_MONITOR") == "1" else 0,
                    help="every N updates (and at 0 and the last) sample the judged weights, twice-applied, on fixed tuning touching "
                         "seeds and log the count read, a grid and a per-picture table (paper1_monitor.py); 0 (the default) is off; "
