@@ -642,6 +642,8 @@ Empty and purple shares are 0 everywhere except S2 (empty 0.004 / 0.008). **Read
 
 A style guard joins the preference objective (the closeness term against CO3's own predictions already exists; the pilot ran it at the early-window weight). The owner's own blind 60 stays the human-verified set.
 
+2026-11-30 06:40 UTC (cluster clock), **cluster outage.** At 06:19 UTC a node failure killed the host job (97467) and the Paper 2 oracle test (97828, mscluster49); every `batch` node is down, and the supervisor now runs in host job 97829 on mscluster89. **The three Paper 1 trainings were requeued by Slurm and restarted from update 0** (restart count 1; 97816 at 06:20, 97753 at 06:21, 97757 at 06:23 UTC), losing about 13, 12 and 10 hours of training, and their restarted early checkpoints overwrote each run's best-so-far `interaction.pt`. The trainer cannot resume (its checkpoints hold weights, not optimizer state), so the runs continue from scratch unchanged, which keeps each a clean single run; their results move later by the same hours. Kept: the pre-outage checkpoints the pulse had copied at 04:23 UTC and the longer run's checkpoint at 12,000 updates, copied to `/datasets/mmolefe/poe_repair_min/paper1/pre-outage-checkpoints-20261130/` before the restarted run reaches 12,000 and overwrites it. The oracle test is requeued without its dead-node pin. The pulse resumes on bigbatch (`PULSE_PARTITION=bigbatch`) after a two-hour wait, since `batch` is down and the restarted runs need time to say anything.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
