@@ -679,6 +679,17 @@ These are evidence rules for whether to pursue an idea, not bars for the paper.
 
 2026-11-30 13:15 UTC (cluster clock), Paper 2, **prediction written before the result** (for [the Paper 2 executive summary](paper-2-executive-summary.md)): the oracle dial strength sweep (dial probe D5) will move identity toward the good picture at strength 1 to 2 on at least 10 of the 16 training pairs, and on at most 4 of the 16 new pairs before style breaks (around strength 2 to 3). A prediction, not a bar; the evidence rule of 12:55 UTC stands.
 
+2026-11-30 13:35 UTC (cluster clock), both papers, **RunPod batch two (the earlier queue, no baselines)**: the owner topped up to $36.48. Batch two runs beside the dial probes, at most 3 more pods, capped at $22. Items and their bars (the first four as written at 20:00 UTC on 2026-11-29 and 22:00 UTC; two new evidence rules written now, before any run):
+
+| Item | Bar or evidence rule |
+|---|---|
+| P1-r, count adapters on the red and blue experts (reusing the dial probe D4's adapter code, trained fully) | both lone experts right on at least 480 of the 626 touching evaluation seeds, from 411, with picture quality unchanged by eye on 16 seeds |
+| P1-f, scaling curve at 1,500 and 3,000 joint scenes (7,274 is the candidate) | reported as a curve of contact and counts against scenes; no bar |
+| P1-n, object-centre head | counts right at least 340 of 626 with contact at least 517 |
+| P1-m, preference fine-tune on count-right against count-wrong pictures | counts right at least 340 of 626 with contact at least 517 |
+| P1-t, centred-experts toy (new) | on the 16 by 16 squares toy, experts trained only on one square in the centre against experts trained on squares anywhere, composed and asked for separate squares: evidence that the product's success depends on the experts' data if the hybrid-or-overlap share is at least 0.30 higher for the centred experts |
+| P2-j, varied animal pairs (new) | style-matched good-against-failed pairs across at least 30 animal pairs (checked by eye for matched style), the dial retrained as in the oracle test: held-out preference accuracy at least 0.7 on new animals |
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
