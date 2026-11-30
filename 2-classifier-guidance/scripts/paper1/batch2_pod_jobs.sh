@@ -40,12 +40,15 @@ t() {  # P1-t: the centred-experts toy (toy/centred_experts.py)
 
 r() {  # P1-r: count adapters on the red and blue experts (paper1_count_adapter.py); the joint read runs on the cluster's CPU
   local A="python $HERE/paper1_count_adapter.py"
+  # the setting that learned in the short checks (2026-11-30, check.jsonl in the -diag- runs): rank 16, rate 3e-3, the experts'
+  # own noise draw kept to sigma >= 0.189, drawings only (rank 4 at 1e-4, and 1e-3, barely moved; 1e-2 destroyed the pictures)
+  local RTRAIN="--rank 16 --lr 3e-3 --sigma-draw lognormal --real-share 0"
   for c in red blue; do
     export WANDB_DIR=$P/paper1-count-adapter-$c
     mkdir -p $WANDB_DIR
     [ -s $P/paper1-count-adapter-$c/draw/x0-count-3.pt ] || step $A draw --colour $c
     [ -s $P/paper1-count-adapter-$c/keep.json ] || step $A filter --colour $c
-    [ -s $P/paper1-count-adapter-$c/train.json ] || step $A train --colour $c
+    [ -s $P/paper1-count-adapter-$c/train.json ] || step $A train --colour $c $RTRAIN
     [ -s $P/paper1-count-adapter-$c/pick.json ] || step $A pick --colour $c
     step $A read --colour $c
   done

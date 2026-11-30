@@ -150,11 +150,11 @@ def cmd_train(a):
     own_x, own_k = torch.cat(xs).to(DEV), torch.tensor(ks, device=DEV)
     real_x, real_k = real_scenes(a.colour)
     real_x, real_k = real_x.to(DEV), real_k.to(DEV)
-    layers = lora.attach_lora(net, RANK, a.seed)
+    layers = lora.attach_lora(net, a.rank, a.seed)
     params = [p for _, m in layers for p in (m.lora_A, m.lora_B)]
-    opt = torch.optim.Adam(params, lr=LR)
+    opt = torch.optim.Adam(params, lr=a.lr)
     gen = torch.Generator(device=DEV).manual_seed(a.seed)
-    config = {"item": "P1-r", "colour": a.colour, "rank": RANK, "lr": LR, "batch": BATCH, "updates": a.updates, "band": [BAND_LO, BAND_HI],
+    config = {"item": "P1-r", "colour": a.colour, "rank": a.rank, "lr": a.lr, "batch": BATCH, "updates": a.updates, "band": [BAND_LO, BAND_HI], "sigma_draw": a.sigma_draw, "real_share": a.real_share,
               "own_drawings": len(own_x), "real_scenes": len(real_x), "mix": "half of each batch own count-correct drawings, half real "
               "lone scenes", "adapter_weights": sum(p.numel() for p in params), "layers": len(layers)}
     wb = None
@@ -165,14 +165,18 @@ def cmd_train(a):
     except Exception as error:
         print(json.dumps({"wandb": f"not logging: {error}"}), flush=True)
     lora.STATE["strength"] = 1.0
-    half = BATCH // 2
+    half = round(BATCH * (1 - a.real_share))           # own count-correct drawings per batch; the rest real lone scenes
     losses, curve, begin = [], [], time.time()
     for update in range(1, a.updates + 1):
         i = torch.randint(len(own_x), (half,), device=DEV, generator=gen)
         j = torch.randint(len(real_x), (BATCH - half,), device=DEV, generator=gen)
         x0, k = torch.cat([own_x[i], real_x[j]]), torch.cat([own_k[i], real_k[j]])
-        u = torch.rand(BATCH, device=DEV, generator=gen)
-        sigma = torch.exp(math.log(BAND_LO) + (math.log(BAND_HI) - math.log(BAND_LO)) * u)
+        if a.sigma_draw == "loguniform":     # D4's draw: log-uniform on the band, weighted to high noise
+            u = torch.rand(BATCH, device=DEV, generator=gen)
+            sigma = torch.exp(math.log(BAND_LO) + (math.log(BAND_HI) - math.log(BAND_LO)) * u)
+        else:                                 # the experts' own draw (EDM2 edm2-img64-xs, log-normal -0.8, 1.6), kept on the band
+            sigma = torch.exp(torch.randn(4 * BATCH, device=DEV, generator=gen) * 1.6 - 0.8)
+            sigma = sigma[(sigma >= BAND_LO) & (sigma <= BAND_HI)][:BATCH]
         n = torch.randn(x0.shape, device=DEV, generator=gen)
         s4 = sigma.view(-1, 1, 1, 1)
         d = net(x0 + s4 * n, sigma, F.one_hot(k - 1, 3).float(), force_fp32=True)
@@ -185,8 +189,8 @@ def cmd_train(a):
             wb.log({"loss": float(np.mean(losses[-50:]))}, step=update)
         if update % 100 == 0:
             curve.append([update, round(float(np.mean(losses[-100:])), 6)])
-        if update % CKPT_EVERY == 0:
-            torch.save({"rank": RANK, "band": [BAND_LO, BAND_HI], "seed": a.seed, "update": update,
+        if update % a.ckpt_every == 0:
+            torch.save({"rank": a.rank, "band": [BAND_LO, BAND_HI], "seed": a.seed, "update": update,
                         "layers": lora.lora_state(layers)}, folder / f"ckpt-{update:05d}.pt")
             print(json.dumps({"update": update, "loss": curve[-1][1], "minutes": round((time.time() - begin) / 60, 2)}), flush=True)
     lora.STATE["strength"] = 0.0
@@ -233,7 +237,7 @@ def cmd_pick(a):
                         dir=str(folder), config={"item": "P1-r", "colour": a.colour, "stage": "pick on tuning seeds"})
     except Exception as error:
         print(json.dumps({"wandb": f"not logging: {error}"}), flush=True)
-    layers = lora.attach_lora(net, RANK, 0)
+    layers = lora.attach_lora(net, torch.load(ckpts[0])["rank"], 0)
     for c in [None] + ckpts:
         name = "s0" if c is None else c.stem
         if c is not None:
@@ -267,7 +271,7 @@ def cmd_pick(a):
 def cmd_read(a):
     folder = folder_of(a)
     net, encoder = load(a)
-    layers = lora.attach_lora(net, RANK, 0)
+    layers = lora.attach_lora(net, torch.load(folder / "adapter.pt")["rank"], 0)
     for k in ps.COUNTS:
         draw_into(net, encoder, seeds_of(a.split, "evaluation", k), k, folder / "eval-s0" / f"count-{k}", 0.0)
     load_adapter(layers, folder / "adapter.pt")
@@ -312,9 +316,43 @@ def cmd_both(a):
     print(json.dumps({"both_right": got, "bar": BAR_BOTH, "met": got >= BAR_BOTH}), flush=True)
 
 
+@torch.no_grad()
+def cmd_check(a):
+    """Does an adapter change anything? Its checkpoint (--ckpt) against strength 0 on the first 32 touching tuning seeds per
+    count: the mean absolute pixel change in grey levels (0 to 255) and own-count right at both strengths; check.json."""
+    folder = folder_of(a)
+    net, encoder = load(a)
+    empty = ps.load_mean_empty(a.mean_empty)
+    layers = lora.attach_lora(net, torch.load(a.ckpt)["rank"], 0)
+    load_adapter(layers, a.ckpt)
+    name = Path(a.ckpt).stem
+    out = {"ckpt": a.ckpt, "rows": {}}
+    for k in ps.COUNTS:
+        seeds = seeds_of(a.split, "tuning", k)[:32]
+        row = {}
+        for st in (0.0, 1.0):
+            d = folder / "check" / name / f"s{st:g}" / f"count-{k}"
+            draw_into(net, encoder, seeds, k, d, st)
+            row[f"s{st:g}"] = sum(own_right(a.colour, d, k, seeds, empty)[0])
+        p0 = ps.load_pictures(folder / "check" / name / "s0" / f"count-{k}", seeds)
+        p1 = ps.load_pictures(folder / "check" / name / "s1" / f"count-{k}", seeds)
+        row["mean_abs_change_grey"] = round(float((p1 - p0).abs().mean() * 255), 3)
+        row["seeds"] = len(seeds)
+        out["rows"][f"count-{k}"] = row
+    print(json.dumps(out), flush=True)
+    with open(folder / "check.jsonl", "a") as f:
+        f.write(json.dumps(out) + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("stage", choices=["draw", "filter", "train", "pick", "read", "both"])
+    ap.add_argument("stage", choices=["draw", "filter", "train", "pick", "read", "both", "check"])
+    ap.add_argument("--lr", type=float, default=LR)
+    ap.add_argument("--rank", type=int, default=RANK)
+    ap.add_argument("--sigma-draw", choices=["loguniform", "lognormal"], default="loguniform")
+    ap.add_argument("--ckpt-every", type=int, default=CKPT_EVERY)
+    ap.add_argument("--ckpt", default=None)
+    ap.add_argument("--real-share", type=float, default=0.5, help="share of each batch from real lone scenes (design: 0.5)")
     ap.add_argument("--colour", choices=["red", "blue"], default="red")
     ap.add_argument("--run", default=None)
     ap.add_argument("--root", default=str(P))
@@ -324,7 +362,7 @@ def main():
     ap.add_argument("--updates", type=int, default=UPDATES)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
-    {"draw": cmd_draw, "filter": cmd_filter, "train": cmd_train, "pick": cmd_pick, "read": cmd_read, "both": cmd_both}[a.stage](a)
+    {"draw": cmd_draw, "filter": cmd_filter, "train": cmd_train, "pick": cmd_pick, "read": cmd_read, "both": cmd_both, "check": cmd_check}[a.stage](a)
 
 
 if __name__ == "__main__":
