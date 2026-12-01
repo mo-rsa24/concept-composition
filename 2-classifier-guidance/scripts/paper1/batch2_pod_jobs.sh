@@ -22,11 +22,13 @@ I="python $HERE/paper1_interaction.py"
 MON="--eval-every 1000 --eval-seeds 48 --eval-reference $P/paper1-methodA-joint4-w192-u48k/interaction.pt --eval-split $SPLIT"
 
 f() {  # P1-f: one change from the candidate (width 192, seed 0, 48,000 updates asked): the joint scenes, a nested subset of N
-  local N=${1:?N} R=paper1-methodA-joint4-w192-n$1
+  # PATIENCE (default 8000; 0 trains every update) and RUNSUFFIX (default none) are set by the relaunch script: the full-length
+  # scaling-curve runs use PATIENCE=0 and RUNSUFFIX=-u48k, so they never overwrite the 11,750-update run of the same scenes
+  local N=${1:?N} R=paper1-methodA-joint4-w192-n$1${RUNSUFFIX:-}
   export WANDB_DIR=$P/$R
   mkdir -p $P/$R
   [ -s $P/$R/train.json ] || step $I train --run $R --positives $P/paper1-pack-joint4-subsets/n$N --seed 0 --updates 48000 \
-      --width 192 --patience 8000 --gpu-hours-stop 14 $MON
+      --width 192 --patience ${PATIENCE-8000} --gpu-hours-stop 14 $MON
   step $I sample --run $R-twice/rows --checkpoint $P/$R/interaction.pt --delta-applications 2 $EVAL
   echo "[$(date -u +%H:%M:%S)] P1-f N=$N DONE"
 }
