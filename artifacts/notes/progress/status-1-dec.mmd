@@ -1,0 +1,24 @@
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'monospace', 'primaryColor': '#ffffff', 'primaryBorderColor': '#222222', 'primaryTextColor': '#111111', 'lineColor': '#222222'}}}%%
+flowchart LR
+  subgraph P1["PAPER 1: two separate models, touching objects (CLEVR)"]
+    direction TB
+    A1["DONE: touching works<br/>572 of 626 (paste 517)"]:::done
+    A2["DONE: your framing holds<br/>centred experts always blend"]:::done
+    A3["DONE: best of 8 tries fixes counts<br/>(confirmed by blind count)"]:::done
+    A4["RUNNING: see whole picture<br/>ready ~21:00 tonight"]:::run
+    A5["RUNNING: train 3x longer<br/>ready ~02:00 tomorrow"]:::run
+    A6["RENDERING then TRAINING:<br/>told red and blue counts apart<br/>ready ~midday tomorrow"]:::run
+    A7["NEEDS MONEY: count adapters,<br/>scaling curve (RunPod empty)"]:::blocked
+    A1 --> A3 --> A4
+  end
+  subgraph P2["PAPER 2: one big model, two clear animals (SDXL)"]
+    direction TB
+    B1["DONE: no fast judge can tell<br/>close animals apart"]:::done
+    B2["DONE: the dial CAN learn identity<br/>16 of 16 pairs it trained on"]:::done
+    B3["PROBLEM: new animals only<br/>9-10 of 16 (need 11+)"]:::blocked
+    B4["NEEDS MONEY: train on ~40 varied<br/>animal pairs (RunPod empty)"]:::blocked
+    B1 --> B2 --> B3 --> B4
+  end
+  classDef done fill:#d9f2d9,stroke:#222222,stroke-width:2px,color:#111111
+  classDef run fill:#ffe0b3,stroke:#222222,stroke-width:2px,color:#111111
+  classDef blocked fill:#e6e6e6,stroke:#222222,stroke-width:2px,color:#111111,stroke-dasharray:5 4
