@@ -854,6 +854,17 @@ Against the bar (+20 counts, contact down at most 10): every schedule gains 4 to
 
 **Extra metrics (CPU, done in this entry's follow-up):** count error size (mean absolute difference between asked and read count, per colour) and per-object survival (share of asked objects present, counting at most the asked number per colour). The blind call of which object is in front needs reviewer agents and a rubric; deferred until a method passes its blind count.
 
+2026-12-01 14:00 UTC (cluster clock), Paper 1, **extra metrics on the 626 evaluation cases (CPU, automatic counter;** `/datasets/mmolefe/poe_repair_min/paper1/paper1-extra-metrics-2026-12-01.json`). Count error is the mean over cases and colours of the gap between read and asked count; survival is the share of asked objects present, counting at most the asked number per colour.
+
+| Version | Both right | Count error | Survival | Survival, 3 objects asked |
+|---|---:|---:|---:|---:|
+| Method A, twice per step | 266 | 0.351 | 0.882 | 0.851 |
+| Method A, once per step | 249 | 0.357 | 0.865 | 0.837 |
+| One joint model | 250 | 0.335 | 0.874 | 0.844 |
+| Paste | 179 | 0.499 | 0.784 | 0.771 |
+
+Reading: Method A and the joint model are level on count error and survival (Method A loses about 15 percent of asked objects when 3 are asked); Method A's lead is in both right, through contact. The novelty controls (P1-z) and the interaction-reuse test (P1-aa) are being built; Paper 2's varied pairs (P2-j) relaunched on the owner's yes.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
