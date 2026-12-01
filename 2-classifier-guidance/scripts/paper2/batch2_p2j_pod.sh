@@ -14,10 +14,16 @@ export HF_HOME=/datasets/mmolefe/.cache/huggingface STANZA_RESOURCES_DIR=/home-m
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader -i 0)
 case "$GPU" in *"RTX 4090"*) ;; *) echo "ABORT: card is $GPU"; exit 4 ;; esac
 python - <<'PY' || { echo "FAILED: weights"; exit 1; }
+from pathlib import Path
 from huggingface_hub import snapshot_download
-snapshot_download("stabilityai/stable-diffusion-xl-base-1.0", revision="462165984030d82259a11f4367a4eed129e94a7b",
-                  allow_patterns=["*.json", "*.txt", "*fp16.safetensors"])
-snapshot_download("madebyollin/sdxl-vae-fp16-fix", revision="207b116dae70ace3637169f1ddd2434b91b3a8cd")
+# A download at a pinned commit does not write refs/main, and the offline load below asks for main: write it, as the cluster
+# cache has it (the first P2-j pod on 2026-12-01 failed with "model is not cached locally" for this reason).
+for repo, rev, kw in (("stabilityai/stable-diffusion-xl-base-1.0", "462165984030d82259a11f4367a4eed129e94a7b",
+                       {"allow_patterns": ["*.json", "*.txt", "*fp16.safetensors"]}),
+                      ("madebyollin/sdxl-vae-fp16-fix", "207b116dae70ace3637169f1ddd2434b91b3a8cd", {})):
+    snap = Path(snapshot_download(repo, revision=rev, **kw))
+    (snap.parents[1] / "refs").mkdir(exist_ok=True)
+    (snap.parents[1] / "refs" / "main").write_text(snap.name)
 print("weights ready")
 PY
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES=0
