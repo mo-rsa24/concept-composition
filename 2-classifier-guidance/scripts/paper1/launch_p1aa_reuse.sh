@@ -12,7 +12,8 @@
 #   bash launch_p1aa_reuse.sh pod <A|B|C>      on a RunPod 4090 (relaunch.sh items aa-a, aa-b, aa-c): the training only
 #   bash launch_p1aa_reuse.sh eval <A|B|C>     on the cluster, once interaction.pt is back: three batch jobs (equal pairs on the
 #                                              626 evaluation cases, unequal pairs on seeds 40,000 to 40,255, then the summary)
-#   bash launch_p1aa_reuse.sh smoke            on the cluster: one batch job, a partial regime C pack, 300 updates, tiny reads
+#   bash launch_p1aa_reuse.sh smoke            on the cluster: one batch job, a partial regime C pack, 300 updates at batch 16
+#                                              (a 12 GB batch card cannot hold batch 64 at width 192), tiny reads
 # Code runs from the directory this file sits in (a worktree pinned at the committed code, on the cluster and on the pod alike).
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -112,7 +113,7 @@ case "${1:-}" in
     T=$(sbatch --parsable --no-requeue --partition=batch --exclude=mscluster171 --export=ALL,FREE_MIN_MIB=9000,WANDB_MODE=offline \
       --time=01:30:00 --job-name=$R-train $HERE/paper1_gpu.sbatch $R \
       paper1_reuse_packs.py pack --run $R/pack --regime C --n $N --partial-pool \
-      + paper1_interaction.py train --run $R --positives $P/$R/pack --seed 0 --updates 300 --width 192 --two-count --val-every 100 \
+      + paper1_interaction.py train --run $R --positives $P/$R/pack --seed 0 --updates 300 --width 192 --two-count --val-every 100 --batch 16 \
         --eval-every 150 --eval-seeds 3 --eval-reference $P/paper1-methodA-joint4-w192-u48k/interaction.pt --eval-split $SPLIT \
         --wandb-title "P1-aa smoke test (300 updates)" --wandb-notes "smoke test, not a result" --wandb-tags "P1-aa,smoke" \
         --wandb-group "$GROUP") || exit 1
