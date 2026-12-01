@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: best of 8 confirmed by blind count (113 to 162 of 192); second cluster outage: high-noise run cancelled, renders resubmitted; RunPod batch two running",
+    "Paper 1: centred-experts toy supports the framing (one purple square every time); best of 8 confirmed blind; Slurm holds all jobs (accounts lost); RunPod balance -$0.18 after an overrun",
     "Paper 2: dial strength sweep: weak on training animals (2 of 4 readable), none on new animals; varied pairs in RunPod batch two",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
