@@ -768,6 +768,32 @@ Pick at step 22 against the first try on the same cases: 52 repaired, 3 broken, 
 
 2026-12-01 12:20 UTC (cluster clock), Paper 1, **Slurm is accepting jobs again.** Self-attention (97753, mscluster49) and three-times-longer with weight averaging (97816, mscluster63) started from zero at about 11:31 UTC; render set 2:1 (97993) completed; set 1:3 (97994) is running. Sets 3:1, 2:3 and 3:2 (97834 to 97836) hit their 14-hour limit at 10:38 UTC with about 930 of 1,213 touching scenes each, because the outage stalled them; the render script fills up to its target, so they were resubmitted with unchanged lines as 98025 to 98027, and the two-count training (97837) now waits on 97994 and 98025 to 98027.
 
+2026-12-01 12:55 UTC (cluster clock), Paper 1, **the owner's two outside reviews (Codex and Gemini, uploaded as PDFs) read in full; first two steps taken.**
+
+**Step one, the failure split both reviews asked for (no GPU).** Method A's best version (twice per step) against the experts drawn alone, case by case on the 626 touching evaluation cases, automatic counter (`/datasets/mmolefe/poe_repair_min/paper1/paper1-methodA-joint4-w192-u48k-twice/read/failure-split.json`):
+
+| Both experts alone right? | Method A right | Method A wrong |
+|---|---:|---:|
+| yes (411) | 233 | **178** |
+| no (215) | 66 | 149 |
+
+Per count, the composition-made misses (experts right, Method A wrong) are 18 of 134 at 1 object, 78 of 236 at 2, 82 of 256 at 3. Of the 178, 104 have fewer objects than asked, 59 more, 15 one of each. Looked at by eye (12 of each kind, counts 2 and 3): the too-few cases are real drops (one red cube where two were asked); most too-many cases are real extra objects, and about 2 of 12 are one object split in two by an object in front, a counter error. **Reading:** composition loses or adds objects on 178 cases where both experts alone were right, so the correction has room to gain up to 178 before the experts' own ceiling matters; Method A also repairs 66 expert misses. Fixes to the correction and the sampler come before fixes to the experts.
+
+**Two facts the reviews asked about.** The experts are sampled with no guidance (weight 1), so Gemini's count guidance needs a correction trained with the count sometimes dropped; none exists yet. Counts become readable on the predicted clean picture from step 12 (sigma 6.5) and are 92 percent settled by step 22 (sigma 0.28) (dial probe D3, `dial-probes/d3/count-settle.md`); when they are decided, before they are readable, is not measured.
+
+**Step two, launched: where to spend the correction's passes (P1-u).** Gemini's front-loading idea, after Correction Training (arXiv 2610.14136). `paper1_interaction.py sample --delta-schedule` (this commit) sets the passes per step. Four runs, each 64 passes over the 32 steps as the current twice-per-step, on the candidate checkpoint (`paper1-methodA-joint4-w192-u48k/interaction.pt`, sha256 2a9f0ad8...), 384 tuning touching cases (128 per count, D3's cases): uniform 2; early (3 on steps 0 to 15, 1 after); middle (3 on steps 8 to 23, 1 elsewhere); late (3 on steps 16 to 31, 1 before). The late run calls the correction 2 fewer times, since the last step has one evaluation. **Bar, written before any result:** a schedule is evidence for spending passes there if counts right rise by at least 20 of 384 over the uniform run with contact down by at most 10; a rise of 10 to 19 is inconclusive; under 10 is a null. A schedule that passes goes to the 626 evaluation cases.
+
+**The rest of the reviews, ranked by cost to evidence** (each queued unless marked):
+| Idea | Source | Cost | Already tried? |
+|---|---|---|---|
+| Count steering on each expert: the mean hidden-state difference between count-right and count-wrong lone draws, added at sampling time | CountSteer, arXiv 2511.11253 (Gemini) | sampling only, lone draws already on disk | no; the count adapters (P1-r) change weights instead |
+| Count dropped from the correction's input 10 to 15 percent of training, then count guidance at sampling, only where counts settle | classifier-free guidance applied to the count (Gemini) | one training run beside the two-count run | no |
+| Layout repair during sampling: read each colour's objects at a middle step, add a centre and mask for a missing one, continue from the repaired layout | Make It Count, CVPR 2025 (both) | a build plus sampling | no; guidance pushed a score, not a layout |
+| One slot per asked object inside the correction, matched to the renderer's objects, fed back into the correction | DETR, OcclusionFormer (both) | the largest build | partly: the object-centre head (P1-n) is queued |
+| Results split by count pair, overlap size and contacts | (Codex) | no GPU | no |
+| A blind depth-order call (which object is in front), separate from contact | (Codex) | reviewers only | no |
+Rivals (MultiDiffusion with masks, paste with a learned seam repair, best of N at equal compute) wait until a method has shown it works, as the owner set.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.

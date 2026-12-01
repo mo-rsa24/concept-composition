@@ -378,7 +378,8 @@ def combined(d_r, d_b, d_e, delta=None, scale=1.0):
     return plain if delta is None else plain + scale * delta
 
 
-def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, blue_k=None, delta_scale=1.0, delta_k=None):
+def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, blue_k=None, delta_scale=1.0, delta_k=None,
+                         schedule=None):
     """D_new for paper1_sample.heun at count k for n pictures; --zero-delta multiplies delta by 0 in the same code path.
 
     applications > 1 (--delta-applications) applies delta again on the corrected prediction at every evaluation, as Correction
@@ -395,7 +396,11 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, bl
 
     delta_scale (sample --delta-scale; default 1.0) multiplies every application of delta: 0 is the plain sum, 1 Method A as
     trained. delta_k (sample --delta-count; default None: delta told k) tells a one-count delta the count delta_k while both
-    experts are still told k. Both are dial probes D1 and D2 (supervisor page, 2026-11-30 12:55 UTC)."""
+    experts are still told k. Both are dial probes D1 and D2 (supervisor page, 2026-11-30 12:55 UTC).
+
+    schedule (sample --delta-schedule; default None: `applications` at every step) maps a sampler step to its number of
+    applications, so the same total number of delta calls can be spent early, in the middle or late (Gemini's front-loading
+    suggestion after Correction Training, arXiv 2610.14136; supervisor page, 2026-12-01)."""
     labels = ps.one_hot(k, n)
     count = torch.full((n,), k, device=DEV)
     labels_blue = None
@@ -414,13 +419,28 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, bl
         sv = s.expand(len(x))
         d_r, d_b, d_e = expert_guesses(nets, x, sv, labels, labels_blue)
         d = combined(d_r, d_b, d_e, model(x, sv, count, d_r, d_b, d_e), scale)
-        if applications > 1:
+        times = applications if schedule is None else schedule.get(int(step), applications)
+        if times > 1:
             plain = combined(d_r, d_b, d_e)
-            for _ in range(applications - 1):
+            for _ in range(times - 1):
                 half = (d - plain) / 2
                 d = d + scale * model(x, sv, count, d_r + half, d_b + half, d_e)
         return d
     return denoise
+
+
+def parse_schedule(text):
+    """'0-15:3,16-31:1' -> {0: 3, ..., 15: 3, 16: 1, ..., 31: 1}; None or '' -> None."""
+    if not text:
+        return None
+    out = {}
+    for part in text.split(","):
+        span, times = part.split(":")
+        first, last = (int(v) for v in span.split("-")) if "-" in span else (int(span), int(span))
+        if int(times) < 1 or first > last:
+            raise SystemExit(f"--delta-schedule: bad part {part!r}")
+        out.update({i: int(times) for i in range(first, last + 1)})
+    return out
 
 
 def contact_gate(mask_red, mask_blue, width):
@@ -1030,6 +1050,8 @@ def cmd_sample(args):
     t = ps.sigmas()
     counts = ps.parse_counts(args.counts)
     gated = args.gate_band is not None
+    if gated and args.delta_schedule:
+        raise SystemExit("--delta-schedule is not for --gate-band")
     if args.delta_applications < 1 or (gated and args.delta_applications != 1):
         raise SystemExit("--delta-applications must be 1 or more, and 1 under --gate-band")
     if gated and (args.delta_scale != 1.0 or args.delta_count is not None):
@@ -1050,10 +1072,10 @@ def cmd_sample(args):
                 m_r, m_b, gate = gate_masks(args, k, batch, empty)
                 gate_share += gate.flatten(1).mean(1).tolist()
                 denoise = gated_denoiser(nets, model, k, len(batch), m_r, m_b, gate, zero_delta=args.zero_delta)
-            elif args.delta_applications != 1 or args.delta_scale != 1.0 or args.delta_count is not None:
+            elif args.delta_applications != 1 or args.delta_scale != 1.0 or args.delta_count is not None or args.delta_schedule:
                 denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta,
                                                applications=args.delta_applications, delta_scale=args.delta_scale,
-                                               delta_k=args.delta_count)
+                                               delta_k=args.delta_count, schedule=parse_schedule(args.delta_schedule))
             else:
                 denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta)
             if args.save_step_predictions:                   # wraps the denoiser only to keep each step's first evaluation
@@ -1081,6 +1103,7 @@ def cmd_sample(args):
                                        "delta_repeat_rule": "each further pass reads D_red + c/2, D_blue + c/2, D_empty, c the "
                                                             "correction so far"} if args.delta_applications != 1 else {}),
                                    **({"delta_scale": args.delta_scale} if args.delta_scale != 1.0 else {}),
+                                   **({"delta_schedule": args.delta_schedule} if args.delta_schedule else {}),
                                    **({"delta_count": args.delta_count, "delta_count_rule": "delta told this count; both experts "
                                        "told the asked count k"} if args.delta_count is not None else {}),
                                    "corrector_size": args.corrector_size if args.corrector_steps > 0 else None,
@@ -1179,6 +1202,9 @@ def build_parser():
     p.add_argument("--delta-applications", type=int, default=1,
                    help="apply delta this many times per evaluation, each on the corrected prediction (default 1: Method A as "
                         "trained); see interaction_denoiser")
+    p.add_argument("--delta-schedule", default=None,
+                   help="delta applications per sampler step as 'first-last:times,...', e.g. '0-15:3,16-31:1'; steps not named "
+                        "use --delta-applications (default: none, the same number at every step)")
     p.add_argument("--delta-scale", type=float, default=1.0,
                    help="multiply delta by this at every application (default 1: Method A as trained; 0 is the plain sum)")
     p.add_argument("--delta-count", type=int, default=None,
