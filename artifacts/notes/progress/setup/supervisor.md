@@ -865,6 +865,8 @@ Against the bar (+20 counts, contact down at most 10): every schedule gains 4 to
 
 Reading: Method A and the joint model are level on count error and survival (Method A loses about 15 percent of asked objects when 3 are asked); Method A's lead is in both right, through contact. The novelty controls (P1-z) and the interaction-reuse test (P1-aa) are being built; Paper 2's varied pairs (P2-j) relaunched on the owner's yes.
 
+2026-12-01 14:03 UTC (cluster clock), Paper 1, **P1-v, count steering on each expert: null on its first bar.** `paper1_countsteer.py` (commit 5fb008f7). After CountSteer (arXiv 2511.11253): per sampler evaluation, the mean hidden state of an expert's count-right lone drawings minus that of its count-wrong ones, at its three self-attention blocks around the bottleneck (EDM2 has no cross-attention), fitted on 1,024 fresh drawings per count (seeds 50,000 to 51,023, outside every evaluation set) and added back with strength alpha. On the 384 tuning touching cases, both experts drawing their own count: 284 unsteered; the best setting (steps 0 to 15, full map, alpha 16) 289, **+5 against a bar of +20**; every setting stays within 271 to 289. Pictures barely move (mean change about 0.001 on a 0 to 1 scale). The composed screen was not run, as the bar requires. Matches the prediction (lone gain 5 to 20, under the bar). Sheets: `/datasets/mmolefe/poe_repair_min/paper1/paper1-p1v-countsteer-grid-w0-15-map/sheet-count-{1,2,3}-a16.png`. **Reading:** a fixed direction in the experts' hidden states does not make them count; the count-1 vectors rest on 6 and 9 wrong drawings, so they are near zero by construction.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
