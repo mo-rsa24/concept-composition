@@ -893,6 +893,8 @@ Reading: Method A and the joint model are level on count error and survival (Met
 
 **P2-j, Paper 2's varied animal pairs: drawings done.** 456 pictures from 228 pair-and-seed branches over 57 pairs (41 training, 16 held out), 2.05 GPU hours on the third pod, which stopped itself (`/datasets/mmolefe/poe_repair_min/paper2/paper2-varied-pairs/`; kind sheet built under `kind-sheet/`). Next: blind kind calls by reviewer agents under rules version 4, then style-matched good-against-failed picks, then the dial retrained and tested on the 16 held-out pairs against the bar of at least 0.7.
 
+2026-12-01 17:06 UTC (cluster clock), Paper 1, **P1-ac launched on RunPod.** `paper1_adapted_compose.py train` (commit 4101f08e): the adapters gate per example by noise level, their weights are frozen, and the monitor's reference is the old correction drawn with the adapted experts (cached in the run folder, so it cannot reuse the unadapted reference). Input check: the adapters change the experts' predictions by about 0.01 on the -1 to 1 scale within their band and by exactly 0 below it. Smoke (jobs 98188 to 98190, 300 updates, 12 cases) completed with reads written. Item `ac`, pod b2r-ac, 48,000 updates, about 7.7 hours and $6.85, self-stop at 10.01 hours; the 384-case screens run on the cluster batch partition when the checkpoint is back.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
