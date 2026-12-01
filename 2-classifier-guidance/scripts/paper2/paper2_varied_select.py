@@ -82,8 +82,10 @@ def read_calls(paths: list[Path], what: str) -> dict[str, str]:
     return out
 
 
-def settle(first: dict, second: dict, third: dict) -> tuple[dict, dict]:
-    """The settled kind per page, and a record of how each was settled."""
+def settle(first: dict, second: dict, third: dict, unsettle_on: str = "kind") -> tuple[dict, dict]:
+    """The settled kind per page, and a record of how each was settled. With unsettle_on "kind" two calls must agree on the
+    kind; with "two-clear" (the supervisor's rule for P2-m, 2026-12-01) the first call stands unless the second differs on
+    two clear or not, and only then is the page unsettled."""
     kinds, how = {}, Counter()
     for name in set(first) | set(second) | set(third):
         f, s, t = first.get(name), second.get(name), third.get(name)
@@ -94,6 +96,9 @@ def settle(first: dict, second: dict, third: dict) -> tuple[dict, dict]:
             if f == s:
                 kinds[name] = f
                 how["two calls agree"] += 1
+            elif unsettle_on == "two-clear" and (f == TWO_CLEAR) == (s == TWO_CLEAR):
+                kinds[name] = f
+                how["two calls differ in failure kind only, first call kept"] += 1
             else:
                 how["two calls disagree, unsettled"] += 1
         elif f is not None:
@@ -103,6 +108,21 @@ def settle(first: dict, second: dict, third: dict) -> tuple[dict, dict]:
             kinds[name] = s
             how["second call only"] += 1
     return kinds, dict(how)
+
+
+def drawable_tagger(path: Path | None):
+    """(a, b) -> "not drawable" when either species failed the species-alone check, "both drawable" when both passed, else
+    "unchecked" (a species the check never drew). Every pair stays in; the tag only splits the results."""
+    if path is None:
+        return lambda a, b: None
+    d = json.loads(Path(path).read_text())
+    bad, seen = set(d["not_drawable"]), set(d["per_species"])
+
+    def tag(a: str, b: str) -> str:
+        if {a, b} & bad:
+            return "not drawable"
+        return "both drawable" if {a, b} <= seen else "unchecked"
+    return tag
 
 
 def latent_of(picture: str) -> str:
@@ -128,7 +148,8 @@ def select(a: argparse.Namespace) -> dict:
     unknown = sorted((set(first) | set(second) | set(third)) - set(pages))
     if unknown:
         raise SystemExit(f"{len(unknown)} called names are not in the key, e.g. {unknown[:3]}")
-    kinds, how = settle(first, second, third)
+    kinds, how = settle(first, second, third, a.unsettle_on)
+    drawable_of = drawable_tagger(a.drawable)
     uncalled = sorted(set(pages) - set(first) - set(second) - set(third))
     failure = tuple(norm_kind(k) for k in a.failure_kinds)
     exclude = set()
@@ -148,7 +169,8 @@ def select(a: argparse.Namespace) -> dict:
     for (pair, seed, step), branches in sorted(groups.items()):
         split = split_of[pair]
         pa, pb = pair.split("|")
-        c = per_pair.setdefault(pair, {"split": split, "pictures": 0, "called": 0, "kinds": Counter(), "positives": 0,
+        tag = drawable_of(pa, pb)
+        c = per_pair.setdefault(pair, {"split": split, "drawable": tag, "pictures": 0, "called": 0, "kinds": Counter(), "positives": 0,
                                        "matched_pairs": 0, "no_pair_because": Counter()})
         called = {}
         for br, name in branches.items():
@@ -162,7 +184,8 @@ def select(a: argparse.Namespace) -> dict:
             if k == TWO_CLEAR and split == "train":
                 pic = pages[name]["picture_path"]
                 positives.append({"id": f"V-{name}", "name": name, "a": pa, "b": pb, "pair": pair, "seed": seed,
-                                  "branch_step": step, "branch": br, "picture": pic, "latent": latent_of(pic), "kind": k})
+                                  "branch_step": step, "branch": br, "picture": pic, "latent": latent_of(pic), "kind": k,
+                                  "drawable": tag})
                 c["positives"] += 1
         if len(branches) != 2 or len(called) != 2:
             c["no_pair_because"]["a branch uncalled or unsettled" if len(branches) == 2 else "not two branches"] += 1
@@ -183,7 +206,7 @@ def select(a: argparse.Namespace) -> dict:
         matched[split].append({"id": pid, "a": pa, "b": pb, "pair": pair, "seed": seed, "branch_step": step,
                                "source": "varied pairs (P2-j)", "winner": latent_of(wp), "loser": latent_of(lp),
                                "winner_picture": wp, "loser_picture": lp, "winner_name": wn, "loser_name": ln,
-                               "loser_kind": lk, "split": split})
+                               "loser_kind": lk, "split": split, "drawable": tag})
         c["matched_pairs"] += 1
 
     # the hold-out guard: no held-out animal pair, and no held-out animal, in either training file
@@ -212,17 +235,24 @@ def select(a: argparse.Namespace) -> dict:
                  "animal_pairs_with_a_matched_pair": len({r["pair"] for r in matched[s]})} for s in ("train", "heldout")}
     total["train"]["positives"] = len(positives)
     total["train"]["animal_pairs_with_a_positive"] = len({r["pair"] for r in positives})
+    if a.drawable:
+        for s_ in ("train", "heldout"):
+            total[s_]["by_drawable"] = {t: {"animal_pairs": sum(v["split"] == s_ and v["drawable"] == t for v in by_pair.values()),
+                                            "matched_pairs": sum(r["drawable"] == t for r in matched[s_]),
+                                            **({"positives": sum(r["drawable"] == t for r in positives)} if s_ == "train" else {})}
+                                        for t in sorted({v["drawable"] for v in by_pair.values()})}
     summary = {"key": str(a.key), "design": str(a.design), "calls": [str(p) for p in a.calls],
                "second": [str(p) for p in a.second or []], "settled": [str(p) for p in a.settled or []],
                "how_settled": how, "uncalled_pages": len(uncalled), "uncalled_examples": uncalled[:5],
+               "unsettle_on": a.unsettle_on, "drawable_file": str(a.drawable) if a.drawable else None,
                "failure_kinds": list(failure), "excluded_by_eye": sorted(exclude), "totals": total, "per_pair": by_pair}
     (out / "counts.json").write_text(json.dumps(summary, indent=1))
 
     print(f"settled: {how}; uncalled pages {len(uncalled)}")
-    print(f"{'pair':28s} {'split':7s} {'called':>6s} {'2clear':>6s} {'pos':>4s} {'pairs':>5s}  no pair because")
+    print(f"{'pair':28s} {'split':7s} {'drawable':13s} {'called':>6s} {'2clear':>6s} {'pos':>4s} {'pairs':>5s}  no pair because")
     for p, v in by_pair.items():
         why = ", ".join(f"{k} {n}" for k, n in sorted(v["no_pair_because"].items()))
-        print(f"{p:28s} {v['split']:7s} {v['called']:6d} {v['kinds'].get(TWO_CLEAR, 0):6d} {v['positives']:4d} "
+        print(f"{p:28s} {v['split']:7s} {str(v['drawable']):13s} {v['called']:6d} {v['kinds'].get(TWO_CLEAR, 0):6d} {v['positives']:4d} "
               f"{v['matched_pairs']:5d}  {why}")
     for s in ("train", "heldout"):
         print(f"{s}: {json.dumps(total[s])}")
@@ -277,7 +307,7 @@ def self_test() -> None:
         (tmp / fn).write_text("name,kind,note\n" + "".join(f"{x},{k},\n" for x, k in rows))
     ns = argparse.Namespace(key=tmp / "key.json", design=tmp / "design.json", calls=[tmp / "c1.csv"], second=[tmp / "c2.csv"],
                             settled=None, failure_kinds=list(ORACLE_FAILURE_KINDS), exclude=None, out=tmp / "out",
-                            style_sheets=0, self_test_paths=True)
+                            style_sheets=0, self_test_paths=True, unsettle_on="kind", drawable=None)
     s = select(ns)
     t = s["totals"]
     assert t["train"]["positives"] == 5, t       # cat|dog s1 b0, s2 b0 and b1; horse|pig s1 b1, s2 b1 (two calls agree)
@@ -292,6 +322,11 @@ def self_test() -> None:
     ns.settled = [tmp / "c3.csv"]
     s = select(ns)
     assert s["totals"]["train"]["matched_pairs"] == 2, s["totals"]
+    # the two-clear rule: the second call on horse|pig s2 b0 (hybrid against two of one kind? no: two of one kind first, hybrid
+    # second) differs only in failure kind, so the first call stands and the third call is not needed
+    ns.settled, ns.unsettle_on = None, "two-clear"
+    s = select(ns)
+    assert s["totals"]["train"]["matched_pairs"] == 2, s["totals"]
     print("self-test passed")
 
 
@@ -304,6 +339,10 @@ def main() -> None:
     p.add_argument("--settled", type=Path, nargs="*", default=None, help="third calls settling disagreements")
     p.add_argument("--failure-kinds", nargs="+", default=list(ORACLE_FAILURE_KINDS))
     p.add_argument("--exclude", type=Path, default=None, help="matched-pair ids judged unmatched in style by eye")
+    p.add_argument("--unsettle-on", choices=("kind", "two-clear"), default="kind",
+                   help="a second call that differs makes a page unsettled: on any kind, or only on two clear or not")
+    p.add_argument("--drawable", type=Path, default=None,
+                   help="drawable.json from the species-alone check (P2-k): tags each pair, removes nothing")
     p.add_argument("--style-sheets", type=int, default=0, help="write this many side-by-side sheets for the style check")
     p.add_argument("--out", type=Path)
     p.add_argument("--self-test", action="store_true")

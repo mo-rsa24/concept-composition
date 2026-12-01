@@ -12,8 +12,8 @@
 #   bash paper2_p2m.sh sheet             CPU: the CO3 row (saved, or redrawn if the check failed), the blind sheet of 192 pages,
 #                                        reviewer lists and reviewer-brief.md (paper2_p2m_eval.py sheet)
 #   bash paper2_p2m.sh all               everything after select on one card in sequence (mscluster106, job 98040)
-#   bash paper2_p2m.sh pod <dial>        on a RunPod RTX 4090: weights, then train, measure and draw for that dial (+ the CO3
-#                                        check with dreamsync); relaunch.sh items p2m-ds and p2m-dpo
+#   bash paper2_p2m.sh pod <dial>        on a RunPod RTX 4090: weights, then train, draw (+ the CO3 check with dreamsync) and
+#                                        measure for that dial; relaunch.sh items p2m-ds and p2m-dpo
 #   bash paper2_p2m.sh smoke             GPU: both trainings for 20 updates on a synthetic selection, one measure, one draw
 #   <dial> is dreamsync or dpo. A step whose output exists is skipped; a part-done output folder is moved aside, never deleted.
 #
@@ -209,7 +209,8 @@ case "$cmd" in
     SETTLED=${SETTLED:-$(ls $K/calls/settle*.csv 2>/dev/null)}
     [ -n "$CALLS" ] || fail "no calls in $K/calls (CALLS= to name them)"
     python3 "$HERE/paper2_varied_select.py" --key $K/key/key.json --design $VAR/design.json --calls $CALLS \
-      ${SECOND:+--second $SECOND} ${SETTLED:+--settled $SETTLED} --style-sheets 20 --out "$SEL" "$@" ;;
+      ${SECOND:+--second $SECOND} ${SETTLED:+--settled $SETTLED} --unsettle-on two-clear \
+      --drawable $P2/paper2-species-alone/drawable.json --style-sheets 20 --out "$SEL" "$@" ;;
   train-dreamsync) env_cluster; train_dreamsync ;;
   train-dpo) env_cluster; train_dpo ;;
   measure-dreamsync|measure-dpo) env_cluster; measure ${cmd#measure-} ;;
@@ -217,7 +218,7 @@ case "$cmd" in
   draw-co3check) env_cluster; draw_co3check ;;
   sheet) env_cluster; sheet ;;
   all) env_cluster; log "P2-m on $(hostname -s), commit $(git -C "$REPO" rev-parse --short HEAD)"
-       train_dreamsync; train_dpo; measure dpo; measure dreamsync; draw_co3check; draw_dial dreamsync; draw_dial dpo; sheet
+       train_dreamsync; train_dpo; draw_co3check; draw_dial dreamsync; draw_dial dpo; sheet; measure dpo; measure dreamsync
        log "P2-m DONE: reviewer brief $EV/blind/lists/reviewer-brief.md" ;;
   smoke) env_cluster; smoke ;;
   pod)
@@ -227,9 +228,9 @@ case "$cmd" in
     pod_weights; cd "$REPO" || exit 7
     log "P2-m $dial on the pod"
     if [ "$dial" = dreamsync ]; then train_dreamsync; else train_dpo; fi
-    measure $dial
-    draw_dial $dial
+    draw_dial $dial                        # the bar's pictures first, then the slower preference measure
     [ "$dial" = dreamsync ] && draw_co3check
+    measure $dial
     log "P2-m POD $dial DONE" ;;
   *) sed -n 2,30p "$0"; exit 2 ;;
 esac

@@ -24,7 +24,7 @@ rules and the pages.
         --out <eval>/co3-check/check.json
     python3 paper2_p2m_eval.py sheet --row co3=<csv> --row dreamsync=<csv> --row dpo=<csv> --seed 6403 --out <eval>/blind
     python3 paper2_p2m_eval.py settle-list --out <eval>/blind           # once every first- and second- calls file is in
-    python3 paper2_p2m_eval.py read --out <eval>/blind --accuracy-dpo <dpo>/accuracy.json [--drawable species.txt]
+    python3 paper2_p2m_eval.py read --out <eval>/blind --accuracy-dpo <dpo>/accuracy.json [--drawable drawable.json]
     python3 paper2_p2m_eval.py --self-test
 """
 from __future__ import annotations
@@ -295,9 +295,10 @@ def read(a: argparse.Namespace) -> dict:
     cell: dict[tuple, dict] = {}
     for name, e in key.items():
         cell.setdefault((e["pair"], str(e["seed"])), {})[e["row"]] = final.get(name)
-    drawable = None
-    if a.drawable:
-        drawable = {ln.strip() for ln in Path(a.drawable).read_text().splitlines() if ln.strip() and not ln.startswith("#")}
+    tag_of = None
+    if a.drawable:   # drawable.json from the species-alone check (P2-k): every pair stays, the results are split by tag
+        from paper2_varied_select import drawable_tagger
+        tag_of = drawable_tagger(a.drawable)
 
     def summarise(cells: dict) -> dict:
         rows = sorted({r for c in cells.values() for r in c})
@@ -325,11 +326,12 @@ def read(a: argparse.Namespace) -> dict:
               "agreement_first_second": round(sum(first.get(x) == second.get(x) for x in key) / len(key), 4),
               "settled_by_third": sum(x in third and first.get(x) != second.get(x) for x in key),
               "all": summarise(cell)}
-    if drawable is not None:
-        both = {k: v for k, v in cell.items() if set(k[0].split("|")) <= drawable}
-        rest = {k: v for k, v in cell.items() if k not in both}
-        result["both_species_drawable"] = summarise(both)
-        result["not_both_drawable"] = summarise(rest)
+    parts = ["all"]
+    if tag_of is not None:
+        tags = {k: tag_of(*k[0].split("|")) for k in cell}
+        for t in sorted(set(tags.values())):
+            result[t] = summarise({k: v for k, v in cell.items() if tags[k] == t})
+            parts.append(t)
     if a.accuracy_dpo:
         acc = json.loads(Path(a.accuracy_dpo).read_text())["summary"]["heldout"]
         v = acc.get("ckpt-1000_accuracy")
@@ -338,7 +340,7 @@ def read(a: argparse.Namespace) -> dict:
                                                      "met": None if v is None else bool(v >= MIN_HELDOUT_ACCURACY)}
     if not complete:
         result["note"] = "calls incomplete: no verdict until every page has two agreeing calls or a third"
-        for part in ("all", "both_species_drawable", "not_both_drawable"):
+        for part in parts:
             for d in DIALS:
                 if part in result and d in result[part]:
                     result[part][d]["met"] = None
@@ -415,7 +417,7 @@ def main() -> None:
     d = sub.add_parser("read")
     d.add_argument("--out", type=Path, required=True)
     d.add_argument("--accuracy-dpo", type=Path, default=None)
-    d.add_argument("--drawable", type=Path, default=None, help="species SDXL draws alone (P2-k), one per line")
+    d.add_argument("--drawable", type=Path, default=None, help="drawable.json from the species-alone check (P2-k)")
     a = p.parse_args()
     if a.self_test:
         return self_test()
