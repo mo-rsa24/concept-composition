@@ -94,7 +94,7 @@ class StopForward(Exception):
     U-Net cannot change the gradient, and stopping there saves its time and memory."""
 
 
-def make_editor(prompt: str, tokens: dict, ba):
+def make_editor(prompt: str, tokens: dict, ba, boxes=BOXES):
     bounded_attention, injection_utils = ba
     s = BA_SETTINGS
 
@@ -118,7 +118,7 @@ def make_editor(prompt: str, tokens: dict, ba):
             return injection_utils.AttentionBase.forward(self, q, k, v, is_cross, place_in_unet, num_heads, mask=masks)
 
     editor = Bounded(
-        [list(b) for b in BOXES], [prompt], tokens["subjects"], s["loss_layers"], s["loss_layers"],
+        [list(b) for b in boxes], [prompt], tokens["subjects"], s["loss_layers"], s["loss_layers"],
         filter_token_indices=tokens["filter"], eos_token_index=tokens["eos"],
         leading_token_indices=tokens["leading"],
         cross_loss_coef=s["cross_loss_scale"], self_loss_coef=s["self_loss_scale"],
@@ -158,6 +158,9 @@ class Router:
         self.editor = None
         self.step = 0
         self.calls = {}           # batch size -> number of U-Net calls, for the record
+        self.counter = 0          # attention layers run so far in the current U-Net call
+        self.boxes = BOXES
+        self.checkpoint = False   # recompute activations in the guidance's backward pass (cards under 20 GB)
 
     def bounded_rows(self, batch: int) -> int:
         """Bounded rows are always the first rows: (empty prompt, joint prompt) in both CO3 calls and in the
@@ -178,8 +181,8 @@ class BoundedProcessor:
     """A diffusers attention processor for SDXL's transformer-block attention (3-D input, no group norm, no residual,
     no output rescale: what AttnProcessor2_0 does for these layers, checked by the co3plain mode)."""
 
-    def __init__(self, router: Router, place: str):
-        self.router, self.place = router, place
+    def __init__(self, router: Router, place: str, index: int):
+        self.router, self.place, self.index = router, place, index
 
     def __call__(self, attn, hidden_states, encoder_hidden_states=None, attention_mask=None, temb=None, *args, **kwargs):
         if attention_mask is not None or hidden_states.ndim != 3 or attn.residual_connection:
@@ -188,33 +191,49 @@ class BoundedProcessor:
         ctx = encoder_hidden_states if is_cross else hidden_states
         q, k, v = attn.to_q(hidden_states), attn.to_k(ctx), attn.to_v(ctx)
         h, batch = attn.heads, q.shape[0]
-        editor = self.router.editor
+        router = self.router
+        if not torch.is_grad_enabled():   # a plain forward runs the layers in order: the fixed index must match it
+            if router.counter != self.index:
+                raise SystemExit(f"attention layer {self.index} ran as call {router.counter} of this U-Net call")
+        router.counter += 1
+        editor = router.editor
         if editor is None:
             out = _sdpa(q, k, v, h)
         else:
-            nb = self.router.bounded_rows(batch)
+            nb = router.bounded_rows(batch)
             split = lambda t: t[:nb].reshape(nb, t.shape[1], h, -1).transpose(1, 2).reshape(nb * h, t.shape[1], -1)
-            bounded = editor(split(q), split(k), split(v), is_cross, self.place, h, scale=attn.scale, mask=None)
+            # the release's AttentionBase.__call__ counts layers as they run; a checkpointed block runs its layers again
+            # in the backward pass, so the layer index is fixed here instead (the same number the counter gives in order)
+            editor.cur_att_layer = self.index
+            bounded = editor.forward(split(q), split(k), split(v), is_cross, self.place, h, scale=attn.scale, mask=None)
             out = bounded if nb == batch else torch.cat([bounded, _sdpa(q[nb:], k[nb:], v[nb:], h)])
         out = attn.to_out[1](attn.to_out[0](out))
         return out / attn.rescale_output_factor
 
 
 def install(unet, router: Router) -> int:
+    names = list(unet.attn_processors)
+    if len(names) != N_ATTENTION_LAYERS:
+        raise SystemExit(f"{len(names)} attention layers, not SDXL's {N_ATTENTION_LAYERS}")
+
+    def run_order(name):   # down, then mid, then up; inside: block, attention, transformer block, attn1 before attn2
+        group = {"down_blocks": 0, "mid_block": 1, "up_blocks": 2}[name.split(".")[0]]
+        return (group, *[int(x) for x in name.split(".") if x.isdigit()], name.split(".")[-2])
+    order = sorted(names, key=run_order)
     procs = {}
-    for name in unet.attn_processors:
+    for index, name in enumerate(order):
         place = "down" if name.startswith("down") else "mid" if name.startswith("mid") else "up"
-        procs[name] = BoundedProcessor(router, place)
-    if len(procs) != N_ATTENTION_LAYERS:
-        raise SystemExit(f"{len(procs)} attention layers, not SDXL's {N_ATTENTION_LAYERS}")
+        procs[name] = BoundedProcessor(router, place, index)
     unet.set_attn_processor(procs)
 
     def before_call(module, args, kwargs):
         x = args[0] if args else kwargs["sample"]
         router.calls[x.shape[0]] = router.calls.get(x.shape[0], 0) + 1
+        router.counter = 0
         if router.editor is not None:          # every U-Net call is one pass over the 140 layers at the sampler's step
             router.editor.cur_att_layer = 0
             router.editor.cur_step = router.step
+            router.editor.before_step()        # what AttentionBase.__call__ does at layer 0
     unet.register_forward_pre_hook(before_call, with_kwargs=True)
     return len(procs)
 
@@ -261,12 +280,21 @@ def guide(router, unet, x, i, t, seq2, pool2, time_ids2):
         return x
 
     def forward_pass(inp):
+        # plain fp16 with no autocast, as the release's pipeline runs its U-Net (autocast would also keep fp32 copies of
+        # softmax and group-norm outputs for the backward pass)
         try:
-            with torch.autocast(device_type="cuda", dtype=torch.float16):
-                unet(inp, t, encoder_hidden_states=seq2, added_cond_kwargs={"text_embeds": pool2, "time_ids": time_ids2})
+            unet(inp, t, encoder_hidden_states=seq2, added_cond_kwargs={"text_embeds": pool2, "time_ids": time_ids2})
         except StopForward:
             pass
-    return editor.update_loss(forward_pass, x, i).detach()
+    if router.checkpoint:      # diffusers checkpoints each transformer block and resnet only in training mode
+        unet.enable_gradient_checkpointing()
+        unet.train()
+    try:
+        return editor.update_loss(forward_pass, x, i).detach()
+    finally:
+        if router.checkpoint:
+            unet.eval()
+            unet.disable_gradient_checkpointing()
 
 
 def draw_one(env, mode: str, a: str, b: str, seed: int, ba, router: Router, pooled: str, guidance: bool):
@@ -283,7 +311,7 @@ def draw_one(env, mode: str, a: str, b: str, seed: int, ba, router: Router, pool
     x = co3.start_noise(model, seed)
     record = {"pair": f"{a}|{b}", "seed": seed, "prompt": prompt, "concepts": n_concepts, "tokens": tokens}
     router.calls = {}
-    router.editor = make_editor(prompt, tokens, ba) if mode != "co3plain" else None
+    router.editor = make_editor(prompt, tokens, ba, router.boxes) if mode != "co3plain" else None
     if router.editor is not None:
         router.editor.model = SimpleNamespace(tokenizer=model.tokenizer)
     bg = background_pooled(model) if pooled == "background" else None
@@ -320,11 +348,11 @@ def draw_one(env, mode: str, a: str, b: str, seed: int, ba, router: Router, pool
             router.step = i
             if guidance:
                 x = guide(router, unet, x, i, t, seq2, pool2, ids2)
-            with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.float16):
+            with torch.no_grad():      # plain fp16, as the release's pipeline
                 eps = unet(torch.cat([x, x]), t, encoder_hidden_states=seq2,
                            added_cond_kwargs={"text_embeds": pool2, "time_ids": ids2})["sample"]
                 eps = eps[:1] + cfg * (eps[1:] - eps[:1])
-                x = sched.step(eps, t, x, return_dict=False)[0]
+                x = sched.step(eps, t, x, return_dict=False)[0].to(unet.dtype)
     else:
         raise SystemExit(f"unknown mode {mode}")
     record["sampling_seconds"] = round(time.time() - t0, 1)
@@ -353,8 +381,14 @@ def draw(a: argparse.Namespace) -> None:
     env = load_co3(out)
     router = Router()
     install(env.model.unet, router)
+    card_gib = torch.cuda.get_device_properties(0).total_memory / 2 ** 30
+    router.checkpoint = a.checkpoint == "on" or (a.checkpoint == "auto" and card_gib < 20)
+    if a.boxes:
+        v = [float(x) for x in a.boxes.split(",")]
+        router.boxes = (tuple(v[:4]), tuple(v[4:]))
     torch.cuda.reset_peak_memory_stats()
-    settings = {"mode": a.mode, "pooled": a.pooled, "guidance": not a.no_guidance, "boxes": BOXES,
+    settings = {"mode": a.mode, "pooled": a.pooled, "guidance": not a.no_guidance, "boxes": router.boxes,
+                "guidance_gradient_checkpointing": router.checkpoint, "card_gib": round(card_gib, 1),
                 "bounded_attention": {"repo": str(BA_DIR), "commit": BA_COMMIT, "settings": BA_SETTINGS},
                 "co3_attention_kernel_at_load": env.attention, "attention_here": "this file's processor; fused rows on "
                 "torch scaled_dot_product_attention", "device": torch.cuda.get_device_name(0),
@@ -529,6 +563,58 @@ def check(a: argparse.Namespace) -> None:
     (out / "check.json").write_text(json.dumps(res, indent=1))
 
 
+def gradcheck(a: argparse.Namespace) -> None:
+    """The guidance gradient with and without checkpointing, at 512 by 512 (64 by 64 latents) where both fit a 12 GB
+    card: one guidance loss on (zero negative, joint prompt) at step 0, its gradient on the latent, both ways."""
+    from paper2_common import with_article
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    ba = ba_modules()
+    env = load_co3(out)
+    model, unet = env.model, env.model.unet
+    router = Router()
+    install(unet, router)
+    prompt = f"{with_article(a.a)} and {with_article(a.b)}"
+    tokens = subject_tokens(model.tokenizer, a.a, a.b)
+    seq, pool = model.get_text_embeds([prompt], [""])
+    seq2 = torch.cat([torch.zeros_like(seq[1:2]), seq[1:2]])
+    pool2 = torch.cat([torch.zeros_like(pool[1:2]), pool[1:2]])
+    ids2 = torch.tensor([[512, 512, 0, 0, 512, 512]] * 2, device=unet.device)
+    g = torch.Generator(device=unet.device).manual_seed(a.seed)
+    x0 = torch.randn((1, 4, 64, 64), generator=g, device=unet.device, dtype=unet.dtype)
+    t = model.scheduler.timesteps[0]
+    res = {"device": torch.cuda.get_device_name(0), "pair": prompt, "latent": [1, 4, 64, 64]}
+    grads = {}
+    for name, ckpt in (("plain", False), ("checkpointed", True)):
+        router.editor = make_editor(prompt, tokens, ba)
+        router.editor.model = SimpleNamespace(tokenizer=model.tokenizer)
+        router.step = 0
+        if ckpt:
+            unet.enable_gradient_checkpointing()
+            unet.train()
+        torch.cuda.reset_peak_memory_stats()
+        with torch.enable_grad():
+            x = x0.clone().requires_grad_(True)
+            router.editor.optimized = True
+            try:
+                unet(torch.cat([x, x]), t, encoder_hidden_states=seq2, added_cond_kwargs={"text_embeds": pool2, "time_ids": ids2})
+            except StopForward:
+                pass
+            loss, normalized = router.editor._compute_loss()
+            grads[name] = torch.autograd.grad(loss, [x])[0].float()
+            router.editor.optimized = False
+        unet.eval()
+        unet.disable_gradient_checkpointing()
+        res[f"{name}_loss"] = float(loss)
+        res[f"{name}_peak_gib"] = round(torch.cuda.max_memory_allocated() / 2 ** 30, 2)
+    d = grads["checkpointed"] - grads["plain"]
+    res["grad_norm_plain"] = float(grads["plain"].norm())
+    res["grad_rel_diff"] = float(d.norm() / grads["plain"].norm())
+    res["grad_max_abs_diff"] = float(d.abs().max())
+    print(json.dumps(res, indent=1))
+    (out / "gradcheck.json").write_text(json.dumps(res, indent=1))
+
+
 FIRST_RULES = Path("/datasets/mmolefe/poe_repair_min/paper2/paper2-first-identity-test/blind/sheet/rules.txt")
 
 
@@ -537,7 +623,26 @@ def blind(a: argparse.Namespace) -> None:
     against the first identity test's byte for byte, then the reviewer lists and brief. Stops if a mode is short."""
     run = Path(a.run)
     rows = []
-    for mode in ("ba", "co3ba"):
+    modes = ["ba", "co3ba"]
+    # CO3's pictures depend on the card model (an RTX 3060 and an RTX 3090 draw different pictures from the same seed with
+    # the same code). The run redraws CO3 alone on its own card (co3plain); if any picture differs from the reference row
+    # that was called blind, CO3's row goes on this sheet too, so all three rows are called on pictures from one card.
+    ref = Path(a.co3_ref)
+    same = None
+    if (run / "co3plain" / "pictures.csv").exists():
+        import numpy as np
+        from PIL import Image
+        refs = {(r["pair"], r["seed"]): r["picture"] for r in csv.DictReader(open(ref / "pictures.csv"))}
+        diffs = [float(np.abs(np.asarray(Image.open(r["picture"]).convert("RGB"), dtype=np.int16)
+                              - np.asarray(Image.open(refs[(r["pair"], r["seed"])]).convert("RGB"), dtype=np.int16)).max())
+                 for r in csv.DictReader(open(run / "co3plain" / "pictures.csv"))]
+        same = len(diffs) == a.expect and max(diffs) == 0
+        (run / "co3-reproduces.json").write_text(json.dumps({"reference": str(ref), "pictures": len(diffs),
+                                                             "largest_pixel_difference": max(diffs), "identical": same}, indent=1))
+        if not same:
+            modes.append("co3plain")
+    print(f"CO3 redrawn on this card reproduces the blind-called reference exactly: {same}; rows on the sheet: {modes}")
+    for mode in modes:
         got = list(csv.DictReader(open(run / mode / "pictures.csv")))
         if len(got) != a.expect:
             raise SystemExit(f"{run / mode} holds {len(got)} pictures, not {a.expect}")
@@ -571,7 +676,11 @@ def main(argv=None):
     d.add_argument("--out", required=True)
     d.add_argument("--pooled", choices=("background", "prompt"), default="background",
                    help="the joint row's pooled text vector: the release's background prompt, or the prompt's own")
+    d.add_argument("--boxes", help="eight numbers x0,y0,x1,y1 of the first species' box then the second's (0 to 1, "
+                   "top left origin); default BOXES, two side-by-side halves with a margin")
     d.add_argument("--no-guidance", action="store_true", help="masking and refinement only, no latent guidance")
+    d.add_argument("--checkpoint", choices=("auto", "on", "off"), default="auto",
+                   help="recompute activations in the guidance's backward pass; auto: on for cards under 20 GB")
     c = sub.add_parser("compare")
     c.add_argument("--ref", required=True)
     c.add_argument("--row", required=True)
@@ -589,6 +698,8 @@ def main(argv=None):
     bl = sub.add_parser("blind")
     bl.add_argument("--run", required=True, help="the run folder holding ba/ and co3ba/")
     bl.add_argument("--expect", type=int, default=48, help="pictures per mode")
+    bl.add_argument("--co3-ref", default="/datasets/mmolefe/poe_repair_min/paper2/paper2-early-window-identity-test/co3",
+                    help="CO3's blind-called row (26 of 48 two clear), drawn on an RTX 3090")
     bl.add_argument("--seed", type=int, default=3122, help="the sheet's shuffle seed (lists use it too)")
     bl.add_argument("--agents", type=int, default=4)
     bl.add_argument("--calls-dir", default=str(HERE.parent.parent / "data/paper2/p2l-result"))
@@ -597,8 +708,14 @@ def main(argv=None):
     ck.add_argument("--b", default="osprey")
     ck.add_argument("--seed", type=int, default=13001)
     ck.add_argument("--out", required=True)
+    gc = sub.add_parser("gradcheck")
+    gc.add_argument("--a", default="hawk")
+    gc.add_argument("--b", default="osprey")
+    gc.add_argument("--seed", type=int, default=13001)
+    gc.add_argument("--out", required=True)
     a = p.parse_args(argv)
-    {"draw": draw, "compare": compare, "sheet": sheet, "lists": lists, "blind": blind, "check": check}[a.cmd](a)
+    {"draw": draw, "compare": compare, "sheet": sheet, "lists": lists, "blind": blind, "check": check,
+     "gradcheck": gradcheck}[a.cmd](a)
 
 
 if __name__ == "__main__":

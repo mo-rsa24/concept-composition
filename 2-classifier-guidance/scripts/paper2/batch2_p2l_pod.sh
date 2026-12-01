@@ -31,7 +31,7 @@ PY
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES=0
 export PYTHONPATH="$CO3:$REPO/scripts/shared:$REPO"
 cd "$REPO" || exit 7
-for mode in co3ba ba; do
+for mode in co3plain co3ba ba; do   # co3plain: CO3 alone on this card (a 4090 does not redraw the 3090's pictures)
   echo "[$(date -u +%H:%M:%S)] draw $mode"
   python 2-classifier-guidance/scripts/paper2/paper2_bounded_attention.py draw --mode $mode --pairs-file $PAIRS \
       --seeds 13001:13004 --out $OUT/$mode || { echo "FAILED: draw $mode"; exit 1; }
