@@ -11,7 +11,8 @@
 #   PAIRS  pairs file (default: the 16 test pairs of CO3's 26 of 48)
 #   SEEDS  seed range (default 13001:13004, the test seeds 13001 to 13003)
 #   MODES  modes in order (default "co3plain co3ba ba"); co3plain is CO3 alone through this file's processor, on this card
-#   BOXES  optional, eight numbers x0,y0,x1,y1,x0,y0,x1,y1 (default: the script's side-by-side halves with a margin)
+#   BOXES  optional, eight numbers x0:y0:x1:y1:x0:y0:x1:y1 (colons: sbatch --export splits on commas) (default: the script's side-by-side halves with a margin)
+#   CHECKPOINT  optional, on or off: recompute activations in the guidance's backward pass (default: on under 20 GB)
 #   BLIND  1 builds the blind sheet and reviewer lists once the modes are drawn
 #   MIN    free MiB the GPU guard asks for (default 10000, an RTX 3060 shows about 11,900 when idle)
 #
@@ -40,7 +41,7 @@ mkdir -p "$OUT"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True   # less fragmentation in the guidance pass; no change to numerics
 for m in $MODES; do
   bash $S/paper2_launch.sh paper2-bounded-attention co3 "$MIN" paper2_bounded_attention.py draw --mode "$m" \
-      --pairs-file "$PAIRS" --seeds $SEEDS --out "$OUT/$m" ${BOXES:+--boxes $BOXES} < /dev/null || { echo "STOPPED: mode $m"; exit 1; }
+      --pairs-file "$PAIRS" --seeds $SEEDS --out "$OUT/$m" ${BOXES:+--boxes $BOXES} ${CHECKPOINT:+--checkpoint $CHECKPOINT} < /dev/null || { echo "STOPPED: mode $m"; exit 1; }
 done
 if [ -d "$OUT/co3plain" ]; then
   "$PY" $S/paper2_bounded_attention.py compare --ref "$CO3" --row "$OUT/co3plain" --out "$OUT/co3plain/compare-to-co3.json"

@@ -387,7 +387,9 @@ def draw(a: argparse.Namespace) -> None:
     card_gib = torch.cuda.get_device_properties(0).total_memory / 2 ** 30
     router.checkpoint = a.checkpoint == "on" or (a.checkpoint == "auto" and card_gib < 20)
     if a.boxes:
-        v = [float(x) for x in a.boxes.split(",")]
+        v = [float(x) for x in a.boxes.replace(":", ",").split(",") if x]   # colons pass through sbatch --export
+        if len(v) != 8 or not all(0 <= x <= 1 for x in v):
+            raise SystemExit(f"--boxes needs eight numbers from 0 to 1, got {a.boxes!r}")
         router.boxes = (tuple(v[:4]), tuple(v[4:]))
     torch.cuda.reset_peak_memory_stats()
     settings = {"mode": a.mode, "pooled": a.pooled, "guidance": not a.no_guidance, "boxes": router.boxes,
