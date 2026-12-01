@@ -794,6 +794,15 @@ Per count, the composition-made misses (experts right, Method A wrong) are 18 of
 | A blind depth-order call (which object is in front), separate from contact | (Codex) | reviewers only | no |
 Rivals (MultiDiffusion with masks, paste with a learned seam repair, best of N at equal compute) wait until a method has shown it works, as the owner set.
 
+2026-12-01 13:15 UTC (cluster clock), Paper 1, **the owner: implement and queue every idea from the two reviews.** Four builders work in parallel, each on its own files (only P1-w edits `paper1_interaction.py`); each runs a smoke test, submits, and reports job ids to the supervisor, who records results. **Bars, written before any result.** Screening is on the 384 tuning touching cases (128 per count, D3's cases), against Method A twice per step on the same cases (the P1-u uniform run): **evidence if counts right rise by at least 20 with contact down by at most 10; a rise of 10 to 19 is inconclusive; under 10 is a null.** A method that passes screening goes once to the 626 evaluation cases against the count-fix bar already set (counts right at least 340, contact at least 517), then a blind hand count.
+
+| Run | Idea | Its own extra bar |
+|---|---|---|
+| P1-v | count steering on each expert at sampling time (CountSteer, arXiv 2511.11253): per step, the mean hidden-state difference between the expert's own count-right and count-wrong lone drawings, added back with a strength chosen on tuning cases | first, the lone experts' own-count read on the 384 tuning cases rises by at least 20 with each expert's pictures unchanged by eye on 16 seeds; only then the composed screen |
+| P1-w | the two-count correction trained with both counts hidden on 12 percent of examples, sampled with count guidance on the steps where counts settle | with guidance off it must match the plain two-count run (97837) within 10 of 384 on counts and contact; the screen is guidance on against guidance off |
+| P1-x | layout repair during sampling (Make It Count, CVPR 2025): read each colour's objects at a middle step, add a centre for a missing object, continue from the repaired picture | the screen as above |
+| P1-y | one slot per asked object inside the correction (DETR, OcclusionFormer), each slot matched to one renderer object and supervised by its centre and mask | the screen as above |
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
