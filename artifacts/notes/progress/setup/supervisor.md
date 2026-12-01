@@ -885,6 +885,8 @@ Reading: Method A and the joint model are level on count error and survival (Met
 
 2026-12-01 15:53 UTC (cluster clock), Paper 1, **P1-aa's three trainings are running on RunPod.** First launch: regime B started; regime A's pod never answered on SSH (stopped through the API, no runtime) and regime C found no RTX 4090 free. Both retried on the first try of a retry loop and started with guards and watchers (pods b2r-aa-a yuxzhyxx1keh02, b2r-aa-b 3fss741uxen4nt, b2r-aa-c n2jiv4dr031nqi; each stops itself after 2.73 hours at most). The nine-pair evaluations start on the cluster's batch partition when each checkpoint is copied back. Balance $30.48.
 
+2026-12-01 16:41 UTC (cluster clock), Paper 1, **the owner approved retraining the correction on the count-adapted experts (P1-ac).** One change from the best version: the correction is trained with the adapted experts' predictions as its inputs (same 7,274 joint scenes, seed 0, width 192, 48,000 updates, monitor on), then sampled with the adapted experts, twice per step and with layout repair. **Bar, written before any result,** on the 384 tuning touching cases: evidence if counts right rise by at least 20 against the same sampler with adapted experts and the old correction (216 twice per step; 274 with layout repair), contact down at most 10; 10 to 19 inconclusive; under 10 a null. A run that passes goes to the 626 evaluation cases and a blind hand count. Built by the P1-ab builder; trained on a RunPod RTX 4090 (about 7.7 hours, about $6.85) since bigbatch is full.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
