@@ -16,7 +16,8 @@ W&B run (job_type "paper1-read") holding:
                  purple, both right, note; with --reference also the reference's counts right, touch and picture, and the change
 With --reference (another count-read.json; --reference-pictures picks its folder when it holds several), on the cases both reads
 share: vs_reference/<line>_repaired (reference wrong, this right) and vs_reference/<line>_broken (reference right, this wrong) for
-counts right, contact and both right, pooled and per asked count, and the reference's own numbers under reference/*.
+counts right, contact and both right, pooled and per asked count, and the reference's own numbers on those shared cases under
+reference/* (a reference read over more cases, such as 384 against a 129-case progress check, is cut to the shared cases).
 
 It reads only files, never a GPU, and imports no torch, so it runs on the login node. It writes <root>/<run>/wandb-read.json (the
 numbers, the W&B URL) and <root>/<run>/grid.png. A failure to reach W&B is printed and exits 0 (so it never fails a job chain);
@@ -172,8 +173,12 @@ def build(args):
         ref_folder, ref_entry = pick_folder(json.loads(ref_path.read_text()), args.reference_pictures)
         ref_rows = rows_of(ref_entry)
         pooled, per, _ = comparison(rows, ref_rows)
-        out["reference"] = {"read": str(ref_path), "pictures": str(ref_folder), "pooled": numbers(ref_rows),
-                            "per_count": {str(k): v for k, v in by_count(ref_rows).items()}}
+        mine = {(r["asked_count"], r["seed"]) for r in rows}
+        shared = [r for r in ref_rows if (r["asked_count"], r["seed"]) in mine]     # the reference on this run's cases only
+        out["reference"] = {"read": str(ref_path), "pictures": str(ref_folder), "pooled": numbers(shared),
+                            "per_count": {str(k): v for k, v in by_count(shared).items()},
+                            "pooled_all_its_cases": numbers(ref_rows)}
+        ref_rows = shared
         out["vs_reference"] = {"pooled": pooled, "per_count": {str(k): v for k, v in per.items()}}
     return out, rows, folder, ref_rows, ref_folder
 

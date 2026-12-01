@@ -43,6 +43,7 @@ def test_numbers_and_repairs(tmp_path):
     assert v["shared_cases"] == 3                                  # seed 12 (count 2) and 99 are in only one read
     assert (v["counts_right_repaired"], v["counts_right_broken"]) == (1, 1)
     assert (v["contact_repaired"], v["contact_broken"]) == (0, 1)
+    assert out["reference"]["pooled"]["cases"] == 3 and out["reference"]["pooled_all_its_cases"]["cases"] == 4
     assert (tmp_path / "out" / "grid.png").exists() and out["wandb_run"] is None
     # a run folder works in place of --read
     pw.main(["--root", str(tmp_path), "--run", "out2", "--run-folder", str(tmp_path / "a"), "--no-wandb"])
