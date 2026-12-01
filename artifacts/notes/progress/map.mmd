@@ -81,7 +81,7 @@ flowchart TB
   X1["Detour: zoom-ladder, about 430k tokens"]:::detour -.-> P2
   X2["Detour: reading route and pictures, about 1.8M tokens"]:::detour -.-> P2
   X3["Paper 1: layout repair confirmed blind; preference on counts 338 (misses 340 by 2); correction retrain on adapted experts training on RunPod; reuse test on RunPod; controls, slots, scaling training"]:::detour -.-> P2
-  X4["Paper 2: species alone 66 of 74 drawable; varied pairs called (263 of 456 two clear); DreamSync vs DPO selecting; Bounded Attention being built"]:::detour -.-> P2
+  X4["Paper 2: species alone 66 of 74 drawable; DreamSync and DPO dials launching on RunPod (33 training, 10 held-out matched pairs); Bounded Attention being built"]:::detour -.-> P2
   X5["Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"]:::detour -.-> P2
   L1 ~~~ L2 ~~~ L3 ~~~ L4 ~~~ L5 ~~~ L6 ~~~ L7 ~~~ L8 ~~~ L9 ~~~ L10 ~~~ L11
   S0 --> SA --> LOOP --> JOIN --> CAL --> SE --> SF --> GOAL
