@@ -108,12 +108,12 @@ case "${1:-}" in
   pod)  regime_ok "${2:-}"; pod $2 ;;
   eval) regime_ok "${2:-}"; R=$(run_of $2); REPO=$WT; export REPO; eval_jobs $2 $R $P/$R/interaction.pt ;;
   smoke)
-    R=paper1-p1aa-smoke; export REPO=$WT
+    R=paper1-p1aa-smoke-$(date -u +%m%d%H%M); export REPO=$WT
     T=$(sbatch --parsable --no-requeue --partition=batch --exclude=mscluster171 --export=ALL,FREE_MIN_MIB=9000,WANDB_MODE=offline \
       --time=01:30:00 --job-name=$R-train $HERE/paper1_gpu.sbatch $R \
       paper1_reuse_packs.py pack --run $R/pack --regime C --n $N --partial-pool \
       + paper1_interaction.py train --run $R --positives $P/$R/pack --seed 0 --updates 300 --width 192 --two-count --val-every 100 \
-        --eval-every 150 --eval-seeds 4 --eval-reference $P/paper1-methodA-joint4-w192-u48k/interaction.pt --eval-split $SPLIT \
+        --eval-every 150 --eval-seeds 3 --eval-reference $P/paper1-methodA-joint4-w192-u48k/interaction.pt --eval-split $SPLIT \
         --wandb-title "P1-aa smoke test (300 updates)" --wandb-notes "smoke test, not a result" --wandb-tags "P1-aa,smoke" \
         --wandb-group "$GROUP") || exit 1
     echo "$(date -u +%FT%TZ) smoke training $T" | tee -a $OUTF
