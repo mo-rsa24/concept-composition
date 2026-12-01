@@ -53,16 +53,22 @@ def find_read(path):
     raise SystemExit(f"no count-read.json at {path}")
 
 
-def pick_folder(read, wanted=None):
+def resolve(key, root):
+    """A read's folder key as a path: as written when absolute, else under the Paper 1 root (count_read keys runs given by name)."""
+    k = Path(key)
+    return k if k.is_absolute() else Path(root) / k
+
+
+def pick_folder(read, wanted=None, root=PAPER1_ROOT):
     """(picture folder, its entry) from a count-read.json: the key equal to `wanted` (a path), else the first key."""
     if wanted:
-        w = str(Path(wanted))
+        w = Path(wanted)
         for key in read:
-            if str(Path(key)) == w or Path(key).name == w:
-                return Path(key), read[key]
+            if resolve(key, root) == resolve(w, root) or str(Path(key)) == str(w):
+                return resolve(key, root), read[key]
         raise SystemExit(f"{wanted} is not among the read's folders: {list(read)}")
     key = next(iter(read))
-    return Path(key), read[key]
+    return resolve(key, root), read[key]
 
 
 def rows_of(entry):
@@ -163,14 +169,14 @@ def build(args):
     read_path = find_read(args.read) if args.read else find_read(Path(args.run_folder) / "read")
     read = json.loads(read_path.read_text())
     wanted = args.pictures or (str(Path(args.run_folder) / "rows") if args.run_folder and not args.read else None)
-    folder, entry = pick_folder(read, wanted)
+    folder, entry = pick_folder(read, wanted, args.root)
     rows = rows_of(entry)
     out = {"read": str(read_path), "pictures": str(folder), "seed_choice": entry.get("seed_choice"),
            "pooled": numbers(rows), "per_count": {str(k): v for k, v in by_count(rows).items()}}
     ref_rows = ref_folder = None
     if args.reference:
         ref_path = find_read(args.reference)
-        ref_folder, ref_entry = pick_folder(json.loads(ref_path.read_text()), args.reference_pictures)
+        ref_folder, ref_entry = pick_folder(json.loads(ref_path.read_text()), args.reference_pictures, args.root)
         ref_rows = rows_of(ref_entry)
         pooled, per, _ = comparison(rows, ref_rows)
         mine = {(r["asked_count"], r["seed"]) for r in rows}
