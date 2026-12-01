@@ -109,7 +109,10 @@ def make_editor(prompt: str, tokens: dict, ba, boxes=BOXES):
                 raise StopForward
             maps = self.cross_loss_layers | self.self_loss_layers | self.cross_mask_layers | self.self_mask_layers
             if self.cur_att_layer in maps:
-                return super().forward(q, k, v, is_cross, place_in_unet, num_heads, **kwargs)
+                # plain fp16 as in the release; under CO3's autocast its softmax would run in fp32, doubling the saved maps
+                # and the k-means distances of the mask refinement (which then does not fit a 12 GB card)
+                with torch.autocast(device_type="cuda", enabled=False):
+                    return super().forward(q.half(), k.half(), v.half(), is_cross, place_in_unet, num_heads, **kwargs)
             b = q.size(0) // num_heads
             if is_cross:
                 masks = self._hide_other_subjects_from_tokens(b // 2, q.size(1), k.size(1), q.dtype, q.device)
