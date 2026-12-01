@@ -766,6 +766,8 @@ Pick at step 22 against the first try on the same cases: 52 repaired, 3 broken, 
 
 2026-12-01 11:40 UTC (cluster clock), Paper 1, **pricing best of N from pictures already on disk** (no new job; D3's eight tries on 384 tuning cases, each final picture counted by the automatic counter; `/datasets/mmolefe/poe_repair_min/dial-probes/d3/best-of-n.json`). Cases where at least one of the first N tries has both counts right: 1 try 203, 2 tries 269, 4 tries 331, 8 tries 372 of 384 (1 object: 113, 128, 128, 128; 2 objects: 62, 90, 115, 128; 3 objects: 28, 51, 88, 116). These are upper bounds on what a pick can reach (D3's pick at step 22 got 344 against 372 available, and the blind count found the counter overstates the gain by about a third). Reading: most of the gain for 1 and 2 objects comes by 2 to 4 tries; 3 objects keeps gaining to 8, so the number of tries could grow with the asked count.
 
+2026-12-01 12:20 UTC (cluster clock), Paper 1, **Slurm is accepting jobs again.** Self-attention (97753, mscluster49) and three-times-longer with weight averaging (97816, mscluster63) started from zero at about 11:31 UTC; render set 2:1 (97993) completed; set 1:3 (97994) is running. Sets 3:1, 2:3 and 3:2 (97834 to 97836) hit their 14-hour limit at 10:38 UTC with about 930 of 1,213 touching scenes each, because the outage stalled them; the render script fills up to its target, so they were resubmitted with unchanged lines as 98025 to 98027, and the two-count training (97837) now waits on 97994 and 98025 to 98027.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
