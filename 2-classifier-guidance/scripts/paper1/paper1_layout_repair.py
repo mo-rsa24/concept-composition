@@ -20,7 +20,7 @@ The same idea in this project's pixel EDM2 setting, kept training-free and simpl
      1000, mid-way; the preview is this setting's way of reading the layout a trajectory is heading for.
   3. The repair, planned on the preview and written into D in the sampler's -1 to 1 scale, giving a repaired picture D':
        too few objects of a colour: copy one of that colour's objects in the preview (the one of median size; its pixels are the
-         component grown by 1 pixel and kept where the preview differs from the empty scene) to a new place. The new place is the
+         component grown by 1 pixel, kept where the preview differs from the empty scene and off the other colour's pixels) to a new place. The new place is the
          one, among allowed centres, whose copy touches nothing already drawn (any foreground pixel of the preview, grown by GAP
          pixels, and anything pasted before it) and lies nearest the mean centre of the objects already there, so the scene stays
          compact as the joint training scenes are. Allowed centres are the floor positions where the lone experts put object
@@ -181,7 +181,7 @@ def plan_repair(p01, p_model, d_model, k, empty01, empty_model, prior, remove_ex
                 record["actions"].append({"colour": colour, "kind": "no-template", "missing": k})
                 continue
             src = sorted(have, key=lambda o: o.sum())[len(have) // 2]                  # the median-size object
-            template = ndimage.binary_dilation(src, EIGHT, iterations=TEMPLATE_GROW) & front
+            template = ndimage.binary_dilation(src, EIGHT, iterations=TEMPLATE_GROW) & front & ~other
             for _ in range(k - len(have)):
                 shift = place(template, occupied, prior, target)
                 if shift is None:
