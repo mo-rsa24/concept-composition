@@ -13,9 +13,12 @@ What Bounded Attention does, from its bounded_attention.py and pipeline_stable_d
      attention (layers 70 to 81, up_blocks.0 at 32 by 32) into its box.
   3. refinement, from step 15, every 5 steps: the regions become clusters of the mean self-attention maps.
 All three need one box per subject; the release has no box-free mode. The boxes here are fixed and the same for every
-pair: two side-by-side halves with a margin (BOXES). Plain halves covering the whole picture would leave no background,
-and then the guidance loss is exactly 0 (its iou is foreground / (foreground + 2 * background)), so the margin keeps
-the guidance alive and leaves shared background for the scene. The first asked species goes on the left.
+pair, one in each half of the picture (BOXES): 80% of the half's width, centred, over the lower 60% of the height. Boxes
+filling the halves (x 0.02 to 0.48 and 0.52 to 0.98, y 0.15 to 0.95) leave almost no shared background, so each
+subject's self-attention is walled off from the other's half: Bounded Attention alone drew panelled collages with hard
+seams on 5 of 6 pictures with them (paper2-bounded-attention/smoke/ba, and boxes-check-sheet.png on tuning seed 12001). Boxes
+covering the whole picture would also zero the guidance loss (its iou is foreground / (foreground + 2 * background)).
+The first asked species goes on the left.
 
 Modes (each in its own process, one output folder each, a picture per pair and seed):
 
@@ -66,7 +69,7 @@ BA_DIR = Path("/datasets/mmolefe/poe_repair_min/third_party/bounded-attention")
 BA_COMMIT = "aeb6580e2f203f5f78e532b9c97f103219849e5c"
 BA_DEPS = Path("/datasets/mmolefe/poe_repair_min/third_party/ba-pydeps")
 
-BOXES = ((0.02, 0.15, 0.48, 0.95), (0.52, 0.15, 0.98, 0.95))   # x0, y0, x1, y1; 0,0 is the top left
+BOXES = ((0.05, 0.3, 0.45, 0.9), (0.55, 0.3, 0.95, 0.9))   # x0, y0, x1, y1; 0,0 is the top left
 # run_xl.py's run() defaults and the layers it passes (list(range(70, 82)) for both losses)
 BA_SETTINGS = dict(init_step_size=18, final_step_size=5, first_refinement_step=15, num_clusters_per_subject=3,
                    cross_loss_scale=1.5, self_loss_scale=0.5, classifier_free_guidance_scale=7.5, num_gd_iterations=5,
