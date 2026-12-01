@@ -168,6 +168,27 @@ use its number. W 1 is delta itself; W 0 is the delta that never saw a count. Ne
 0 (refused otherwise, since delta's answer to the "no count" value is then untrained). Each guided application costs one more delta
 call; the experts are not called again.
 
+What delta reads (train --delta-inputs; "experts", the default, is Method A exactly: the same network, the same starting weights,
+the same lines run). Paper 1 queue item P1-z, two controls for whether reading the three experts separately matters (supervisor
+page, 2026-12-01 13:58 UTC). The network's shape is Method A's except its first 3 by 3 convolution, whose input channel count follows
+what it reads; the checkpoint records delta_inputs, and load_interaction, sample and the in-training monitor rebuild and run it the
+same way.
+  "sum": delta reads the noisy picture (scaled by c_in, as always) and the plain sum D_red + D_blue - D_empty as one picture, 6 input
+  channels in place of 12, so at width w the first convolution has 6 * 9 * w fewer weights (10,368 at width 192). Its output is
+  added to the plain sum as in Method A, so an untrained delta is still the plain sum exactly. Under --delta-applications, each
+  further pass reads the corrected prediction as its one picture (the same shifted guesses as Method A, summed).
+  "none": no expert prediction is read and no plain sum is added. The network's output is the whole denoised picture, through
+  EDM2's own preconditioning (networks_edm2.py Precond.forward): D(x, sigma) = c_skip(sigma) x + c_out(sigma) F(c_in(sigma) x;
+  sigma, count), with c_skip = sigma_data^2 / (sigma^2 + sigma_data^2). So this control is a small joint denoiser with the experts'
+  own parameterisation, trained on the same scenes with the same loss, and differs from Method A only in what it is given and what
+  its output is added to. The first convolution reads 3 channels (9 * 9 * w fewer weights than Method A, 15,552 at width 192). The
+  last convolution still starts at zero, as EDM2's output gain does, so an untrained network gives c_skip x. The experts are never
+  called, in training, validation or sampling (they are loaded only for the decoder the in-training monitor uses), so each update and
+  each sampler evaluation skip the three expert passes. Applying the network again (--delta-applications above 1) would read the same
+  inputs and give the same value, so it is computed once per evaluation whatever that option says. --zero-delta, --delta-scale and
+  --gate-band are refused for it, since there is no plain sum to fall back to.
+  Neither control is combined with --adv-weight, --presence-weight or --centre-weight in this code.
+
 In-training evaluation (train --eval-every N; 0, the default, is off, and then nothing below runs or is drawn). paper1_monitor.py:
 every N updates, at update 0 and at the last, the judged weights (averaged under --ema-decay) sample --eval-seeds fixed tuning
 touching seeds (48 by default, 16 per count, from --eval-split, never evaluation seeds) with delta applied twice per step, and
@@ -264,6 +285,20 @@ def c_out(sigma):
     return sigma * SIGMA_DATA / (sigma ** 2 + SIGMA_DATA ** 2).sqrt()
 
 
+def c_skip(sigma):
+    return SIGMA_DATA ** 2 / (sigma ** 2 + SIGMA_DATA ** 2)
+
+
+DELTA_INPUTS = ("experts", "sum", "none")   # --delta-inputs; "experts" is Method A
+DELTA_INPUT_CHANNELS = {"experts": 12, "sum": 6, "none": 3}
+
+
+def joint_alone(x, sigma, out):
+    """--delta-inputs none: the denoised picture c_skip(sigma) x + out, with out = c_out(sigma) F from InteractionNet.forward, as
+    EDM2's Precond.forward forms D from its network's output."""
+    return c_skip(sigma.float().view(-1, 1, 1, 1)) * x.float() + out
+
+
 def loss_weight(sigma):
     """EDM2's lambda(sigma) = (sigma^2 + sigma_data^2) / (sigma sigma_data)^2, which is 1 / c_out(sigma)^2."""
     return (sigma ** 2 + SIGMA_DATA ** 2) / (sigma * SIGMA_DATA) ** 2
@@ -333,13 +368,16 @@ def count_onehot(count):
 class InteractionNet(nn.Module):
     """delta(x, sigma, count, D_red, D_blue, D_empty) = c_out(sigma) * F(c_in(sigma) x, D_red, D_blue, D_empty; sigma, count)."""
 
-    def __init__(self, width=WIDTH, groups=GROUPS, attention16=False, two_count=False):
+    def __init__(self, width=WIDTH, groups=GROUPS, attention16=False, two_count=False, inputs="experts"):
         super().__init__()
         self.width, w = width, width
         self.attention16 = bool(attention16)
         self.two_count = bool(two_count)                      # --two-count: red's and blue's counts as two one-hots (6 values)
+        if inputs not in DELTA_INPUTS:
+            raise ValueError(f"inputs must be one of {DELTA_INPUTS}")
+        self.inputs = inputs                                  # --delta-inputs: what the first convolution reads
         self.cond = nn.Sequential(nn.Linear(FOURIER + (6 if self.two_count else 3), EMB), nn.SiLU(), nn.Linear(EMB, EMB), nn.SiLU())
-        self.conv_in = nn.Conv2d(12, w, 3, padding=1)
+        self.conv_in = nn.Conv2d(DELTA_INPUT_CHANNELS[inputs], w, 3, padding=1)
         self.enc = nn.ModuleList([Block(w, w, groups=groups), Block(w, w, groups=groups)])
         self.mid = nn.ModuleList([Block(w, 2 * w, groups=groups), Block(2 * w, 2 * w, groups=groups)])
         self.dec = nn.ModuleList([Block(3 * w, w, groups=groups), Block(w, w, groups=groups)])
@@ -364,7 +402,12 @@ class InteractionNet(nn.Module):
         else:
             onehot = count.float() if count.dim() == 2 else count_onehot(count)
         e = self.cond(torch.cat([fourier(sigma.float()), onehot], 1))
-        h = self.conv_in(torch.cat([c_in(s4) * x.float(), d_red.float(), d_blue.float(), d_empty.float()], 1))
+        pics = [c_in(s4) * x.float()]
+        if self.inputs == "experts":
+            pics += [d_red.float(), d_blue.float(), d_empty.float()]
+        elif self.inputs == "sum":                            # the plain sum's own operations, as combined() forms it
+            pics.append((d_red + d_blue - d_empty).float())
+        h = self.conv_in(torch.cat(pics, 1))
         for blk in self.enc:
             h = blk(h, e)
         skip = h
@@ -378,7 +421,7 @@ class InteractionNet(nn.Module):
             h = blk(h, e)
         return self.conv_out(h)
 
-    def forward(self, x, sigma, count, d_red, d_blue, d_empty):
+    def forward(self, x, sigma, count, d_red=None, d_blue=None, d_empty=None):
         return c_out(sigma.float().view(-1, 1, 1, 1)) * self.raw(x, sigma, count, d_red, d_blue, d_empty)
 
     def logvar(self, sigma):
@@ -455,6 +498,9 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, bl
             raise SystemExit("--delta-count is for a one-count delta with both experts told the same count")
         count = torch.full((n,), delta_k, device=DEV)
     scale = 0.0 if zero_delta else delta_scale
+    alone = getattr(model, "inputs", "experts") == "none"
+    if alone and scale != 1.0:
+        raise SystemExit("a --delta-inputs none checkpoint is the whole denoiser: no --zero-delta or --delta-scale")
     guided = guidance != 1.0
     null = torch.zeros_like(count) if guided else None       # the "no count" value: count 0, an all-zero one-hot
     steps_guided = set(guidance_steps or ())
@@ -468,6 +514,8 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, bl
 
     def denoise(x, s, step, second=False):
         sv = s.expand(len(x))
+        if alone:                                            # --delta-inputs none: no expert is called, computed once
+            return joint_alone(x, sv, delta(x, sv, step, None, None, None))
         d_r, d_b, d_e = expert_guesses(nets, x, sv, labels, labels_blue)
         d = combined(d_r, d_b, d_e, delta(x, sv, step, d_r, d_b, d_e), scale)
         times = applications if schedule is None else schedule.get(int(step), applications)
@@ -525,6 +573,8 @@ def gated_denoiser(nets, model, k, n, mask_red, mask_blue, gate, zero_delta=Fals
     with M_red and M_blue the region sampler's masks (paper1_sample.region_denoiser, the same lone-sample object masks) and g the
     contact gate. The three experts and delta are each called once per evaluation, with delta given the same inputs as ungated
     Method A, so inside the gate the value is Method A's exactly and outside it the region sampler's exactly."""
+    if getattr(model, "inputs", "experts") == "none":
+        raise SystemExit("--gate-band is not for a --delta-inputs none checkpoint")
     labels = ps.one_hot(k, n)
     count = torch.full((n,), k, device=DEV)
     scale = 0.0 if zero_delta else 1.0
@@ -615,8 +665,11 @@ def validation_loss(nets, model, val, batch=128):
     for i in range(0, len(x0), batch):
         xb, cb, sb = x0[i:i + batch].to(DEV), counts[i:i + batch].to(DEV), sigma[i:i + batch].to(DEV)
         xt = xb + sb.view(-1, 1, 1, 1) * noise[i:i + batch].to(DEV)
-        d_r, d_b, d_e = expert_guesses(nets, xt, sb, *count_labels(cb))
-        d_new = combined(d_r, d_b, d_e, model(xt, sb, cb, d_r, d_b, d_e))
+        if getattr(model, "inputs", "experts") == "none":   # no expert is called
+            d_new = joint_alone(xt, sb, model(xt, sb, cb))
+        else:
+            d_r, d_b, d_e = expert_guesses(nets, xt, sb, *count_labels(cb))
+            d_new = combined(d_r, d_b, d_e, model(xt, sb, cb, d_r, d_b, d_e))
         total += float((loss_weight(sb.view(-1, 1, 1, 1)) * (d_new - xb) ** 2).sum())
         n += xb.numel()
     return total / max(1, n)
@@ -653,9 +706,14 @@ def training_loss(nets, model, x0, count, sigma, noise, return_d=False, presence
     (presence value, owned share)) when presence is given. presence None (the default) runs exactly the lines it always ran."""
     s4 = sigma.view(-1, 1, 1, 1)
     xt = x0 + s4 * noise
-    with torch.no_grad():
-        d_r, d_b, d_e = expert_guesses(nets, xt, sigma, *count_labels(count))
-    d_new = combined(d_r, d_b, d_e, model(xt, sigma, count if delta_count is None else delta_count, d_r, d_b, d_e))
+    if getattr(model, "inputs", "experts") == "none":       # --delta-inputs none: the whole denoiser, no expert is called
+        if presence is not None:
+            raise SystemExit("--presence-weight is not for --delta-inputs none")
+        d_new = joint_alone(xt, sigma, model(xt, sigma, count if delta_count is None else delta_count))
+    else:
+        with torch.no_grad():
+            d_r, d_b, d_e = expert_guesses(nets, xt, sigma, *count_labels(count))
+        d_new = combined(d_r, d_b, d_e, model(xt, sigma, count if delta_count is None else delta_count, d_r, d_b, d_e))
     logvar = model.logvar(sigma)
     loss = ((loss_weight(s4) / logvar.exp()) * (d_new - x0) ** 2 + logvar).mean()
     if presence is None:
@@ -778,14 +836,15 @@ class Adversary:
 def save_checkpoint(path, model, settings, update, val):
     torch.save({"delta": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}, "width": model.width,
                 "groups": GROUPS, "update": update, "validation_loss": val, "settings": settings,
-                **({"attention16": True} if model.attention16 else {}), **({"two_count": True} if model.two_count else {})}, path)
+                **({"attention16": True} if model.attention16 else {}), **({"two_count": True} if model.two_count else {}),
+                **({"delta_inputs": model.inputs} if getattr(model, "inputs", "experts") != "experts" else {})}, path)
 
 
 def load_interaction(path):
     """interaction.pt to an InteractionNet on DEV in eval mode with no gradients, and the checkpoint's record."""
     ckpt = torch.load(path, map_location="cpu")
     model = InteractionNet(ckpt["width"], ckpt.get("groups", GROUPS), attention16=ckpt.get("attention16", False),
-                           two_count=ckpt.get("two_count", False))
+                           two_count=ckpt.get("two_count", False), inputs=ckpt.get("delta_inputs", "experts"))
     model.load_state_dict(ckpt["delta"])
     return model.to(DEV).eval().requires_grad_(False), {k: v for k, v in ckpt.items() if k != "delta"}
 
@@ -867,9 +926,12 @@ def cmd_train(args):
     if args.two_count:
         if args.adv_weight > 0 or args.presence_weight > 0:
             raise SystemExit("--two-count is not combined with --adv-weight or --presence-weight in this code")
-        model = InteractionNet(args.width, attention16=args.attention16, two_count=True).to(DEV).train()
+        model = InteractionNet(args.width, attention16=args.attention16, two_count=True, inputs=args.delta_inputs).to(DEV).train()
     else:
-        model = (InteractionNet(args.width, attention16=True) if args.attention16 else InteractionNet(args.width)).to(DEV).train()
+        model = (InteractionNet(args.width, attention16=True, inputs=args.delta_inputs) if args.attention16
+                 else InteractionNet(args.width, inputs=args.delta_inputs)).to(DEV).train()
+    if args.delta_inputs != "experts" and (args.adv_weight > 0 or args.presence_weight > 0 or args.centre_weight > 0):
+        raise SystemExit("--delta-inputs sum or none is not combined with --adv-weight, --presence-weight or --centre-weight in this code")
     centre = None
     if args.centre_weight < 0:
         raise SystemExit("--centre-weight must be 0 or more")
@@ -971,6 +1033,17 @@ def cmd_train(args):
                          "centre_maps": args.centre_maps, "centre_blob_pixels": saved_maps["blob_pixels"],
                          "centre_maps_mask_check": {"scenes": saved_maps["mask_check"]["scenes"],
                                                     "mismatched": len(saved_maps["mask_check"]["mismatched"])}})
+    if args.delta_inputs != "experts":                       # P1-z (see the docstring); nothing here for Method A
+        fewer = (DELTA_INPUT_CHANNELS["experts"] - DELTA_INPUT_CHANNELS[args.delta_inputs]) * 9 * args.width   # first conv only
+        method_a = weight_count(model) + fewer
+        settings.update({"delta_inputs": args.delta_inputs, "delta_input_channels": DELTA_INPUT_CHANNELS[args.delta_inputs],
+                         "method_a_weights_same_width": method_a, "weights_fewer_than_method_a": method_a - weight_count(model),
+                         "delta_inputs_rule": {
+                             "sum": "the network reads c_in x and the plain sum D_red + D_blue - D_empty as one picture (6 channels); "
+                                    "its output is added to the plain sum, as Method A's",
+                             "none": "the network reads c_in x only (3 channels) and is the whole denoiser: D = c_skip x + c_out F, "
+                                     "EDM2's preconditioning; no expert is called and no plain sum is added; the validation "
+                                     "loss at update 0 is that of c_skip x, not the plain sum"}[args.delta_inputs]})
     if args.attention16:
         settings.update({"attention16": True, "attention_heads": model.attn.heads,
                          "attention_weights": sum(p.numel() for p in model.attn.parameters())})
@@ -1157,6 +1230,9 @@ def cmd_sample(args):
     t = ps.sigmas()
     counts = ps.parse_counts(args.counts)
     gated = args.gate_band is not None
+    inputs = getattr(model, "inputs", "experts")
+    if inputs == "none" and (args.zero_delta or args.delta_scale != 1.0 or gated):
+        raise SystemExit("a --delta-inputs none checkpoint is the whole denoiser: no --zero-delta, --delta-scale or --gate-band")
     if gated and args.delta_schedule:
         raise SystemExit("--delta-schedule is not for --gate-band")
     if args.delta_applications < 1 or (gated and args.delta_applications != 1):
@@ -1220,6 +1296,11 @@ def cmd_sample(args):
                                        "delta_repeat_rule": "each further pass reads D_red + c/2, D_blue + c/2, D_empty, c the "
                                                             "correction so far"} if args.delta_applications != 1 else {}),
                                    **({"delta_scale": args.delta_scale} if args.delta_scale != 1.0 else {}),
+                                   **({"delta_inputs": inputs, "delta_inputs_rule": (
+                                       "the checkpoint reads the plain sum as one picture; its output is added to the plain sum"
+                                       if inputs == "sum" else "the checkpoint is the whole denoiser, c_skip x + c_out F; no expert "
+                                       "is called and it is computed once per evaluation whatever --delta-applications says")}
+                                      if inputs != "experts" else {}),
                                    **({"delta_schedule": args.delta_schedule} if args.delta_schedule else {}),
                                    **({"count_guidance": args.count_guidance, "count_guidance_steps": args.count_guidance_steps,
                                        "count_guidance_rule": "on those sampler steps every delta application is delta(no count) + "
@@ -1315,6 +1396,10 @@ def build_parser():
     p.add_argument("--count-dropout", type=float, default=0.0,
                    help="P1-w: with this probability per example delta is told no count (count 0, an all-zero one-hot; both counts "
                         "under --two-count) while the experts keep the true counts (default 0: off, Method A exactly)")
+    p.add_argument("--delta-inputs", choices=DELTA_INPUTS, default="experts",
+                   help="P1-z: what delta reads. experts (the default): Method A exactly. sum: the plain sum as one picture in place "
+                        "of the three expert guesses, output added to the plain sum. none: no expert at all, the network is the whole "
+                        "denoiser (c_skip x + c_out F) and the experts are never called. See the docstring")
     p.add_argument("--presence-mean-empty", default=str(ps.PAPER1_ROOT / "paper1-first-lone-red" / "mean-empty.pt"),
                    help="the mean empty scene the presence term's masks are read against (default %(default)s)")
 
