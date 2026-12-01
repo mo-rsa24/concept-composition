@@ -35,6 +35,7 @@ PY=/home-mscluster/mmolefe/miniforge3/envs/co3/bin/python
 echo "[$(date -u +%FT%TZ)] job=${SLURM_JOB_ID:-none} node=$(hostname -s) commit=$(git rev-parse --short HEAD) out=$OUT modes=$MODES"
 for f in "$PAIRS" "$CO3/pictures.csv"; do [ -s "$f" ] || { echo "STOPPED: missing $f"; exit 7; }; done
 mkdir -p "$OUT"
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True   # less fragmentation in the guidance pass; no change to numerics
 for m in $MODES; do
   bash $S/paper2_launch.sh paper2-bounded-attention co3 "$MIN" paper2_bounded_attention.py draw --mode "$m" \
       --pairs-file "$PAIRS" --seeds $SEEDS --out "$OUT/$m" < /dev/null || { echo "STOPPED: mode $m"; exit 1; }

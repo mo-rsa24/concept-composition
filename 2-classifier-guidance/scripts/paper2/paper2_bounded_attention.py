@@ -228,6 +228,24 @@ def load_co3(out: Path):
     parser = co3_common.load_parser()
     model, config = co3_common.load("a cat and a dog", parser, out / "_config")
     model.unet.requires_grad_(False)
+    # The two text encoders (about 1.6 GB in fp16) wait on the CPU and come to the card only while encoding, so the
+    # guidance's backward pass fits a 12 GB card; the encoding itself still runs on the card, so nothing changes.
+    encode = model.get_text_embeds
+    device = model.unet.device
+
+    def get_text_embeds_on_card(*args, **kwargs):
+        model.text_encoder.to(device)
+        model.text_encoder_2.to(device)
+        try:
+            return encode(*args, **kwargs)
+        finally:
+            model.text_encoder.to("cpu")
+            model.text_encoder_2.to("cpu")
+            torch.cuda.empty_cache()
+    model.get_text_embeds = get_text_embeds_on_card
+    model.text_encoder.to("cpu")
+    model.text_encoder_2.to("cpu")
+    torch.cuda.empty_cache()
     return SimpleNamespace(model=model, config=config, parser=parser, co3=co3_common, attention=attention)
 
 
@@ -439,7 +457,7 @@ def lists(a: argparse.Namespace) -> None:
 
 You are one fresh reviewer agent calling pictures on a blind sheet. You see nothing but the rules and your own pages.
 
-**What to open.** Only these, all under `{sheet_dir}/`:
+**What to open.** Only these, all inside the sheet folder you are given (the folder holding this brief):
 
 1. `rules.txt`, the rules (version 4), read in full before the first page.
 2. Your list, `lists/<your list>.txt`, one page name per line.
@@ -464,6 +482,82 @@ reviewers 1 and 2 disagree, from a list the supervisor writes after both are in,
     missing = [n for n in names if n not in asked]
     if missing:
         raise SystemExit(f"names without an asked line: {missing}")
+
+
+def check(a: argparse.Namespace) -> None:
+    """The processor check, on one card: (1) one CO3 corrector call (4 rows, step 0) with the attention CO3 loads
+    against the same call through this file's processor with no bounding; (2) the whole CO3 picture with the attention
+    CO3 loads, saved beside the co3plain picture, so the gap between two full pictures can be read against (1)."""
+    from composers.utils_custom import seed_everything
+    from paper2_common import with_article
+    from paper2_identity_dial import finish_by_model, to_pil
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    env = load_co3(out)
+    model, unet = env.model, env.model.unet
+    stock = dict(unet.attn_processors)
+    kinds = sorted({type(p).__name__ for p in stock.values()})
+    prompt = f"{with_article(a.a)} and {with_article(a.b)}"
+    env.co3.set_prompt(model, env.config, prompt, env.parser)
+    seq, pool = model.text_embeds
+    x = env.co3.start_noise(model, a.seed)
+    t = model.scheduler.timesteps[0]
+    cond = {"time_ids": model.add_time_ids.repeat(4, 1), "text_embeds": pool[:-1]}
+
+    def call():
+        with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.float16):
+            return unet(torch.cat([x] * 4), t, encoder_hidden_states=seq[:-1], added_cond_kwargs=cond)["sample"].float()
+    e_stock = call()
+    e_stock2 = call()
+    router = Router()
+    install(unet, router)
+    e_mine = call()
+    unet.set_attn_processor(stock)
+    rel = lambda u, v: float((u - v).norm() / v.norm())
+    res = {"stock_processors": kinds, "device": torch.cuda.get_device_name(0), "pair": prompt, "seed": a.seed,
+           "one_call_rel_diff_mine_vs_stock": rel(e_mine, e_stock), "one_call_max_abs_mine_vs_stock":
+           float((e_mine - e_stock).abs().max()), "one_call_rel_diff_stock_repeat": rel(e_stock2, e_stock)}
+    seed_everything(a.seed)
+    x = env.co3.start_noise(model, a.seed)
+    for i, tt in enumerate(model.scheduler.timesteps):
+        with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.float16):
+            x = model.denoise_step(x, tt, i)
+    path = out / f"co3-stock-attention-seed-{a.seed}.png"
+    to_pil(finish_by_model(model, x)).save(path)
+    res["stock_picture"] = str(path)
+    print(json.dumps(res, indent=1))
+    (out / "check.json").write_text(json.dumps(res, indent=1))
+
+
+FIRST_RULES = Path("/datasets/mmolefe/poe_repair_min/paper2/paper2-first-identity-test/blind/sheet/rules.txt")
+
+
+def blind(a: argparse.Namespace) -> None:
+    """The blind sheet of both modes' pictures (paper2_sheets.py build, rules version 4), its leak check, rules.txt
+    against the first identity test's byte for byte, then the reviewer lists and brief. Stops if a mode is short."""
+    run = Path(a.run)
+    rows = []
+    for mode in ("ba", "co3ba"):
+        got = list(csv.DictReader(open(run / mode / "pictures.csv")))
+        if len(got) != a.expect:
+            raise SystemExit(f"{run / mode} holds {len(got)} pictures, not {a.expect}")
+        rows += [{"picture": r["picture"], "a": r["a"], "b": r["b"], "row": mode, "pair": r["pair"], "seed": r["seed"]}
+                 for r in got]
+    out = run / "blind"
+    if (out / "key").exists():
+        raise SystemExit(f"{out}/key exists: a sheet is already built there")
+    with open(run / "pictures.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["picture", "a", "b", "row", "pair", "seed"])
+        w.writeheader()
+        w.writerows(rows)
+    sheets = [sys.executable, str(HERE / "paper2_sheets.py")]
+    subprocess.run(sheets + ["build", "--pictures", str(run / "pictures.csv"), "--seed", str(a.seed),
+                             "--rules-version", "4", "--out", str(out)], check=True)
+    lists(argparse.Namespace(sheet=str(out), agents=a.agents, seed=a.seed, calls_dir=a.calls_dir))
+    subprocess.run(sheets + ["check", "--out", str(out)], check=True)
+    if (out / "sheet" / "rules.txt").read_bytes() != FIRST_RULES.read_bytes():
+        raise SystemExit("rules.txt differs from the first identity test's")
+    print(f"blind sheet {out}/sheet: {len(rows)} pages, leak check passed, rules.txt byte-identical to {FIRST_RULES}")
 
 
 def main(argv=None):
@@ -492,8 +586,19 @@ def main(argv=None):
     li.add_argument("--agents", type=int, default=4)
     li.add_argument("--seed", type=int, default=3121)
     li.add_argument("--calls-dir", required=True)
+    bl = sub.add_parser("blind")
+    bl.add_argument("--run", required=True, help="the run folder holding ba/ and co3ba/")
+    bl.add_argument("--expect", type=int, default=48, help="pictures per mode")
+    bl.add_argument("--seed", type=int, default=3122, help="the sheet's shuffle seed (lists use it too)")
+    bl.add_argument("--agents", type=int, default=4)
+    bl.add_argument("--calls-dir", default=str(HERE.parent.parent / "data/paper2/p2l-result"))
+    ck = sub.add_parser("check")
+    ck.add_argument("--a", default="hawk")
+    ck.add_argument("--b", default="osprey")
+    ck.add_argument("--seed", type=int, default=13001)
+    ck.add_argument("--out", required=True)
     a = p.parse_args(argv)
-    {"draw": draw, "compare": compare, "sheet": sheet, "lists": lists}[a.cmd](a)
+    {"draw": draw, "compare": compare, "sheet": sheet, "lists": lists, "blind": blind, "check": check}[a.cmd](a)
 
 
 if __name__ == "__main__":
