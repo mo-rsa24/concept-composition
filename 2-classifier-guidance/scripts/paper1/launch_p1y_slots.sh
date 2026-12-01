@@ -11,6 +11,7 @@
 #   nohup setsid srun --jobid=98040 --overlap --ntasks=1 bash \
 #     /home-mscluster/mmolefe/Playground/PhD/concept-composition/2-classifier-guidance/scripts/paper1/launch_p1y_slots.sh \
 #     > /datasets/mmolefe/poe_repair_min/paper1/logs/paper1-p1y-slots.log 2>&1 < /dev/null &
+# The cost stop is 36 GPU-hours: the first start measured 2.30 s per update on a card shared with another training (30.7 projected).
 # It runs the committed code in the cluster checkout. Resuming: the trainer writes resume.pt every 1,000 updates; after a failure,
 # start this script again the same way and training continues from resume.pt (interaction.pt from before stays).
 set -uo pipefail
@@ -33,7 +34,7 @@ echo "[$(date -u +%H:%M:%S)] job=${SLURM_JOB_ID:-none} node=$(hostname -s) card=
 step() { echo "[$(date -u +%H:%M:%S)] RUN $*"; "$PY" -W ignore "$@"; rc=$?; echo "[$(date -u +%H:%M:%S)] EXIT $rc $2"; [ $rc -eq 0 ] || exit $rc; }
 
 step "$CODE/paper1_slots.py" train --run $R --positives $P/paper1-pack-joint4-touching/s1 --seed 0 --updates 48000 --width 192 \
-  --gpu-hours-stop 30
+  --gpu-hours-stop 36
 step "$CODE/paper1_slots.py" sample --run $R/rows --checkpoint $P/$R/interaction.pt --delta-applications 2 $F
 # the reference rows must be complete before they are read beside this run's
 for k in 1 2 3; do
