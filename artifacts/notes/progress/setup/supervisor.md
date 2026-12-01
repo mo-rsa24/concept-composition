@@ -805,6 +805,31 @@ Rivals (MultiDiffusion with masks, paste with a learned seam repair, best of N a
 
 2026-12-01 13:45 UTC (cluster clock), both papers, **RunPod relaunch kit ready, nothing started (balance -$0.18).** `/datasets/mmolefe/poe_repair_min/runpod-batch2/relaunch.sh` (`plan` prints the costs; `required` launches the lost runs; each launch refuses unless the API balance covers its cost plus $2). Every pod stops itself (timer at job hours plus 30 percent, and a stop 10 minutes after the job ends; `scripts/runpod/pod_guard.sh`, commit 5965d211), a cluster-side timer stops it at the same deadline, and a cluster watcher copies outputs back every 20 minutes. Costs at $0.89 an hour: count adapters (P1-r) $2.23; scaling curve at 1,500 and 3,000 scenes, each the full 48,000 updates from zero under new names, $6.85 each; Paper 2 varied pairs' drawings and pick sheets (P2-j) $2.94 (estimate: CO3 was never timed here); required total $18.87. Optional: object-centre head (P1-n) $6.85, count fine-tunes (P1-m) $1.96. Untested on a live pod: whether `runpodctl` and the pod id are present (fallbacks written).
 
+2026-12-01 13:10 UTC (cluster clock), Paper 1, **P1-u result: where the correction's passes go does not move counts (null).** 384 tuning touching cases, same 64 passes per picture (`/datasets/mmolefe/poe_repair_min/paper1/paper1-p1u-schedule-*/read/count-read.json`):
+
+| Passes | Counts right | Contact right |
+|---|---:|---:|
+| 2 at every step (reference) | 203 | 356 |
+| 3 on steps 0 to 15, then 1 | 207 | 340 |
+| 3 on steps 8 to 23 | 212 | 352 |
+| 3 on steps 16 to 31 | 211 | 366 |
+
+Against the bar (+20 counts, contact down at most 10): every schedule gains 4 to 9, a null. Placing the passes late raised contact by 10 at no cost, outside the question asked. **Reading:** more correction passes, wherever they go, barely move counts, as the step from one pass to two did (295 to 299 of 626); counts need a different lever.
+
+**Compute added.** The owner pointed at an idle biggpu node: job 98040 holds mscluster106 (2 Quadro RTX 8000, 49 GB each) for 3 days, both cards empty at start. The scaling curve (P1-f) moved there from RunPod, one run per card (1,500 and 3,000 scenes, 48,000 updates, `run-on-106.sh` in each run folder): the first try stopped on the trainer's own guard (28.7 projected GPU-hours on this older card against 14, a guard set for RunPod spend), restarted with the guard at 30 since hours on the held node cost nothing. Builders of P1-w and P1-y may train beside them. A process started by ssh and nohup on the node is killed when the ssh closes; launch with `srun --jobid=98040 --overlap` instead. **RunPod:** the owner added $20 (balance $19.82); launched the count adapters (P1-r), Paper 2's varied pairs (P2-j) and the object-centre head (P1-n), at most $12.02 with self-stopping pods; the count fine-tunes (P1-m, $1.96) follow the first pod to stop.
+
+**Predictions, written before any result** (supervisor):
+| Run | Prediction |
+|---|---|
+| P1-v count steering | the lone experts' own count rises 5 to 20 of 384 (under its bar); composed counts move under 10, since 178 of the 327 misses are made by composing, not by the experts |
+| P1-w count guidance | guidance on adds 5 to 25 counts with contact down 0 to 15; about 40 percent chance it meets the bar |
+| P1-x layout repair | adds 15 to 40 counts with contact within 5; the likeliest to meet the bar (about 55 percent), since 104 of the 178 composition misses are dropped objects |
+| P1-y object slots | anywhere from 15 fewer to 25 more counts; about 30 percent chance it meets the bar on a first design |
+| P1-f scaling curve | contact on the 626 cases at least 540 at 1,500 scenes and within 15 of 572 at 3,000; counts 260 to 300 at both, so contact saturates early and counts do not gain from more scenes |
+| P1-r count adapters | the experts' own ceiling rises from 411 to 430 to 470 of 626, under the 480 bar |
+
+**Ideas in the two reviews not yet queued:** results split by count pair and overlap size (Codex; no GPU); a blind call of which object is in front, separate from contact (Codex; reviewers only); the object-centre head's maps fed into the correction as an input rather than only trained on (Gemini; the slots run P1-y does a version of this); regions per object at high noise from a small layout predictor, after MultiDiffusion (Gemini). Rivals from both reviews wait by the owner's rule: a joint model fine-tuned from one expert, paste with a learned or RePaint seam repair, layout repair given to the joint model as well, best of N at matched compute, MultiDiffusion with masks.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
