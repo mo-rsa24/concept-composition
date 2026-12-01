@@ -144,6 +144,30 @@ them); the red expert is told r and the blue expert b, in training and validatio
 is told k, blue is told blue_k (k when not given), and delta reads both counts (in place of the mean of the two one-hots that a
 one-count delta reads). The checkpoint records two_count, and load_interaction rebuilds the same network.
 
+Count dropout (train --count-dropout P; 0, the default, is off, and then no generator is built, nothing is drawn and delta is
+trained exactly as above). Paper 1 queue item P1-w, classifier-free guidance applied to the count (supervisor page, 2026-12-01 13:15
+UTC). Each training example, with probability P, has its count hidden from delta: delta is given the count 0, the "no count" value,
+while the red and blue experts are still told the scene's true counts. Under --two-count both counts are hidden together (red's and
+blue's become 0 at once). The "no count" value is an all-zero one-hot: count_onehot maps a count of 0 to three zeros, so delta's
+conditioning input is the 32 sine and cosine features followed by zeros (6 under --two-count, 3 otherwise). No weight is added, so
+the network, its weight count and its starting weights are those of the run without dropout at the same seed; a valid count always
+has exactly one 1 in each one-hot, so the zero vector is never confused with a count, and the conditioning network learns what to
+do with it through its bias and the sine and cosine features. Which examples are hidden is drawn from its own CPU generator (seed +
+COUNT_DROPOUT_SEED_OFFSET), one uniform per example per update, so the positives, sigmas and noise are the same draws as the run
+without dropout at the same seed. The validation loss and the kept checkpoint's rule are unchanged (delta always told the counts).
+train.json records the share of examples hidden.
+
+Count guidance (sample --count-guidance W, --count-guidance-steps first-last; W 1, the default, is off, and then the sample path is
+the lines it always was, with no extra delta call). On the named sampler steps (default 12-22, the steps where the count becomes
+readable on the predicted clean picture and settles, dial probe D3, /datasets/mmolefe/poe_repair_min/paper1/dial-probes/d3/
+count-settle.md), every application of delta is replaced by
+    delta_guided = delta(x, no count) + W * (delta(x, counts) - delta(x, no count)),
+both calls with the same picture inputs (under --delta-applications, the shifted red and blue guesses of that application); delta
+as usual on the other steps. Step numbers are paper1_sample.heun's, 0 to 31, as --delta-schedule's; both evaluations of a Heun step
+use its number. W 1 is delta itself; W 0 is the delta that never saw a count. Needs a checkpoint trained with --count-dropout above
+0 (refused otherwise, since delta's answer to the "no count" value is then untrained). Each guided application costs one more delta
+call; the experts are not called again.
+
 In-training evaluation (train --eval-every N; 0, the default, is off, and then nothing below runs or is drawn). paper1_monitor.py:
 every N updates, at update 0 and at the last, the judged weights (averaged under --ema-decay) sample --eval-seeds fixed tuning
 touching seeds (48 by default, 16 per count, from --eval-split, never evaluation seeds) with delta applied twice per step, and
@@ -227,6 +251,10 @@ ADV_CHUNK = 8                 # pictures per pass through the experts' features,
 HIGH_NOISE_SEED_OFFSET = 3000 # the replaced sigmas' own generator is seeded seed + this
 ATTN_HEAD_CHANNELS = 64
 
+# Count dropout (--count-dropout) and count guidance (--count-guidance)
+COUNT_DROPOUT_SEED_OFFSET = 4000  # the hidden-count draws' own generator is seeded seed + this
+COUNT_GUIDANCE_STEPS = "12-22"    # dial probe D3: counts readable from step 12, 92 percent settled by step 22
+
 
 def c_in(sigma):
     return 1 / (SIGMA_DATA ** 2 + sigma ** 2).sqrt()
@@ -294,6 +322,14 @@ class Attention16(nn.Module):
         return self.proj(y.transpose(-1, -2).reshape(n, c, hh, ww))
 
 
+def count_onehot(count):
+    """(n,) counts 1 to 3 to (n, 3) float one-hots, the values F.one_hot(count - 1, 3).float() gives; a count of 0 (the "no count"
+    value of --count-dropout and --count-guidance) gives three zeros. Multiplying by exactly 1.0 or 0.0 leaves counts 1 to 3 bit for
+    bit as before."""
+    c = count.long()
+    return F.one_hot((c - 1).clamp(min=0), 3).float() * (c > 0).float()[:, None]
+
+
 class InteractionNet(nn.Module):
     """delta(x, sigma, count, D_red, D_blue, D_empty) = c_out(sigma) * F(c_in(sigma) x, D_red, D_blue, D_empty; sigma, count)."""
 
@@ -319,13 +355,14 @@ class InteractionNet(nn.Module):
     def raw(self, x, sigma, count, d_red, d_blue, d_empty):
         """F, the 3-channel map before c_out. sigma (n,), count (n,) in 1 to 3, pictures (n, 3, 64, 64). count may instead be an
         (n, 3) float vector used in place of the one-hot (interaction_denoiser's blue_k: the mean of red's and blue's one-hots).
-        Under two_count, count is (n, 2) integers (red's count, blue's count), or (n,) for as many red as blue."""
+        Under two_count, count is (n, 2) integers (red's count, blue's count), or (n,) for as many red as blue. A count of 0 is the
+        "no count" value (--count-dropout, --count-guidance): its one-hot is all zeros."""
         s4 = sigma.float().view(-1, 1, 1, 1)
         if self.two_count:
             c = count.long() if count.dim() == 2 else torch.stack([count.long(), count.long()], 1)
-            onehot = torch.cat([F.one_hot(c[:, 0] - 1, 3), F.one_hot(c[:, 1] - 1, 3)], 1).float()
+            onehot = torch.cat([count_onehot(c[:, 0]), count_onehot(c[:, 1])], 1)
         else:
-            onehot = count.float() if count.dim() == 2 else F.one_hot(count.long() - 1, 3).float()
+            onehot = count.float() if count.dim() == 2 else count_onehot(count)
         e = self.cond(torch.cat([fourier(sigma.float()), onehot], 1))
         h = self.conv_in(torch.cat([c_in(s4) * x.float(), d_red.float(), d_blue.float(), d_empty.float()], 1))
         for blk in self.enc:
@@ -379,7 +416,7 @@ def combined(d_r, d_b, d_e, delta=None, scale=1.0):
 
 
 def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, blue_k=None, delta_scale=1.0, delta_k=None,
-                         schedule=None):
+                         schedule=None, guidance=1.0, guidance_steps=None):
     """D_new for paper1_sample.heun at count k for n pictures; --zero-delta multiplies delta by 0 in the same code path.
 
     applications > 1 (--delta-applications) applies delta again on the corrected prediction at every evaluation, as Correction
@@ -400,7 +437,11 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, bl
 
     schedule (sample --delta-schedule; default None: `applications` at every step) maps a sampler step to its number of
     applications, so the same total number of delta calls can be spent early, in the middle or late (Gemini's front-loading
-    suggestion after Correction Training, arXiv 2610.14136; supervisor page, 2026-12-01)."""
+    suggestion after Correction Training, arXiv 2610.14136; supervisor page, 2026-12-01).
+
+    guidance (sample --count-guidance; default 1.0: off) and guidance_steps (a set of sampler steps): on those steps every
+    application of delta is delta(no count) + guidance * (delta(counts) - delta(no count)), the "no count" value being count 0 (see
+    the docstring's count guidance). At 1.0 no extra call is made and the lines run are the ones without guidance."""
     labels = ps.one_hot(k, n)
     count = torch.full((n,), k, device=DEV)
     labels_blue = None
@@ -414,17 +455,27 @@ def interaction_denoiser(nets, model, k, n, zero_delta=False, applications=1, bl
             raise SystemExit("--delta-count is for a one-count delta with both experts told the same count")
         count = torch.full((n,), delta_k, device=DEV)
     scale = 0.0 if zero_delta else delta_scale
+    guided = guidance != 1.0
+    null = torch.zeros_like(count) if guided else None       # the "no count" value: count 0, an all-zero one-hot
+    steps_guided = set(guidance_steps or ())
+
+    def delta(x, sv, step, a, b, e):
+        cond = model(x, sv, count, a, b, e)
+        if not guided or int(step) not in steps_guided:
+            return cond
+        free = model(x, sv, null, a, b, e)
+        return free + guidance * (cond - free)
 
     def denoise(x, s, step, second=False):
         sv = s.expand(len(x))
         d_r, d_b, d_e = expert_guesses(nets, x, sv, labels, labels_blue)
-        d = combined(d_r, d_b, d_e, model(x, sv, count, d_r, d_b, d_e), scale)
+        d = combined(d_r, d_b, d_e, delta(x, sv, step, d_r, d_b, d_e), scale)
         times = applications if schedule is None else schedule.get(int(step), applications)
         if times > 1:
             plain = combined(d_r, d_b, d_e)
             for _ in range(times - 1):
                 half = (d - plain) / 2
-                d = d + scale * model(x, sv, count, d_r + half, d_b + half, d_e)
+                d = d + scale * delta(x, sv, step, d_r + half, d_b + half, d_e)
         return d
     return denoise
 
@@ -440,6 +491,17 @@ def parse_schedule(text):
         if int(times) < 1 or first > last:
             raise SystemExit(f"--delta-schedule: bad part {part!r}")
         out.update({i: int(times) for i in range(first, last + 1)})
+    return out
+
+
+def parse_steps(text):
+    """'12-22' -> {12, ..., 22}; '5' -> {5}; '0-3,10-12' -> {0, 1, 2, 3, 10, 11, 12}. Steps must lie in 0 to STEPS - 1."""
+    out = set()
+    for part in text.split(","):
+        first, last = (int(v) for v in part.split("-")) if "-" in part else (int(part), int(part))
+        if not 0 <= first <= last < ps.STEPS:
+            raise SystemExit(f"--count-guidance-steps: bad part {part!r} (steps 0 to {ps.STEPS - 1})")
+        out.update(range(first, last + 1))
     return out
 
 
@@ -580,9 +642,10 @@ def presence_error(d_new, d_r, d_b, empty):
     return err, float(own_r.mean() + own_b.mean())
 
 
-def training_loss(nets, model, x0, count, sigma, noise, return_d=False, presence=None):
+def training_loss(nets, model, x0, count, sigma, noise, return_d=False, presence=None, delta_count=None):
     """EDM2Loss on D_new: lambda / exp(u) * (D_new - x0)^2 + u, averaged over every element; the experts run without gradients.
-    With return_d, also D_new itself (with its graph), for the adversarial term.
+    With return_d, also D_new itself (with its graph), for the adversarial term. delta_count (--count-dropout; default None: delta
+    told `count`) is the count delta is told, with 0 where it is hidden; the experts are always told `count`.
 
     presence = (weight, mean empty scene (1, 3, 64, 64) on 0 to 1): add weight * mean of [lambda / exp(u)] * presence_error, with
     u detached there so the presence term does not move the learned uncertainty. The per-noise weighting is the denoising term's own,
@@ -592,7 +655,7 @@ def training_loss(nets, model, x0, count, sigma, noise, return_d=False, presence
     xt = x0 + s4 * noise
     with torch.no_grad():
         d_r, d_b, d_e = expert_guesses(nets, xt, sigma, *count_labels(count))
-    d_new = combined(d_r, d_b, d_e, model(xt, sigma, count, d_r, d_b, d_e))
+    d_new = combined(d_r, d_b, d_e, model(xt, sigma, count if delta_count is None else delta_count, d_r, d_b, d_e))
     logvar = model.logvar(sigma)
     loss = ((loss_weight(s4) / logvar.exp()) * (d_new - x0) ** 2 + logvar).mean()
     if presence is None:
@@ -861,6 +924,17 @@ def cmd_train(args):
                          "high_noise_per_batch": high[0], "high_noise_seed": args.seed + HIGH_NOISE_SEED_OFFSET,
                          "high_noise_rule": "the last high_noise_per_batch sigmas of each batch replaced by log-uniform draws on "
                                             "the band; validation and the kept checkpoint unchanged"})
+    if not 0 <= args.count_dropout < 1:
+        raise SystemExit("--count-dropout must be at least 0 and below 1")
+    drop, hidden = None, [0, 0]                              # hidden: examples with the count hidden, examples drawn
+    if args.count_dropout > 0:                               # count dropout (see the docstring); nothing here at 0
+        if adv or presence is not None or centre is not None:
+            raise SystemExit("--count-dropout is not combined with --adv-weight, --presence-weight or --centre-weight in this code")
+        drop = torch.Generator().manual_seed(args.seed + COUNT_DROPOUT_SEED_OFFSET)
+        settings.update({"count_dropout": args.count_dropout, "count_dropout_seed": args.seed + COUNT_DROPOUT_SEED_OFFSET,
+                         "count_dropout_rule": "each training example, with this probability, has delta told the count 0 (an "
+                                               "all-zero one-hot; under two_count both counts at once) while the experts are told "
+                                               "the true counts; validation always tells delta the counts"})
     if args.two_count:
         per = {}
         for r, b in counts.tolist():
@@ -945,6 +1019,14 @@ def cmd_train(args):
             loss = loss + centre[0] * c_term
             if wb is not None and update % 10 == 0:
                 wb.log({"centre_term": float(np.mean(centre_log[-10:]))}, step=update)
+        elif not adv and drop is not None:
+            hide = torch.rand(args.batch, generator=drop) < args.count_dropout
+            told = tr_c[idx].clone()
+            told[hide] = 0                                   # both counts of a two-count row at once
+            hidden[0] += int(hide.sum())
+            hidden[1] += args.batch
+            loss = training_loss(nets, model, tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV), noise.to(DEV),
+                                 delta_count=told.to(DEV))
         elif not adv:
             loss = training_loss(nets, model, tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV), noise.to(DEV))
         else:
@@ -1005,6 +1087,9 @@ def cmd_train(args):
               "wandb_run": wb.url if wb is not None else None}
     if monitor is not None:
         result["monitor"] = monitor.summary(seconds)
+    if drop is not None:
+        result.update({"count_hidden_examples": hidden[0], "count_drawn_examples": hidden[1],
+                       "count_hidden_share": round(hidden[0] / max(1, hidden[1]), 5)})
     if centre is not None:
         result["centre_curve"] = [round(float(np.mean(centre_log[i:i + LOSS_CURVE_EVERY])), 6)
                                   for i in range(0, len(centre_log), LOSS_CURVE_EVERY)]
@@ -1058,6 +1143,14 @@ def cmd_sample(args):
         raise SystemExit("--delta-scale and --delta-count are not available under --gate-band")
     if args.delta_count is not None and args.delta_count not in ps.COUNTS:
         raise SystemExit(f"--delta-count must be among {ps.COUNTS}")
+    guidance_steps = None
+    if args.count_guidance != 1.0:                           # count guidance (see the docstring); nothing here at 1
+        if gated or args.delta_count is not None:
+            raise SystemExit("--count-guidance is not for --gate-band or --delta-count")
+        trained_drop = record.get("settings", {}).get("count_dropout", 0)
+        if not trained_drop:
+            raise SystemExit("--count-guidance needs a checkpoint trained with --count-dropout above 0")
+        guidance_steps = parse_steps(args.count_guidance_steps)
     if gated:
         if args.gate_band < 0:
             raise SystemExit("--gate-band must be 0 or more pixels")
@@ -1072,10 +1165,12 @@ def cmd_sample(args):
                 m_r, m_b, gate = gate_masks(args, k, batch, empty)
                 gate_share += gate.flatten(1).mean(1).tolist()
                 denoise = gated_denoiser(nets, model, k, len(batch), m_r, m_b, gate, zero_delta=args.zero_delta)
-            elif args.delta_applications != 1 or args.delta_scale != 1.0 or args.delta_count is not None or args.delta_schedule:
+            elif (args.delta_applications != 1 or args.delta_scale != 1.0 or args.delta_count is not None or args.delta_schedule
+                  or args.count_guidance != 1.0):
                 denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta,
                                                applications=args.delta_applications, delta_scale=args.delta_scale,
-                                               delta_k=args.delta_count, schedule=parse_schedule(args.delta_schedule))
+                                               delta_k=args.delta_count, schedule=parse_schedule(args.delta_schedule),
+                                               guidance=args.count_guidance, guidance_steps=guidance_steps)
             else:
                 denoise = interaction_denoiser(nets, model, k, len(batch), zero_delta=args.zero_delta)
             if args.save_step_predictions:                   # wraps the denoiser only to keep each step's first evaluation
@@ -1104,6 +1199,12 @@ def cmd_sample(args):
                                                             "correction so far"} if args.delta_applications != 1 else {}),
                                    **({"delta_scale": args.delta_scale} if args.delta_scale != 1.0 else {}),
                                    **({"delta_schedule": args.delta_schedule} if args.delta_schedule else {}),
+                                   **({"count_guidance": args.count_guidance, "count_guidance_steps": args.count_guidance_steps,
+                                       "count_guidance_rule": "on those sampler steps every delta application is delta(no count) + "
+                                                              "W (delta(counts) - delta(no count)), no count = count 0"}
+                                      if args.count_guidance != 1.0 else {}),
+                                   **({"checkpoint_count_dropout": record["settings"]["count_dropout"]}
+                                      if record.get("settings", {}).get("count_dropout") else {}),
                                    **({"delta_count": args.delta_count, "delta_count_rule": "delta told this count; both experts "
                                        "told the asked count k"} if args.delta_count is not None else {}),
                                    "corrector_size": args.corrector_size if args.corrector_steps > 0 else None,
@@ -1183,6 +1284,9 @@ def build_parser():
                    help="add a 16 by 16 self-attention block after delta's 32 by 32 blocks (default: off, Method A exactly)")
     p.add_argument("--two-count", action="store_true",
                    help="delta told red's and blue's counts separately; positives may hold count-<r>-<b>/ (default: off, Method A exactly)")
+    p.add_argument("--count-dropout", type=float, default=0.0,
+                   help="P1-w: with this probability per example delta is told no count (count 0, an all-zero one-hot; both counts "
+                        "under --two-count) while the experts keep the true counts (default 0: off, Method A exactly)")
     p.add_argument("--presence-mean-empty", default=str(ps.PAPER1_ROOT / "paper1-first-lone-red" / "mean-empty.pt"),
                    help="the mean empty scene the presence term's masks are read against (default %(default)s)")
 
@@ -1209,6 +1313,12 @@ def build_parser():
                    help="multiply delta by this at every application (default 1: Method A as trained; 0 is the plain sum)")
     p.add_argument("--delta-count", type=int, default=None,
                    help="tell a one-count delta this count while both experts are told the asked count (default: the asked count)")
+    p.add_argument("--count-guidance", type=float, default=1.0,
+                   help="P1-w: on --count-guidance-steps, delta(no count) + W (delta(counts) - delta(no count)) at every application "
+                        "(default 1: off, no extra call); needs a checkpoint trained with --count-dropout")
+    p.add_argument("--count-guidance-steps", default=COUNT_GUIDANCE_STEPS,
+                   help="sampler steps (0 to 31) where count guidance acts, as 'first-last[,first-last]' (default %(default)s: where "
+                        "counts become readable and settle, dial probe D3)")
     p.add_argument("--save-step-predictions", action="store_true",
                    help="also write each Heun step's clean-image prediction to <run>/steps/step-<ii>/count-<k>/ (default: off)")
     p.add_argument("--gate-band", type=int, default=None,
