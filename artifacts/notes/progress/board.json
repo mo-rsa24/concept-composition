@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: outside reviews read; 178 of 327 count misses are made by composing; P1-u (where to spend the correction's passes) running, 4 runs on batch",
+    "Paper 1: 178 of 327 count misses are made by composing; P1-u (pass schedule) running; P1-v to P1-y (count steering, count guidance, layout repair, object slots) being built; lost RunPod runs prepared to relaunch with self-stopping pods",
     "Paper 2: dial strength sweep: weak on training animals (2 of 4 readable), none on new animals; varied pairs in RunPod batch two",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
