@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: layout repair confirmed by blind count (131 against 117 of 192, p 0.017), gain about 0.4 of the counter's; novelty controls, slots, scaling training; reuse test to RunPod",
+    "Paper 1: layout repair confirmed blind (131 vs 117 of 192); count adapters lift the experts 411 -> 527; adapters inside composition being tested; reuse test on RunPod; controls, slots, scaling training",
     "Paper 2: varied animal pairs (P2-j) failure found (SDXL cache record) and fixed, relaunched on RunPod; executive summary sent for outside review",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
