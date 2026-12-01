@@ -831,6 +831,26 @@ def centre_maps(names, path=CENTRE_MAPS):
     return saved["maps"][[where[n] for n in names]].float(), saved
 
 
+def wandb_labels(args):
+    """wandb.init's name, notes, tags and group from --wandb-title, --wandb-notes, --wandb-tags and --wandb-group. With none given
+    (the default) this is {"name": args.run}, the call made before these flags existed. A title keeps the folder's code name in the
+    run's config (code_name) and as the tag code:<run>, so the plain title can be searched back to the folder."""
+    out = {"name": args.run}
+    title, notes = getattr(args, "wandb_title", None), getattr(args, "wandb_notes", None)
+    tags = [t.strip() for t in (getattr(args, "wandb_tags", None) or "").split(",") if t.strip()]
+    group = getattr(args, "wandb_group", None)
+    if title:
+        out["name"] = title
+        tags = tags + [f"code:{args.run}"]
+    if notes:
+        out["notes"] = notes
+    if tags:
+        out["tags"] = tags
+    if group:
+        out["group"] = group
+    return out
+
+
 def cmd_train(args):
     folder = ps.run_dir(args)
     pos_dir = pdisc.resolve(args.root, args.positives)
@@ -959,8 +979,10 @@ def cmd_train(args):
     if args.wandb:
         try:
             import wandb
-            wb = wandb.init(entity=WANDB_ENTITY, project=WANDB_PROJECT, name=args.run, job_type="paper1-methodA",
-                            config={k: v for k, v in settings.items() if k != "validation_names"})
+            wb = wandb.init(entity=WANDB_ENTITY, project=WANDB_PROJECT, job_type="paper1-methodA",
+                            config={k: v for k, v in settings.items() if k != "validation_names"}, **wandb_labels(args))
+            if getattr(args, "wandb_title", None):
+                wb.config.update({"code_name": args.run})
         except Exception as error:   # the curves still go to train.json
             print(json.dumps({"wandb": f"not logging: {error}"}), flush=True)
     monitor = None
@@ -1250,6 +1272,12 @@ def build_parser():
     p.add_argument("--gpu-hours-stop", type=float, default=None,
                    help="replace the first result's 4 GPU-hour cost stop for this run (a spend decision, recorded in projection)")
     p.add_argument("--no-wandb", dest="wandb", action="store_false", help="do not log to W&B")
+    p.add_argument("--wandb-title", default=None,
+                   help="the W&B run's display name, in plain English (default: the run folder's code name); the code name is "
+                        "then kept in the run's config as code_name and as the tag code:<run>")
+    p.add_argument("--wandb-notes", default=None, help="the W&B run's notes: what it changes, why, and the bar (default: none)")
+    p.add_argument("--wandb-tags", default=None, help="comma-separated W&B tags (default: none)")
+    p.add_argument("--wandb-group", default=None, help="the W&B group, such as \"count fixes\" (default: none)")
     p.add_argument("--centre-weight", type=float, default=0.0,
                    help="P1-n: weight of an auxiliary head predicting each colour's object-centre map from delta's last 64 by 64 block "
                         "(default 0: Method A exactly, no head built)")

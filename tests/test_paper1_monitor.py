@@ -97,3 +97,36 @@ def test_notes_say_what_is_wrong():
     assert pm.note_of(base, 2) == "right"
     assert pm.note_of(dict(base, red_count=1), 2) == "red 1 of 2 (merged or dropped)"
     assert pm.note_of(dict(base, blue_count=3, contact=False, mostly_purple=True), 2) == "blue 3 of 2 (extra); not touching; purple"
+
+
+def test_two_count_training_with_the_monitor_tells_delta_both_counts_and_changes_no_weight(world, monkeypatch):
+    """P1-s and P1-w (train --two-count): the monitor samples a two-count delta told (k, k) for asked count k, and the trained weights
+    are the same with the evaluation on and off."""
+    pos = world["root"] / "pack2"
+    rng = np.random.default_rng(1)
+    for i, sub in enumerate(["count-1"] * 6 + ["count-2"] * 6 + ["count-1-2"] * 5 + ["count-3-1"] * 5):
+        (pos / sub).mkdir(parents=True, exist_ok=True)
+        Image.fromarray(rng.integers(0, 255, (64, 64, 3), dtype=np.uint8), "RGB").save(pos / sub / f"{100 + i:06d}.png")
+    monkeypatch.setattr(pcr, "MEAN_EMPTY", world["empty"])
+    told = []
+    real = pi.InteractionNet.raw
+
+    def spy(self, x, sigma, count, *rest):
+        if not self.training:
+            told.append(count.detach().cpu().clone())
+        return real(self, x, sigma, count, *rest)
+    monkeypatch.setattr(pi.InteractionNet, "raw", spy)
+
+    def train(run, extra):
+        pi.main(["train", "--run", run, "--root", str(world["root"]), "--positives", str(pos), "--updates", "4", "--batch", "4",
+                 "--width", str(SMALL), "--val-every", "2", "--two-count", "--count-dropout", "0.12", "--no-wandb"] + extra)
+        return torch.load(world["root"] / run / "interaction.pt")["delta"]
+    off = train("two-off", [])
+    told.clear()
+    on = train("two-on", ["--eval-every", "2", "--eval-seeds", "12", "--eval-split", str(world["split"]), "--eval-reference", "none"])
+    assert off.keys() == on.keys() and all(torch.equal(off[k], on[k]) for k in off)
+    drawn = [c for c in told if c.dim() == 2 and c.shape[0] == 4]                   # the monitor's batches: 4 seeds per count
+    assert drawn and all(bool((c[:, 0] == c[:, 1]).all()) and int(c[0, 0]) in ps.COUNTS for c in drawn)
+    assert {int(c[0, 0]) for c in drawn} == set(ps.COUNTS)
+    lines = (world["root"] / "two-on" / "monitor" / "monitor.jsonl").read_text().splitlines()
+    assert [json.loads(x)["update"] for x in lines] == [0, 2, 4]
