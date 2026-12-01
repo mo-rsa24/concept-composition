@@ -5,7 +5,8 @@ Navigation: 📋 [Index](../00-INDEX.md)
 Contents: [1. Decide where a run goes](#1-decide-where-a-run-goes) ·
 [2. Launch on a shared device](#2-launch-on-a-shared-device) ·
 [3. Harvest what is running](#3-harvest-what-is-running) ·
-[4. Watch a Paper 1 or Paper 2 training in W&B](#4-watch-a-paper-1-or-paper-2-training-in-wb)
+[4. Watch a Paper 1 or Paper 2 training in W&B](#4-watch-a-paper-1-or-paper-2-training-in-wb) ·
+[5. Logging a run to W&B](#5-logging-a-run-to-wb)
 
 The full reasoning behind each step, the mandatory safety rules for the shared-device path, and
 the disk-guard and `co3`-path checks a job must pass before it starts are in the
@@ -18,6 +19,7 @@ that file holds the why.
 - [2. Launch on a shared device](#2-launch-on-a-shared-device)
 - [3. Harvest what is running](#3-harvest-what-is-running)
 - [4. Watch a Paper 1 or Paper 2 training in W&B](#4-watch-a-paper-1-or-paper-2-training-in-wb)
+- [5. Logging a run to W&B](#5-logging-a-run-to-wb)
 - [🖼️ In pictures, code and further reading](#in-pictures-code-and-further-reading)
 - [Cross-references](#cross-references)
 
@@ -100,7 +102,7 @@ No ❌ branch beyond an unreachable node, which is an SSH/network problem, not a
 
 ## 4. Watch a Paper 1 or Paper 2 training in W&B
 
-Navigation: ⬅️ [Previous](#3-harvest-what-is-running) | 📋 [TOC](#table-of-contents) | [Next](#in-pictures-code-and-further-reading) ➡️
+Navigation: ⬅️ [Previous](#3-harvest-what-is-running) | 📋 [TOC](#table-of-contents) | [Next](#5-logging-a-run-to-wb) ➡️
 
 Every training started through `paper1_gpu.sbatch`, `paper1_train.sbatch`, `toy/ladder_gpu.sbatch` or `paper2_launch.sh` logs to
 W&B project `prime_lab/poe-repair-animals-compose` and evaluates itself while it trains, because those scripts export
@@ -120,12 +122,62 @@ same grids and a `monitor.jsonl` locally. A training run produces the same weigh
 ❌ If the log shows no `eval` line after the first interval, look in it for `wandb: not logging` (the credentials) and for a
 missing `split.json` or pairs file, which stops the run at its start.
 
+## 5. Logging a run to W&B
+
+Navigation: ⬅️ [Previous](#4-watch-a-paper-1-or-paper-2-training-in-wb) | 📋 [TOC](#table-of-contents) | [Next](#in-pictures-code-and-further-reading) ➡️
+
+Every new Paper 1 run gets a plain title, notes and a group in W&B, and pictures: a training gets the in-training monitor
+([section 4](#4-watch-a-paper-1-or-paper-2-training-in-wb)), and a sampling run gets the read logger below as the last step of its
+chain. The title is plain English with colons or parentheses as separators; the notes say in 2 or 3 sentences what the run changes
+from the best version, why, and the bar it is judged against, with every number's meaning. The folder's code name is kept as the
+tag `code:<run>`. Groups: `count fixes`, `scaling curve`, `expert count ceiling`.
+
+**A training** (`paper1_interaction.py train`; every flag defaults to the old behaviour):
+
+```bash
+paper1_interaction.py train --run <run> ... --eval-every 1000 \
+    --wandb-title "Count guidance: two-count correction with counts hidden on 12 percent of examples" \
+    --wandb-notes "<what it changes, why, the bar>" --wandb-tags "P1-w,two-count,paper1" --wandb-group "count fixes"
+```
+
+**A sampling run**, one more step in a `paper1_gpu.sbatch` chain after `paper1_count_read.py read` (CPU only; it also runs on the
+login node, and a W&B failure exits 0 so it never fails the chain):
+
+```bash
++ paper1_wandb_read.py --run <run>/<part>-wandb --read /datasets/mmolefe/poe_repair_min/paper1/<run>/<part>-read/count-read.json \
+    --reference /datasets/mmolefe/poe_repair_min/paper1/paper1-p1u-schedule-uniform/read/count-read.json \
+    --title "<plain title>" --notes "<what it changes, why, the bar>" --tags "<item>,screen,paper1" --group "count fixes"
+```
+
+`--reference` is the read it is judged against: Method A twice per step on the 384 tuning touching cases (the line above) for a
+screen, `paper1-methodA-joint4-w192-u48k-twice/read/count-read.json` for the 626 test cases. When a read file holds several picture
+folders, `--pictures <folder>` and `--reference-pictures <folder>` pick one; the default is the first, the run's own.
+
+✅ Expected: a run of job type `paper1-read` in the project with summary numbers (`read/counts_right`, `read/contact`,
+`read/both_right`, `read/mostly_purple`, each as a count of cases and as a share, and per asked count), the table `read/summary`,
+the annotated grid `read/grid` (frame green when both counts are right, red when wrong), the per-picture table `read/pictures`, and
+with a reference `vs_reference/counts_right_repaired` and `_broken` (cases the reference got wrong and this run right, and the
+reverse). Locally, `<run>/<part>-wandb/wandb-read.json` holds the same numbers and the W&B link, beside `grid.png`.
+
+❌ If `wandb-read.json` holds `wandb_error`, the numbers are still right; rerun the same line on the login node once W&B answers.
+
+**A training without a monitor** gets a progress check every 2 hours from the pulse, which logs each round as its own W&B run
+("Progress check: self-attention at <checkpoint time> UTC"); start it from the login node:
+
+```bash
+PULSE_PARTITION=batch nohup setsid bash 2-classifier-guidance/scripts/paper1/paper1_pulse.sh <run> [<run> ...] \
+    >> /datasets/mmolefe/poe_repair_min/paper1/pulse/pulse-loop.log 2>&1 < /dev/null &
+```
+
+✅ Expected: `pulse-loop.log` gains a `round paper1-pulse-<time> job <id>` line every 2 hours and stops by itself when no listed
+run is still in the queue.
+
 <!-- related:start (drain) -->
 <a id="in-pictures-code-and-further-reading"></a>
 
 ## 🖼️ In pictures, code and further reading
 
-Navigation: ⬅️ [Previous](#4-watch-a-paper-1-or-paper-2-training-in-wb) | 📋 [TOC](#table-of-contents) | [Next](#cross-references) ➡️
+Navigation: ⬅️ [Previous](#5-logging-a-run-to-wb) | 📋 [TOC](#table-of-contents) | [Next](#cross-references) ➡️
 
 A launch on this cluster is an `sbatch` submission and a two-mode harvest, with an SSH route that needs the owner's yes. The pictures below are a flowchart of that order and the guard block one real launcher runs before it starts anything.
 
