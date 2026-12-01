@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: layout repair confirmed blind; preference on counts 338 (misses 340 by 2); correction retrain on adapted experts training on RunPod; reuse test on RunPod; controls, slots, scaling training",
-    "Paper 2: varied pairs drawn; outside review read (species-alone check, Bounded Attention with CO3, DreamSync against DPO proposed); waiting on the owner's choice",
+    "Paper 2: species-alone check, Bounded Attention with CO3, and DreamSync against DPO being built (owner's choice); varied pairs drawn",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
