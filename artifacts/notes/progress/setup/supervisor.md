@@ -869,6 +869,8 @@ Reading: Method A and the joint model are level on count error and survival (Met
 
 2026-12-01 14:04 UTC (cluster clock), both papers, **RunPod.** P2-j's relaunch (pod g9rovozmbuqvl8) failed again, this time with a readable log: SDXL was downloaded at a pinned commit, which does not write the cache's refs/main, and the offline load asks for main ("model is not cached locally"). Fixed in `batch2_p2j_pod.sh` (writes refs/main after the download, matching the cluster cache, whose main is the same commit 46216598); attempts 1 and 2 moved aside under `runpod-batch2/pods/old/` and `logs/old-p2j-attempt2/`, nothing deleted; relaunched on the owner's earlier yes. **The owner added $20 (balance $37.05)** to move P1-aa's three trainings to RTX 4090 pods tonight; the P1-aa builder is packaging them as guarded `relaunch.sh` items, and the supervisor launches them.
 
+2026-12-01 14:24 UTC (cluster clock), Paper 1, **P1-x, layout repair, meets the count-fix bar on the 626 evaluation cases: counts right 392 against Method A's 299 (bar at least 340), contact 561 against 572 (bar at least 517), both right 349 against 266.** Jobs 98086 to 98088 (one per asked count, code pinned at 20d1c4da), `/datasets/mmolefe/poe_repair_min/paper1/paper1-p1x-eval-r14-h8-c{1,2,3}/read/count-read.json`. Per asked count, counts right 123 of 134, 170 of 236, 99 of 256; mostly purple 13 against 14. Read by the automatic counter, which also triggers the repair. **Next, per the bar:** a blind hand count on fresh check-set cases, layout repair against Method A twice per step, before any claim and before any blind test against the paste.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
