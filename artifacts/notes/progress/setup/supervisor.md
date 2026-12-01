@@ -803,6 +803,8 @@ Rivals (MultiDiffusion with masks, paste with a learned seam repair, best of N a
 | P1-x | layout repair during sampling (Make It Count, CVPR 2025): read each colour's objects at a middle step, add a centre for a missing object, continue from the repaired picture | the screen as above |
 | P1-y | one slot per asked object inside the correction (DETR, OcclusionFormer), each slot matched to one renderer object and supervised by its centre and mask | the screen as above |
 
+2026-12-01 13:45 UTC (cluster clock), both papers, **RunPod relaunch kit ready, nothing started (balance -$0.18).** `/datasets/mmolefe/poe_repair_min/runpod-batch2/relaunch.sh` (`plan` prints the costs; `required` launches the lost runs; each launch refuses unless the API balance covers its cost plus $2). Every pod stops itself (timer at job hours plus 30 percent, and a stop 10 minutes after the job ends; `scripts/runpod/pod_guard.sh`, commit 5965d211), a cluster-side timer stops it at the same deadline, and a cluster watcher copies outputs back every 20 minutes. Costs at $0.89 an hour: count adapters (P1-r) $2.23; scaling curve at 1,500 and 3,000 scenes, each the full 48,000 updates from zero under new names, $6.85 each; Paper 2 varied pairs' drawings and pick sheets (P2-j) $2.94 (estimate: CO3 was never timed here); required total $18.87. Optional: object-centre head (P1-n) $6.85, count fine-tunes (P1-m) $1.96. Untested on a live pod: whether `runpodctl` and the pod id are present (fallbacks written).
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
