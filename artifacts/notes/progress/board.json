@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: centred-experts toy supports the framing (one purple square every time); best of 8 confirmed blind; Slurm holds all jobs (accounts lost); RunPod balance -$0.18 after an overrun",
+    "Paper 1: Slurm back; whole-picture and 3x-longer trainings running again, timed-out renders resubmitted; centred-experts toy supports the framing; RunPod at -$0.18 blocks count adapters and Paper 2's varied pairs",
     "Paper 2: dial strength sweep: weak on training animals (2 of 4 readable), none on new animals; varied pairs in RunPod batch two",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],

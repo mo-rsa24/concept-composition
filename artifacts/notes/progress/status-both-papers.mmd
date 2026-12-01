@@ -1,0 +1,21 @@
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'monospace', 'primaryColor': '#ffffff', 'primaryBorderColor': '#222222', 'primaryTextColor': '#111111', 'lineColor': '#222222'}}}%%
+flowchart LR
+  classDef done fill:#d9f2d9,stroke:#222222,stroke-width:2px,color:#111111
+  classDef now fill:#ffe2b8,stroke:#222222,stroke-width:2px,color:#111111
+  classDef next fill:#eeeeee,stroke:#222222,stroke-width:2px,color:#111111
+  classDef bad fill:#f6d0d0,stroke:#222222,stroke-width:2px,color:#111111
+  subgraph P1["Paper 1: red and blue objects touching (CLEVR)"]
+    direction LR
+    A1["Goal: beat the paste<br/>at touching objects"]:::done --> A2["Method A works on contact<br/>572 of 626 vs paste 517"]:::done
+    A2 --> A3["Problem: object counts<br/>299 right, not better"]:::bad
+    A3 --> A4["NOW: count fixes running<br/>width 384, presence weight 10,<br/>toy stack S4 to S6"]:::now
+    A4 --> A5["NEXT: if counts improve,<br/>blind test vs paste"]:::next
+  end
+  subgraph P2["Paper 2: two clear animals (SDXL dial)"]
+    direction LR
+    B1["Goal: dial that makes<br/>two clear animals"]:::done --> B2["Judge-trained dials failed<br/>22 of 48 vs plain 26<br/>(judge wrong 56%)"]:::bad
+    B2 --> B3["NOW: train from Claude's picks<br/>pilot pictures rendering,<br/>pick sheet tonight"]:::now
+    B2 --> B4["NOW: better judge<br/>picture pool rendering,<br/>labels after 03:00"]:::now
+    B3 --> B5["NEXT: pilot check tomorrow,<br/>then full run and blind test"]:::next
+    B5 -.->|"if this fails too"| B6["Direction question<br/>for you"]:::next
+  end
