@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: layout repair (P1-x) passes its screen, on the 626 test cases now; object slots (P1-y) training on mscluster106, result about 2 Dec evening; P1-w queued; P1-v being built",
-    "Paper 2: dial strength sweep: weak on training animals (2 of 4 readable), none on new animals; varied pairs in RunPod batch two; executive summary expanded and sent for outside review",
+    "Paper 2: varied animal pairs (P2-j) failed on its first RunPod start; relaunching with a readable log; executive summary sent for outside review",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
