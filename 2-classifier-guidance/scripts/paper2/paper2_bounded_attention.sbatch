@@ -19,7 +19,7 @@
 #   sbatch -p batch --exclude=mscluster171 --export=ALL,OUT=smoke,PAIRS=/datasets/mmolefe/poe_repair_min/paper2/paper2-bounded-attention/smoke-pairs.txt,SEEDS=13001:13003,MODES="co3plain ba co3ba" \
 #       2-classifier-guidance/scripts/paper2/paper2_bounded_attention.sbatch
 # Full run (48 test pictures per mode, all three modes, then the blind sheet), on an RTX 3090 like CO3's reference row:
-#   sbatch -p bigbatch --no-requeue --exclude=$(cat 2-classifier-guidance/scripts/paper1/bigbatch-exclude.txt),mscluster79,mscluster87 \
+#   sbatch -p bigbatch --no-requeue --exclude=$(cat 2-classifier-guidance/scripts/paper1/bigbatch-exclude.txt) \
 #       --export=ALL,OUT=full,BLIND=1 2-classifier-guidance/scripts/paper2/paper2_bounded_attention.sbatch
 set -uo pipefail
 REPO=/home-mscluster/mmolefe/Playground/PhD/concept-composition

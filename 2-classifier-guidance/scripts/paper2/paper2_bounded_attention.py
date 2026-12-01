@@ -478,6 +478,8 @@ def lists(a: argparse.Namespace) -> None:
     sheet_dir = Path(a.sheet) / "sheet"
     names = [r["name"] for r in csv.DictReader(open(sheet_dir / "sheet.csv"))]
     asked = {r["name"]: r["asked"] for r in csv.DictReader(open(sheet_dir / "sheet.csv"))}
+    if not a.agents:                        # 24 pages an agent, as the earlier Paper 2 blind tests
+        a.agents = max(1, -(-len(names) // 24))
     ldir = sheet_dir / "lists"
     ldir.mkdir(exist_ok=True)
     parts = {}
@@ -506,7 +508,7 @@ wrong species, extra subject, other. Judge only what is drawn; the band's first 
 
 **What to write.** One CSV per agent, `{calls}/<your list name>.csv` (for list `r1-a.txt`, write `r1-a.csv`), with the
 header `name,kind,note` and one line per page in your list's order: the page name, the kind exactly as spelled above,
-and a note of a few words saying what you see (for example "plain hawk and plain osprey", "osprey head on hawk body").
+and a note of a few words saying what you see (for example "plain A beside plain B", "B head on an A body").
 No commas inside the note.
 
 **Lists.** Reviewer 1 is lists r1-a to r1-{chr(ord('a') + a.agents - 1)}; reviewer 2 is lists r2-a to
@@ -695,7 +697,7 @@ def main(argv=None):
     s.add_argument("--out", required=True)
     li = sub.add_parser("lists")
     li.add_argument("--sheet", required=True, help="the blind folder that holds sheet/ and key/")
-    li.add_argument("--agents", type=int, default=4)
+    li.add_argument("--agents", type=int, default=0, help="agents per reviewer; 0: one per 24 pages")
     li.add_argument("--seed", type=int, default=3121)
     li.add_argument("--calls-dir", required=True)
     bl = sub.add_parser("blind")
@@ -704,7 +706,7 @@ def main(argv=None):
     bl.add_argument("--co3-ref", default="/datasets/mmolefe/poe_repair_min/paper2/paper2-early-window-identity-test/co3",
                     help="CO3's blind-called row (26 of 48 two clear), drawn on an RTX 3090")
     bl.add_argument("--seed", type=int, default=3122, help="the sheet's shuffle seed (lists use it too)")
-    bl.add_argument("--agents", type=int, default=4)
+    bl.add_argument("--agents", type=int, default=0, help="agents per reviewer; 0: one per 24 pages")
     bl.add_argument("--calls-dir", default=str(HERE.parent.parent / "data/paper2/p2l-result"))
     ck = sub.add_parser("check")
     ck.add_argument("--a", default="hawk")
