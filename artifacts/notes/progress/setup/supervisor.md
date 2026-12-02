@@ -1037,6 +1037,8 @@ Every version loses about 0.18 from small to large overlap; layout repair keeps 
 
 2026-12-02 14:42 UTC (cluster clock), Paper 1, **P1-ay, object slots with layout repair: does NOT pass the screen (+15, bar +20).** Job 98668 (sampling; the chained read failed on a wrong folder-list format and was rerun on the host). 384 tuning cases: slots with repair 292 counts right (122, 104, 66 at one, two, three), contact 361, mostly purple 4; B442 277 and 356; slots without repair 225 and 367. Prediction (250 to 290): slightly above it. Repair adds 67 counts to slots, more than it adds to the centre-head correction, so slots and repair overlap less than the centre head and repair do; slots alone sit 52 below the centre head's correction with repair. Slots were trained without the centre head; slots with the centre head and repair is the untested combination.
 
+2026-12-02 14:49 UTC (cluster clock), Paper 1, **P1-az, object slots trained with the centre head (owner's choice): bar before the build.** One change from the slots run (P1-y, `paper1-p1y-slots`): the object-centre head's loss (weight 10, the same centre-map targets as the centre-head correction) is added to the slot training; everything else as P1-y (same pack, seed 0, width 192, 48,000 updates). Screened single-try, twice per step, layout repair at step 14 held 8, on the 384 tuning touching cases. Bar: +20 counts right over B442 there (277) with contact down at most 10; slots with repair (292) and slots alone (225) are reported beside it. Prediction: 285 to 310, because the centre head and slots each add an object-level signal and repair adds more to slots than to the centre head.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
