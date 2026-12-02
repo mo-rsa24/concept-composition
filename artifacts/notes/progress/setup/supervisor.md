@@ -925,6 +925,8 @@ Reading: Method A and the joint model are level on count error and survival (Met
 
 Progress checks (129 tuning cases, Method A 68): self-attention 67, three-times-longer 70; both still training at over 11 hours, past the 7.7-hour estimate.
 
+2026-12-02 01:07 UTC (cluster clock), Paper 1, **P1-ac, the correction retrained on the count-adapted experts: null, counts fall.** Pod b2r-ac finished at 00:09 UTC (48,000 updates, best update 23,500, validation loss 0.0252 against the original's 0.0250); screens on the 384 tuning cases with adapted experts: twice per step **counts right 169 against 216** with the old correction (contact 356 against 348); with layout repair **237 against 274** (contact 350 against 346). Bar +20: **null, both lower.** Matches neither the hope nor the worry it was barred for: the retrained correction counts worse than the old one on the same adapted experts, and worse than unadapted Method A (203). **Reading:** retraining on adapted experts does not carry their better counts into the composition; the best combination stays the old correction with adapters and layout repair (274 on tuning cases, not yet past a bar). Not explained yet; the in-training monitor curves (W&B vb0pgo9x) are the first place to look. Other finished runs waiting to be read: self-attention (97753, completed), and Paper 2's three pods (DPO, DreamSync, Bounded Attention: drawings done; the Bounded Attention pod's post step raised an error, its pictures are back).
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
