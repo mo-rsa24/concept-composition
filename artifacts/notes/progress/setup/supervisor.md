@@ -935,6 +935,8 @@ Progress checks (129 tuning cases, Method A 68): self-attention 67, three-times-
 
 **Global branch (P1-ae), bar written before the build.** Today's correction frozen; a small whole-picture branch beside it (low resolution, attention over the whole frame), trained on the same scenes, its output added. **Bar:** on the 384 tuning cases, counts right at least 20 above Method A twice per step (203) with contact down at most 10; a pass goes to the 626 and a blind count.
 
+2026-12-02 01:18 UTC (cluster clock), Paper 1, **P1-ad blind sheet built and with reviewers.** 2,504 pictures (626 seeds by Method A twice per step, layout repair, preference fine-tune, centre head; seeds matched across versions), shuffled under neutral names (shuffle seed 626, rubric v1 without shadows), leak check 0 hits over 2,533 files (`/datasets/mmolefe/poe_repair_min/paper1/paper1-p1ad-blind-626/`, key outside the sheet folder). 20 reviewer lists of 128 and 251 overlap pictures (10 percent) for second reviewers; 19 reviewers started, the last list and the two overlap lists start when agent slots free (20 at once). The global-branch builder (P1-ae) is working.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
