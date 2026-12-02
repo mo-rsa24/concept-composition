@@ -971,6 +971,26 @@ Every version loses about 0.18 from small to large overlap; layout repair keeps 
 
 2026-12-02 02:00 UTC (cluster clock), Paper 1, **P1-ae, the global branch, built and training** (commit af078183, `paper1_global_branch.py`). Method A's correction frozen; a branch G (1,663,427 weights against the correction's 9,935,939) reads the noisy picture, the three expert predictions and the corrected prediction, pools to 16 by 16 and runs 4 self-attention layers over the whole frame, then adds a correction scaled like Method A's and gated by a fixed noise window (near 1 on steps 16 to 18, about 0.5 at steps 12 and 22, under 0.04 from step 24; chosen before any result, not tuned). Applied after each of the two correction passes, and trained through that same two-pass chain. Untrained, the model reproduces Method A twice per step byte for byte (12 of 12 pictures). Training job 98442 on a bigbatch RTX 3090 since 01:53 UTC (about 15 to 17 hours), screen 98443 on the 384 tuning cases after it. Note for reading it: G sits on Method A's correction, not on the new best version (centre head); if it passes, the next test is G on the centre-head correction with layout repair.
 
+2026-12-02 02:20 UTC (cluster clock), Paper 1, **the owner chose: prioritise Paper 1; all four speed-ups, the robustness package, and all five improvements implemented and queued.** Paper 2's GPU work pauses (no DreamSync rerun). The best version is now "B442": the correction trained with the object-centre head (`paper1-methodA-joint4-w192-u48k-centre/interaction.pt`), twice per step, layout repair at step 14 held 8 (442 of 626 blind). Bars and predictions, written before any build. Screens are on the 384 tuning touching cases with the automatic counter, against B442 on the same cases; a screen passes at +20 counts right with contact down at most 10; anything that passes goes to the 626 evaluation cases and a blind count, where it must beat B442 by a one-sided exact McNemar p below 0.05.
+
+**Speed-ups.** (a) Self-attention with weight averaging and three times longer (P1-ag) starts on mscluster106's second card when the 3,000-scene scaling run finishes, without waiting for the averaging-only run. (b) Object slots (P1-y) moves to a RunPod RTX 4090, resuming from its saved state. (c) The robustness trainings start as cluster slots free.
+
+**Improvements.**
+| Run | What | Bar | Prediction |
+|---|---|---|---|
+| P1-ah | repair twice: layout repair at step 14 and again at step 18 | screen | +10 to +25; the late losses are real but fewer |
+| P1-ai | a learned object counter inside layout repair (trained on the renders' true object positions), replacing the colour-blob counter | first, the counter itself agrees with true counts on held-out renders on at least 0.95 of colour-counts; then the screen | the counter passes; the screen +10 to +30 |
+| P1-aj | best of 4 on top of B442, picked by the count at step 22 (dial probe D3's recipe) | screen, with compute reported (4 times) | +15 to +30 |
+| P1-ak | the two-count correction trained with the object-centre head | on the unequal-count cases, counts right at least 5 percentage points above the plain two-count run; on the 626 equal cases, within 10 of the centre head alone | unequal +3 to +8 points |
+| P1-al | stack what passes tonight (slots P1-y, global branch P1-ae) onto B442 | blind, at least 20 above 442 with p below 0.05 | at most one of the two stacks |
+
+**Robustness package.**
+| Run | What | Bar |
+|---|---|---|
+| P1-am | the centre-head correction trained with two more seeds (1, 2), each read as B442 on the 626 | no pass bar; the spread is reported; a seed below 410 blind is flagged as a stability problem |
+| P1-an | ablation table on the 626: plain sum; Method A once and twice per step; centre head; layout repair; centre head with repair; each with blind counts where not already called | no bar; a table |
+| P1-ao | fair rivals given the same help: the joint model with layout repair; best of N (1, 2, 4, 8) for Method A, with compute per picture | the paper's claim: B442 beats the joint model with layout repair on blind counts and on contact (p below 0.05 each); prediction: wins on contact, level on counts |
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
