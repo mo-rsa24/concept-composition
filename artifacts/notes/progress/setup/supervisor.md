@@ -954,6 +954,17 @@ Progress checks (129 tuning cases, Method A 68): self-attention 67, three-times-
 
 2026-12-02 01:51 UTC (cluster clock), both papers. **P1-af automatic read:** the object-centre head with layout repair on the 626 evaluation cases: counts right 433 (layout repair alone 392, centre head alone 336, both automatic), contact 572 (561, 582), both right 389; the bar is on blind counts, so the blind count of these 626 pictures comes next. **Paper 2:** the DPO dial's 64 held-out pictures are back; the DreamSync pod stopped on its timer before training finished (only checkpoint 250 came back; copy-back reported a tar failure), so DreamSync needs a rerun with a longer timer; Bounded Attention's three versions are drawn and its blind sheet of 144 pages (CO3 redrawn on the same card, since the reference did not reproduce) is built. Handoff for a new session: `artifacts/notes/progress/setup/state-of-both-papers.md`.
 
+2026-12-02 01:55 UTC (cluster clock), Paper 1, **blind counts split by how much the two lone pictures overlap (Codex's analysis; no GPU).** The 626 evaluation cases cut into thirds by overlap pixels of the two experts' lone pictures (under 93, 93 to 186, 187 or more); blind both-counts-right share (`/datasets/mmolefe/poe_repair_min/paper1/paper1-p1ad-blind-626/overlap-split.json`):
+
+| Version | Small overlap (205) | Medium (211) | Large (210) |
+|---|---:|---:|---:|
+| Method A | 0.66 | 0.56 | 0.48 |
+| Layout repair | 0.74 | 0.64 | 0.57 |
+| Object-centre head | 0.76 | 0.64 | 0.53 |
+| Preference on counts | 0.73 | 0.59 | 0.49 |
+
+Every version loses about 0.18 from small to large overlap; layout repair keeps its gain at large overlap (+0.09) where the centre head's shrinks (+0.05) and preference training's vanishes (+0.01). Overlap and asked count go together (3 objects: 136 of 256 cases in the large third), so this is not a clean single-axis comparison. Also on 2 Dec: the briefing for the owner's new X-ray session sent (session "work"); blind rounds for centre head with layout repair (752 pictures, 7 reviewers) and Bounded Attention (144 pages, 12 reviewers) under way.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
