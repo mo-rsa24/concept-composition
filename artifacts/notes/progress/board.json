@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1 blind round: best of 4 on the best version 514 of 626 (passes); repair twice 456 (not significant); beats the joint model with repair on counts and contact; Method A with 4 tries 474 beats the single-try best version, but loses at equal compute",
+    "Paper 1: main recipe for now = best version + best of 4 (514 of 626 blind); next: inductive-bias options (object losses, red-to-blue cross-attention, centre-steering dial) await the owner",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: detector gap on NIH effusion films inconclusive (matched gap +0.008 and -0.001, weak frozen-feature detector, AUC about 0.6); next: a fine-tuned detector (bar AUC 0.75), then the same gap test"
