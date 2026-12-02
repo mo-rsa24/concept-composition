@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: best 514 blind (best version + best of 4); sum-only control met (experts matter); two-count fails; count guidance at strength 3 and object slots pass screens vs Method A; six trainings running, two queued",
+    "Paper 1: best 514 blind (472 of 626 fully right); slots with repair +15 (bar +20, not passed); six trainings running, two queued",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner",
