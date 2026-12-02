@@ -761,11 +761,17 @@ def build_parser():
     p.add_argument("--b", required=True)
     p.add_argument("--counts", default="1,2,3")
     p.add_argument("--out")
+    p.add_argument("--run", help="also write <root>/<run>/same.json")
+    p.add_argument("--root", default=str(ROOT))
     p = sub.add_parser("counter-data")
     p.add_argument("--out", default=str(COUNTER_DIR))
+    p.add_argument("--run", help="the counter folder under --root (in place of --out)")
+    p.add_argument("--root", default=str(ROOT))
     p.add_argument("--workers", type=int, default=8)
     p = sub.add_parser("counter-train")
     p.add_argument("--out", default=str(COUNTER_DIR))
+    p.add_argument("--run", help="the counter folder under --root (in place of --out)")
+    p.add_argument("--root", default=str(ROOT))
     p.add_argument("--epochs", type=int, default=12)
     p.add_argument("--batch", type=int, default=128)
     p.add_argument("--lr", type=float, default=2e-3)
@@ -774,6 +780,8 @@ def build_parser():
     p.add_argument("--mean-empty", default=str(pcr.MEAN_EMPTY))
     p = sub.add_parser("counter-check")
     p.add_argument("--out", default=str(COUNTER_DIR))
+    p.add_argument("--run", help="the counter folder under --root (in place of --out)")
+    p.add_argument("--root", default=str(ROOT))
     p.add_argument("--previews", help="a sample run folder made with --save-previews on the 192 check cases (Method A)")
     p.add_argument("--mean-empty", default=str(pcr.MEAN_EMPTY))
     return ap
@@ -781,6 +789,11 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    if args.stage.startswith("counter-") and args.run:
+        args.out = str(Path(args.root) / args.run)
+    if args.stage == "same" and args.run and not args.out:
+        (Path(args.root) / args.run).mkdir(parents=True, exist_ok=True)
+        args.out = str(Path(args.root) / args.run / "same.json")
     {"sample": cmd_sample, "same": cmd_same, "counter-data": cmd_counter_data, "counter-train": cmd_counter_train,
      "counter-check": cmd_counter_check}[args.stage](args)
 
