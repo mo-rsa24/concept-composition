@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: main recipe for now = best version + best of 4 (514 blind); centre-steering dial fails its screen but barely acted (head peaks weak before step 16); four inductive-bias trainings queued",
+    "Paper 1: main recipe for now = best version + best of 4 (514 blind); centre-steering dial rerun with a relative peak rule (P1-aw) running; four inductive-bias trainings queued",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner"
