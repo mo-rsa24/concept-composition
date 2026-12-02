@@ -937,6 +937,17 @@ Progress checks (129 tuning cases, Method A 68): self-attention 67, three-times-
 
 2026-12-02 01:18 UTC (cluster clock), Paper 1, **P1-ad blind sheet built and with reviewers.** 2,504 pictures (626 seeds by Method A twice per step, layout repair, preference fine-tune, centre head; seeds matched across versions), shuffled under neutral names (shuffle seed 626, rubric v1 without shadows), leak check 0 hits over 2,533 files (`/datasets/mmolefe/poe_repair_min/paper1/paper1-p1ad-blind-626/`, key outside the sheet folder). 20 reviewer lists of 128 and 251 overlap pictures (10 percent) for second reviewers; 19 reviewers started, the last list and the two overlap lists start when agent slots free (20 at once). The global-branch builder (P1-ae) is working.
 
+2026-12-02 01:23 UTC (cluster clock), Paper 1, **P1-ad, the blind count of the 626: all three count fixes beat Method A; the counter under-reads every version.** 2,504 pictures, 20 reviewer agents (one call per picture; second-reviewer agreement pending), `/datasets/mmolefe/poe_repair_min/paper1/paper1-p1ad-blind-626/blind-read.json`. Both counts right by blind count, against the automatic counter's read of the same pictures:
+
+| Version | Blind | Counter | 1 / 2 / 3 objects (blind) | Right only with this / only with Method A | One-sided McNemar p |
+|---|---:|---:|---|---|---:|
+| Method A, twice per step | **354** | 299 | 114 / 134 / 106 | | |
+| Layout repair | **405** | 392 | 122 / 167 / 116 | 112 / 61 | 0.00006 |
+| Object-centre head | **401** | 336 | 113 / 165 / 123 | 124 / 77 | 0.0006 |
+| Preference fine-tune on counts | **376** | 338 | 119 / 149 / 108 | 55 / 33 | 0.012 |
+
+**Against the bar (at least 340 blind and McNemar p below 0.05 against Method A): all three meet it.** Honest reading of the bar: it was set against the counter's 299, and Method A itself reaches 354 on blind counts, so the 340 part is passed by everything and the paired test carries the verdict. Gains over Method A on the same cases: layout repair +51, centre head +47, preference +22. **Predictions were wrong in the useful direction:** Method A 354 (predicted about 320); layout repair 405 (predicted 345 to 360); centre head 401 and preference 376 (predicted 320 to 335, neither past the bar). The centre head matches layout repair at no extra sampling cost. **Caveats:** reviewers called no blended strip on any picture (2,504 of 2,504 "no"), so this sheet says nothing about contact, which stays with the automatic read; the counter disagrees with reviewers in both directions, so earlier counter-read gaps between versions (for example layout repair's +93) are not reliable sizes; the second-reviewer agreement on 251 pictures is still to come.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
