@@ -6,7 +6,8 @@
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1 prioritised: best 442 blind; improvements P1-ah to P1-al, robustness P1-am to P1-ao and speed-ups being built by four builders",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
-    "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
+    "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
+    "X-ray: led by the work session; first experiment (detector gap on NIH films with effusion) designed, smoke job queued; supervisor feedback sent"
   ],
   "detours_join": "P2",
   "steps": [
