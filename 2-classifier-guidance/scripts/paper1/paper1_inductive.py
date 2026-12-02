@@ -41,6 +41,17 @@ rule and the patience rule are the base trainer's.
       again). The checkpoint records cross_attention; paper1_interaction.load_interaction refuses it (unknown weights), and the
       screen subcommand here loads it for paper1_best_sampler.py.
 
+  P1-ax count loss on the predicted picture (--variant ax). On the training examples whose sigma lies in COUNTER_WINDOW (2.2 to
+      16.6, the sampler's steps 8 to 16, where counts form), the frozen learned counter of P1-ai (paper1-p1ai-counter/counter.pt,
+      paper1_best_sampler.CentreCounter, in eval mode, weights never trained) reads the correction's denoised prediction D_new as
+      the decoder would show it: (D_new * 127.5 + 128) / 255 clamped to 0 to 1 (EDM2's encoder decode before 8-bit rounding, the
+      0-to-1 picture the counter was trained on; the counter itself adds its mean-empty-scene difference). The term is the mean
+      squared difference between the sigmoid of its two centre heatmaps (red, blue) and the scene's true centre maps in the
+      counter's own convention (counter-maps subcommand: Gaussian bumps of 1.5 pixels with peak exactly 1 at each object's centre
+      rounded to a pixel, the centre being the mean of its visible mask pixels, as both paper1_centre_maps.py and the counter's
+      data use; the centre head's maps are the same bumps at the unrounded centre). Averaged over the windowed examples (0 when the
+      batch holds none), times COUNTER_WEIGHT (0.1). Gradients reach delta only through D_new.
+
 The identity check (check). For each variant, at the same seed and on the same batch, one update of this trainer with the new term's
 weight at 0 (P1-at: factor 1; P1-au: the block at its zero start) against one update of the base trainer's own lines (InteractionNet,
 the centre head, paper1_interaction.training_loss plus 10 times the centre term): the loss, every gradient of the shared weights and
@@ -78,8 +89,8 @@ import paper1_disc as pdisc  # noqa: E402
 import paper1_interaction as pi  # noqa: E402
 
 DEV = ps.DEV
-VARIANTS = ("ar", "as", "at", "au")
-CODES = {"ar": "P1-ar", "as": "P1-as", "at": "P1-at", "au": "P1-au"}
+VARIANTS = ("ar", "as", "at", "au", "ax")
+CODES = {"ar": "P1-ar", "as": "P1-as", "at": "P1-at", "au": "P1-au", "ax": "P1-ax"}
 TARGETS = ps.PAPER1_ROOT / "paper1-inductive-targets" / "targets.pt"
 POSITIVES = ps.PAPER1_ROOT / "paper1-pack-joint4-touching" / "s1"
 CENTRE_WEIGHT = 10.0          # the base run's
@@ -93,7 +104,12 @@ CROSS_DIM, CROSS_HEADS = 128, 4             # P1-au
 EXPERT_BLOCK = "16x16_block3"               # the last 16 by 16 decoder block of the EDM2 experts (384 channels)
 EXPERT_CHANNELS = 384
 GRID = 16
-COVER = 0.5                   # a pixel belongs to an object when at least half covered (paper1_centre_maps.COVER)
+COVER = 0.5
+COUNTER = ps.PAPER1_ROOT / "paper1-p1ai-counter" / "counter.pt"     # P1-ai's learned counter (paper1_best_sampler.CentreCounter)
+COUNTER_MAPS = ps.PAPER1_ROOT / "paper1-inductive-targets" / "counter-maps.pt"
+COUNTER_WEIGHT = 0.1                        # P1-ax, fixed before training
+COUNTER_WINDOW = (2.2, 16.6)                # P1-ax: sigma range read, the sampler's steps 8 to 16
+COUNTER_BLOB = 1.5                          # the counter's own target bump (paper1_best_sampler.BLOB)                   # a pixel belongs to an object when at least half covered (paper1_centre_maps.COVER)
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -348,11 +364,27 @@ def build(variant, width, nets):
         extra["mask"] = MapHead(width, 2)
         extra["order"] = MapHead(width, 1)
     extra = extra.to(DEV).train()
+    if variant == "ax":                                       # frozen, eval mode, built after everything delta and the heads use
+        extra["counter"] = load_counter()
     if variant == "au":
         model.add_cross()
         model.cross.to(DEV).train()
         model.attach(nets)
     return model, head, extra, feats
+
+
+def load_counter(path=COUNTER):
+    """P1-ai's counter (paper1_best_sampler.LearnedCounter's loading lines) as a frozen module in eval mode."""
+    import paper1_best_sampler as pbs
+    ck = torch.load(path, map_location="cpu")
+    net = pbs.CentreCounter(ck["width"])
+    net.load_state_dict(ck["net"])
+    return net.to(DEV).eval().requires_grad_(False)
+
+
+def to_counter_input(d):
+    """D on the -1 to 1 scale to the counter's 0-to-1 picture: EDM2's decode (x * 127.5 + 128, clipped) / 255, unrounded."""
+    return ((d.float() * 127.5 + 128) / 255).clamp(0, 1)
 
 
 def weighted_training_loss(nets, model, x0, count, sigma, noise, weight_map):
@@ -370,9 +402,12 @@ def weighted_training_loss(nets, model, x0, count, sigma, noise, weight_map):
 def variant_loss(nets, model, head, extra, feats, x0, count, sigma, noise, maps, tgt, variant, w):
     """The base trainer's loss (denoising plus CENTRE_WEIGHT times the centre term, its own lines) plus this variant's term.
     w: {"count": .., "mask": .., "order": .., "boundary": ..}; a weight of 0 (boundary 1) leaves the base loss exactly."""
+    d_new = None
     if variant == "at":
         band = boundary_band(tgt["masks"].float())
         loss = weighted_training_loss(nets, model, x0, count, sigma, noise, 1 + (w["boundary"] - 1) * band)
+    elif variant == "ax":
+        loss, d_new = pi.training_loss(nets, model, x0, count, sigma, noise, return_d=True)
     else:
         loss = pi.training_loss(nets, model, x0, count, sigma, noise)
     c_term = ((head(feats["h"]) - maps) ** 2).mean()
@@ -387,6 +422,17 @@ def variant_loss(nets, model, head, extra, feats, x0, count, sigma, noise, maps,
         loss = loss + w["count"] * ce
         log.update({"count_term": float(ce.detach()),
                     "count_accuracy": float((logits.detach().argmax(2) == target).float().mean())})
+    if variant == "ax":
+        win = (sigma >= COUNTER_WINDOW[0]) & (sigma <= COUNTER_WINDOW[1])
+        counter = extra["counter"]
+        counter.eval()
+        if win.any():
+            heat = torch.sigmoid(counter(to_counter_input(d_new[win])))
+            k_term = ((heat - tgt["cmaps"][win].float()) ** 2).mean()
+        else:
+            k_term = d_new.sum() * 0
+        loss = loss + w["counter"] * k_term
+        log.update({"counter_term": float(k_term.detach()) if win.any() else float("nan"), "counter_examples": int(win.sum())})
     if variant == "as":
         m_logits = extra["mask"](feats["h"])
         m_term = F.binary_cross_entropy_with_logits(m_logits, tgt["masks"].float())
@@ -409,7 +455,7 @@ def batch_targets(targets, idx):
 
 def weights_of(args):
     return {"centre": args.centre_weight, "count": args.count_weight, "mask": args.mask_weight, "order": args.order_weight,
-            "boundary": args.boundary_factor}
+            "boundary": args.boundary_factor, "counter": args.counter_weight}
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -435,7 +481,9 @@ def cmd_train(args):
     model, head, extra, feats = build(args.variant, args.width, nets)
     maps, saved_maps = pi.centre_maps([names[i] for i in train_idx], args.centre_maps)
     targets, t_record = load_targets(pdisc.resolve(args.root, args.targets), [names[i] for i in train_idx])
-    opt = torch.optim.Adam(list(model.parameters()) + list(head.parameters()) + list(extra.parameters()), lr=args.lr, betas=pi.BETAS)
+    if args.variant == "ax":
+        targets["cmaps"], c_record = load_counter_maps(pdisc.resolve(args.root, args.counter_maps), [names[i] for i in train_idx])
+    opt = torch.optim.Adam(list(model.parameters()) + list(head.parameters()) + trainable(extra), lr=args.lr, betas=pi.BETAS)
     w = weights_of(args)
     base_weights = sum(p.numel() for n, p in model.named_parameters() if not n.startswith(("logvar_linear", "cross.")))
     settings = {"positives": args.positives, "positives_count": len(names), "train_scenes": len(train_idx),
@@ -458,7 +506,7 @@ def cmd_train(args):
                 "inductive_variant": CODES[args.variant], "inductive_targets": args.targets,
                 "inductive_targets_record": {k: t_record[k] for k in ("masks_are", "depth_source", "hidden_objects",
                                                                       "scenes_with_meeting", "count_equals_told", "scenes")},
-                "head_weights": sum(p.numel() for p in extra.parameters()),
+                "head_weights": sum(p.numel() for p in trainable(extra)),
                 "cross_attention_weights": sum(p.numel() for p in model.cross.parameters()) if args.variant == "au" else 0}
     if args.variant == "ar":
         settings.update({"count_weight": args.count_weight, "count_head": "on delta's 32 by 32 bottleneck (2w channels): 1x1 conv "
@@ -480,6 +528,16 @@ def cmd_train(args):
                                           "validation unweighted, as the base"})
     if args.variant == "au":
         settings.update({"cross_attention": model.cross_record})
+    if args.variant == "ax":
+        settings.update({"counter_weight": args.counter_weight, "counter": args.counter, "counter_window": list(COUNTER_WINDOW),
+                         "counter_weights_frozen": sum(p.numel() for p in extra["counter"].parameters()),
+                         "counter_input": "(D_new * 127.5 + 128) / 255 clamped to 0-1, unrounded (EDM2 decode); the counter adds its "
+                                          "own mean-empty difference",
+                         "counter_target": "counter-maps.pt: Gaussian bumps of 1.5 pixels, peak 1 at each object's visible-mask mean "
+                                           "centre rounded to a pixel (the counter's training convention)",
+                         "counter_maps": args.counter_maps, "counter_maps_record": c_record,
+                         "counter_loss": "mean squared error of sigmoid heatmaps against the maps over the examples with sigma in the "
+                                         "window (0 if none), times counter_weight; gradients reach delta through D_new only"})
     print(json.dumps({k: v for k, v in settings.items() if k != "validation_names"}), flush=True)
     wb = None
     if args.wandb:
@@ -585,8 +643,9 @@ def cmd_train(args):
         result["monitor"] = monitor.summary(seconds)
     result["centre_curve"] = result["term_curves"].get("centre_term", [])
     torch.save(head.state_dict(), folder / "centre-head.pt")
-    if len(extra):
-        torch.save(extra.state_dict(), folder / f"{args.variant}-heads.pt")
+    heads = {k: v for k, v in extra.state_dict().items() if not k.startswith("counter.")}
+    if heads:
+        torch.save(heads, folder / f"{args.variant}-heads.pt")
     (folder / "train.json").write_text(json.dumps(result, indent=1) + "\n")
     print(json.dumps({k: result[k] for k in ("updates", "seconds", "best_update", "best_validation_loss", "validation_loss_plain_sum")}),
           flush=True)
@@ -608,6 +667,7 @@ def cmd_check(args):
     nets, _ = ps.load_three(args)
     maps, _ = pi.centre_maps([names[i] for i in train_idx], args.centre_maps)
     targets, t_record = load_targets(pdisc.resolve(args.root, args.targets), [names[i] for i in train_idx])
+    targets["cmaps"], _ = load_counter_maps(pdisc.resolve(args.root, args.counter_maps), [names[i] for i in train_idx])
     gen = torch.Generator().manual_seed(args.seed)                   # the first update's draws, as the trainer makes them
     idx = torch.randint(len(tr_x), (args.batch,), generator=gen)
     sigma = pi.draw_sigma(args.batch, gen)
@@ -638,8 +698,7 @@ def cmd_check(args):
     def variant_update(variant, w):
         torch.manual_seed(args.seed)
         model, head, extra, feats = build(variant, args.width, nets)
-        opt = torch.optim.Adam(list(model.parameters()) + list(head.parameters()) + list(extra.parameters()), lr=args.lr,
-                               betas=pi.BETAS)
+        opt = torch.optim.Adam(list(model.parameters()) + list(head.parameters()) + trainable(extra), lr=args.lr, betas=pi.BETAS)
         loss, log = variant_loss(nets, model, head, extra, feats, x0, cb, sg, nz, mp, tg, variant, w)
         opt.zero_grad()
         loss.backward()
@@ -651,7 +710,9 @@ def cmd_check(args):
         counts_ = {"delta_weights": pi.weight_count(model),
                    "delta_base_layers": sum(p.numel() for n, p in model.named_parameters() if not n.startswith(("logvar_linear", "cross."))),
                    "cross_attention": sum(p.numel() for p in model.cross.parameters()) if variant == "au" else 0,
-                   "heads": sum(p.numel() for p in extra.parameters()), "centre_head": sum(p.numel() for p in head.parameters())}
+                   "heads": sum(p.numel() for p in trainable(extra)),
+                   "counter_frozen": sum(p.numel() for p in extra["counter"].parameters()) if "counter" in extra else 0,
+                   "centre_head": sum(p.numel() for p in head.parameters())}
         if hasattr(model, "_expert"):
             model._expert.clear()
         return float(loss.detach()), grads, after, log, counts_
@@ -670,12 +731,17 @@ def cmd_check(args):
 
     base = base_update()
     floor = compare(base, base_update())
-    off = {"centre": CENTRE_WEIGHT, "count": 0.0, "mask": 0.0, "order": 0.0, "boundary": 1.0}
-    on = {"centre": CENTRE_WEIGHT, "count": COUNT_WEIGHT, "mask": MASK_WEIGHT, "order": ORDER_WEIGHT, "boundary": BOUNDARY_FACTOR}
+    off = {"centre": CENTRE_WEIGHT, "count": 0.0, "mask": 0.0, "order": 0.0, "boundary": 1.0, "counter": 0.0}
+    on = {"centre": CENTRE_WEIGHT, "count": COUNT_WEIGHT, "mask": MASK_WEIGHT, "order": ORDER_WEIGHT, "boundary": BOUNDARY_FACTOR,
+          "counter": COUNTER_WEIGHT}
+    if args.variants:
+        variants = [v for v in args.variants.split(",")]
+    else:
+        variants = list(VARIANTS)
     out = {"batch": args.batch, "seed": args.seed, "device": ps.device_name(), "base_run_twice": floor, "variants": {}}
     tol = {"loss_abs_diff": 1e-6, "grad_max_rel_diff": 1e-5, "weights_after_step_max_abs_diff": 1e-6}
     ok_all = True
-    for v in VARIANTS:
+    for v in variants:
         z = variant_update(v, off)
         c = compare(base, z)
         ok = all(c[k] <= t for k, t in tol.items()) and c["base_tensors_missing"] == 0
@@ -688,6 +754,60 @@ def cmd_check(args):
     (folder / "check.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps({"all_identical": ok_all}), flush=True)
     return 0 if ok_all else 1
+
+
+def trainable(extra):
+    return [p for p in extra.parameters() if p.requires_grad]
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# P1-ax's targets: the true centre maps in the counter's convention
+
+
+def cmd_counter_maps(args):
+    """For each pack scene, red's and blue's centre maps as the counter was trained on them (paper1_best_sampler.centre_targets:
+    bumps of 1.5 pixels, peak 1 at the rounded centre; centre = mean of the object's visible mask pixels, cover >= 0.5), and the
+    counter's own error on the clean pack pictures against these maps and against the centre head's unrounded maps."""
+    import paper1_centre_maps as pcm
+    import paper1_best_sampler as pbs
+    folder = ps.run_dir(args)
+    pos_dir = pdisc.resolve(args.root, args.positives)
+    names, maps = [], []
+    for k in ps.COUNTS:
+        for f in sorted((pos_dir / f"count-{k}").glob("*.png")):
+            cols, masks, _, _ = pcm.objects(int(f.stem))
+            centres = [[], []]
+            for col, m in zip(cols, masks):
+                if col in ("red", "blue") and m.any():
+                    cy, cx = np.argwhere(m).mean(0)
+                    centres[0 if col == "red" else 1].append((float(cy), float(cx)))
+            names.append(f"count-{k}/{f.name}")
+            maps.append(pbs.centre_targets(centres, False))
+    maps = torch.from_numpy(np.stack(maps))
+    pics, _, pnames = pdisc.load_folder(pos_dir)
+    assert pnames == names
+    head_maps, _ = pi.centre_maps(names, args.centre_maps)
+    net = load_counter(args.counter)
+    with torch.no_grad():
+        heat = torch.cat([torch.sigmoid(net(to_counter_input(pics[i:i + 256].to(DEV)))).cpu() for i in range(0, len(pics), 256)])
+    record = {"scenes": len(names), "blob_pixels": COUNTER_BLOB, "peak": "1 at the rounded centre", "counter": str(args.counter),
+              "clean_pack_counter_mse_vs_these_maps": round(float(((heat - maps) ** 2).mean()), 6),
+              "clean_pack_counter_mse_vs_centre_head_maps": round(float(((heat - head_maps) ** 2).mean()), 6),
+              "max_abs_diff_these_vs_centre_head_maps": round(float((maps - head_maps).abs().max()), 4),
+              "mean_sq_of_these_maps": round(float((maps ** 2).mean()), 6),
+              "rule": "paper1_best_sampler.centre_targets on visible-mask mean centres (cover >= 0.5)"}
+    torch.save({"names": names, "maps": maps.half(), "record": record}, folder / "counter-maps.pt")
+    (folder / "counter-maps.json").write_text(json.dumps(record, indent=1) + "\n")
+    print(json.dumps(record), flush=True)
+
+
+def load_counter_maps(path, names):
+    saved = torch.load(path)
+    where = {n: i for i, n in enumerate(saved["names"])}
+    missing = [n for n in names if n not in where]
+    if missing:
+        raise SystemExit(f"{len(missing)} training scenes have no counter maps in {path}, first {missing[0]}")
+    return saved["maps"][[where[n] for n in names]], saved["record"]
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -731,15 +851,21 @@ def build_parser():
         p.add_argument("--edm2", default=str(ps.EDM2_DIR))
         p.add_argument("--centre-maps", default=str(pi.CENTRE_MAPS))
         p.add_argument("--targets", default=str(TARGETS))
+        p.add_argument("--counter", default=str(COUNTER))
+        p.add_argument("--counter-maps", default=str(COUNTER_MAPS))
         p.add_argument("--seed", type=int, default=0)
         p.add_argument("--width", type=int, default=192, help="delta's base width (the base run's 192)")
         p.add_argument("--lr", type=float, default=pi.LR)
         return p
 
     common(sub.add_parser("targets"))
+    p = common(sub.add_parser("counter-maps"))
+    p.add_argument("--centre-maps", default=str(pi.CENTRE_MAPS))
+    p.add_argument("--counter", default=str(COUNTER))
 
     p = nets_args(common(sub.add_parser("check")))
     p.add_argument("--batch", type=int, default=16, help="the batch of the one update compared (default 16: fits a 12 GB card)")
+    p.add_argument("--variants", default=None, help="comma-separated variants to check (default: all)")
 
     p = nets_args(common(sub.add_parser("train")))
     p.add_argument("--variant", choices=VARIANTS, required=True)
@@ -751,6 +877,7 @@ def build_parser():
     p.add_argument("--mask-weight", type=float, default=MASK_WEIGHT)
     p.add_argument("--order-weight", type=float, default=ORDER_WEIGHT)
     p.add_argument("--boundary-factor", type=float, default=BOUNDARY_FACTOR)
+    p.add_argument("--counter-weight", type=float, default=COUNTER_WEIGHT)
     p.add_argument("--patience", type=int, default=8000)
     p.add_argument("--already-gpu-hours", type=float, default=0.0)
     p.add_argument("--other-gpu-hours", type=float, default=0.0)
@@ -772,7 +899,7 @@ def main(argv=None):
     if argv and argv[0] == "screen":
         return cmd_screen(argv[1:])
     args = build_parser().parse_args(argv)
-    return {"targets": cmd_targets, "check": cmd_check, "train": cmd_train}[args.stage](args)
+    return {"targets": cmd_targets, "counter-maps": cmd_counter_maps, "check": cmd_check, "train": cmd_train}[args.stage](args)
 
 
 if __name__ == "__main__":
