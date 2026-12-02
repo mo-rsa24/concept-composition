@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: main recipe for now = best version + best of 4 (514 blind); count head cancelled and redesigned as a counter-on-the-picture loss (P1-ax); mask and depth-order, boundary weighting, cross-attention queued; centre-steering dial closed",
+    "Paper 1: main recipe for now = best version + best of 4 (514 blind); mask and depth-order training running, boundary and cross-attention queued; count-on-picture loss resubmitting at weight 10 (0.1 was too small to act)",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner",
