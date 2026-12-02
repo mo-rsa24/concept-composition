@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: contact rule reusable (0.946, counts not); reading the experts matters (no-experts control 161 vs 266 both right); centre head 336 (bar 340); retrain on adapted experts ~04:00",
+    "Paper 1: layout repair confirmed blind; contact rule reusable, counts not; reading the experts matters; summary pictures made; retrain on adapted experts ~04:00",
     "Paper 2: species alone 66 of 74 drawable; DreamSync and DPO dials training on RunPod; Bounded Attention built, full run waiting for a RunPod card",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
