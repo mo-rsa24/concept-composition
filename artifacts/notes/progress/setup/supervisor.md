@@ -950,6 +950,8 @@ Progress checks (129 tuning cases, Method A 68): self-attention 67, three-times-
 
 2026-12-02 01:25 UTC (cluster clock), Paper 1, **P1-ad reviewer agreement: 0.95.** Second reviewers on 251 pictures give the same red and blue counts on 234 (0.93) and the same counts-right call on 239 (0.95), as high as the best-of-8 blind check's 0.95. One second reviewer listed the calls folder (saw file names, opened none); its calls are kept. The blind count of the 626 stands.
 
+2026-12-02 01:26 UTC (cluster clock), Paper 1, **the owner chose: test the object-centre head with layout repair (P1-af).** Layout repair (step 14, hold 8, code pinned at 20d1c4da) run with the centre-head run's correction (`paper1-methodA-joint4-w192-u48k-centre/interaction.pt`) on the 626 evaluation cases, then blind-counted beside the existing blind calls. **Bar, written before any result:** the two stack if blind counts right reach at least 20 above the better of the two alone (layout repair 405) with a one-sided exact McNemar p below 0.05 on the same cases; within 10 of 405 means they do not stack. **Prediction:** about 410 to 425, so they mostly overlap (both fix the same dropped objects).
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
