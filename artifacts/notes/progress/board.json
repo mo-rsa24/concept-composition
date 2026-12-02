@@ -5,7 +5,7 @@
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
     "Paper 1: blind count confirmed (repair 405, centre head 401, Method A 354); centre head + layout repair running; X-ray version summary written for outside review",
-    "Paper 2: species alone 66 of 74 drawable; DreamSync, DPO and Bounded Attention drawings done, blind sheets next",
+    "Paper 2: species alone 66 of 74; Bounded Attention blind sheet ready; DPO dial drawn; DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"
   ],
   "detours_join": "P2",
