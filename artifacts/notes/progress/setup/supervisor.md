@@ -952,6 +952,8 @@ Progress checks (129 tuning cases, Method A 68): self-attention 67, three-times-
 
 2026-12-02 01:26 UTC (cluster clock), Paper 1, **the owner chose: test the object-centre head with layout repair (P1-af).** Layout repair (step 14, hold 8, code pinned at 20d1c4da) run with the centre-head run's correction (`paper1-methodA-joint4-w192-u48k-centre/interaction.pt`) on the 626 evaluation cases, then blind-counted beside the existing blind calls. **Bar, written before any result:** the two stack if blind counts right reach at least 20 above the better of the two alone (layout repair 405) with a one-sided exact McNemar p below 0.05 on the same cases; within 10 of 405 means they do not stack. **Prediction:** about 410 to 425, so they mostly overlap (both fix the same dropped objects).
 
+2026-12-02 01:51 UTC (cluster clock), both papers. **P1-af automatic read:** the object-centre head with layout repair on the 626 evaluation cases: counts right 433 (layout repair alone 392, centre head alone 336, both automatic), contact 572 (561, 582), both right 389; the bar is on blind counts, so the blind count of these 626 pictures comes next. **Paper 2:** the DPO dial's 64 held-out pictures are back; the DreamSync pod stopped on its timer before training finished (only checkpoint 250 came back; copy-back reported a tar failure), so DreamSync needs a rerun with a longer timer; Bounded Attention's three versions are drawn and its blind sheet of 144 pages (CO3 redrawn on the same card, since the reference did not reproduce) is built. Handoff for a new session: `artifacts/notes/progress/setup/state-of-both-papers.md`.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
