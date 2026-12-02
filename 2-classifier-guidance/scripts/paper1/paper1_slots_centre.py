@@ -17,11 +17,17 @@ updates, the cost stop at update 200, the in-training monitor. interaction.pt is
 paper1_slots.load_slots, and so paper1_best_sampler.py sample --correction slots --correction-checkpoint <it>, load it unchanged.
 The trainer adds the plain W&B title options paper1_interaction.py has (--wandb-title, --wandb-notes, --wandb-tags, --wandb-group).
 
-The identity check (check). P1-y's own trainer, run from the worktree pinned at the commit that trained it (P1Y_CODE), and this
-trainer at --centre-weight 0, each for CHECK_UPDATES (3) updates from a fresh start at the same seed and batch, into scratch folders;
-the interaction-final.pt weights are compared tensor by tensor, with P1-y's trainer run twice as the floor. Three updates and not one,
-because Adam's first step moves every weight by the rate times the sign of its gradient, so one step would test only the signs; from
-the second step on the step depends on the gradients' sizes. Then this trainer at weight 10, to show the term is live.
+The identity check (check), in two parts.
+  1. One update in this process, on the trainer's first batch at the same seed, cuDNN deterministic: P1-y's lines (paper1_slots
+     cmd_train's model, Adam and loss, copied below as p1y_update) against this trainer's own step (train_step, the function the
+     trainer calls) with the centre weight at 0. The loss, every gradient of delta's weights and every weight after the Adam step
+     must agree within tolerance; P1-y's lines are run twice for the floor. The same step at weight 10 shows the term is live
+     (delta's gradients change). This part decides the exit code.
+  2. End to end, as a report: P1-y's own trainer, run from the worktree pinned at the commit that trained it (P1Y_CODE), and this
+     trainer at weight 0 and at weight 10, each for CHECK_UPDATES (3) updates from a fresh start into scratch folders; the
+     interaction-final.pt weights are compared tensor by tensor, with P1-y's trainer run twice. Those subprocesses are not bitwise
+     reproducible on the GPU, and Adam's first steps move a weight by about the rate times the sign of its gradient, so a tiny
+     gradient difference can show as a whole step; the twice-run spread is the scale to read the others against.
 
 Usage (cluster, through paper1_gpu.sbatch; folders absolute or under /datasets/mmolefe/poe_repair_min/paper1/):
   python paper1_slots_centre.py check --run paper1-p1az-smoke/check --batch 16
@@ -58,6 +64,23 @@ P1Y_CODE = Path("/home-mscluster/mmolefe/Playground/PhD/.worktrees/p1y-f1260395/
 def centre_head(width):
     """paper1_interaction.cmd_train's head for --centre-weight: a 1 by 1 convolution from width channels to 2 maps."""
     return nn.Conv2d(width, 2, 1)
+
+
+def train_step(nets, model, head, feats, x0, cb, s, noise, tgt, cmap, aux_weight, centre_weight):
+    """One training loss: paper1_slots.cmd_train's lines, plus centre_weight times paper1_interaction's centre term. tgt is the
+    batch's slot targets (centres, masks, valid), cmap its centre maps (n, 2, 64, 64), all on the device."""
+    s4 = s.view(-1, 1, 1, 1)
+    xt = x0 + s4 * noise
+    with torch.no_grad():
+        d_r, d_b, d_e = pi.expert_guesses(nets, xt, s, *pi.count_labels(cb))
+    d_new = pi.combined(d_r, d_b, d_e, model(xt, s, cb, d_r, d_b, d_e))
+    logvar = model.logvar(s)
+    weighted = (pi.loss_weight(s4) / logvar.exp()) * (d_new - x0) ** 2
+    denoising = (weighted + logvar).mean()
+    term, nums = psl.slot_term(model.last, cb, *tgt)
+    c_term = ((head(feats["h"]) - cmap) ** 2).mean()
+    loss = denoising + aux_weight * term + centre_weight * c_term
+    return loss, denoising, weighted, nums, c_term
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -172,17 +195,9 @@ def cmd_train(args):
         sigma = pi.draw_sigma(args.batch, gen)
         noise = torch.randn((args.batch, 3, 64, 64), generator=gen)
         x0, cb, s = tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV)
-        s4 = s.view(-1, 1, 1, 1)
-        xt = x0 + s4 * noise.to(DEV)
-        with torch.no_grad():
-            d_r, d_b, d_e = pi.expert_guesses(nets, xt, s, *pi.count_labels(cb))
-        d_new = pi.combined(d_r, d_b, d_e, model(xt, s, cb, d_r, d_b, d_e))
-        logvar = model.logvar(s)
-        weighted = (pi.loss_weight(s4) / logvar.exp()) * (d_new - x0) ** 2
-        denoising = (weighted + logvar).mean()
-        term, nums = psl.slot_term(model.last, cb, *(t[idx].to(DEV) for t in tr_t))
-        c_term = ((head(feats["h"]) - maps[idx].to(DEV)) ** 2).mean()                 # paper1_interaction's centre term
-        loss = denoising + args.aux_weight * term + args.centre_weight * c_term
+        loss, denoising, weighted, nums, c_term = train_step(
+            nets, model, head, feats, x0, cb, s, noise.to(DEV), tuple(t[idx].to(DEV) for t in tr_t), maps[idx].to(DEV),
+            args.aux_weight, args.centre_weight)
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -254,56 +269,134 @@ def cmd_train(args):
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
-# check: with the centre weight at 0, the updates equal P1-y's trainer's
+# check: with the centre weight at 0, this trainer's update equals P1-y's
 
 
 def cmd_check(args):
     folder = ps.run_dir(args)
+    out = {"batch": args.batch, "seed": args.seed, "device": ps.device_name(), "p1y_code": str(P1Y_CODE)}
+
+    # Part 1: one update in this process, P1-y's lines against train_step.
+    torch.backends.cudnn.deterministic, torch.backends.cudnn.benchmark = True, False
+    pos_dir = pdisc.resolve(args.root, args.positives)
+    pics, counts, names = pdisc.load_folder(pos_dir)
+    train_idx, _ = pi.split_scenes(pics, names)
+    t_c, t_m, t_v = psl.load_targets(pdisc.resolve(args.root, str(psl.TARGETS)), names)
+    tr_x, tr_c = pics[train_idx], counts[train_idx]
+    tr_t = (t_c[train_idx], t_m[train_idx], t_v[train_idx])
+    maps, _ = pi.centre_maps([names[i] for i in train_idx], str(pi.CENTRE_MAPS))
+    nets, _ = ps.load_three(args)
+    gen = torch.Generator().manual_seed(args.seed)                   # the first update's draws, as both trainers make them
+    idx = torch.randint(len(tr_x), (args.batch,), generator=gen)
+    sigma = pi.draw_sigma(args.batch, gen)
+    noise = torch.randn((args.batch, 3, 64, 64), generator=gen)
+    x0, cb, s, nz = tr_x[idx].to(DEV), tr_c[idx].to(DEV), sigma.to(DEV), noise.to(DEV)
+    tgt, cmap = tuple(t[idx].to(DEV) for t in tr_t), maps[idx].to(DEV)
+
+    def p1y_update():
+        """paper1_slots.cmd_train's lines: SlotNet at the seed, Adam over its weights, the denoising term plus 0.1 times the slot
+        term, one step."""
+        torch.manual_seed(args.seed)
+        model = psl.SlotNet(args.width).to(DEV).train()
+        opt = torch.optim.Adam(model.parameters(), lr=pi.LR, betas=pi.BETAS)
+        s4 = s.view(-1, 1, 1, 1)
+        xt = x0 + s4 * nz
+        with torch.no_grad():
+            d_r, d_b, d_e = pi.expert_guesses(nets, xt, s, *pi.count_labels(cb))
+        d_new = pi.combined(d_r, d_b, d_e, model(xt, s, cb, d_r, d_b, d_e))
+        logvar = model.logvar(s)
+        weighted = (pi.loss_weight(s4) / logvar.exp()) * (d_new - x0) ** 2
+        denoising = (weighted + logvar).mean()
+        term, _ = psl.slot_term(model.last, cb, *tgt)
+        loss = denoising + psl.AUX_WEIGHT * term
+        opt.zero_grad()
+        loss.backward()
+        grads = {n: p.grad.detach().clone() for n, p in model.named_parameters() if p.grad is not None}
+        opt.step()
+        return float(loss.detach()), grads, {n: p.detach().clone() for n, p in model.named_parameters()}
+
+    def centre_update(w):
+        """This trainer's lines: SlotNet at the seed, then the centre head and its hook, Adam over both, train_step, one step."""
+        torch.manual_seed(args.seed)
+        model = psl.SlotNet(args.width).to(DEV).train()
+        head = centre_head(args.width).to(DEV).train()
+        feats = {}
+        model.dec[-1].register_forward_hook(lambda m, i, o: feats.__setitem__("h", o))
+        opt = torch.optim.Adam(list(model.parameters()) + list(head.parameters()), lr=pi.LR, betas=pi.BETAS)
+        loss, _, _, _, c_term = train_step(nets, model, head, feats, x0, cb, s, nz, tgt, cmap, psl.AUX_WEIGHT, w)
+        opt.zero_grad()
+        loss.backward()
+        grads = {n: p.grad.detach().clone() for n, p in model.named_parameters() if p.grad is not None}
+        opt.step()
+        return float(loss.detach()), grads, {n: p.detach().clone() for n, p in model.named_parameters()}, float(c_term.detach())
+
+    def compare(a, b):
+        (la, ga, aa), (lb, gb, ab) = a[:3], b[:3]
+        shared = [k for k in ga if k in gb]
+        rel = {k: float((ga[k] - gb[k]).abs().max() / (ga[k].abs().max() + 1e-30)) for k in shared}
+        worst = max(rel, key=rel.get)
+        return {"loss_first": la, "loss_second": lb, "loss_abs_diff": abs(la - lb),
+                "grad_max_abs_diff": max(float((ga[k] - gb[k]).abs().max()) for k in shared),
+                "grad_max_rel_diff": rel[worst], "grad_worst_tensor": worst,
+                "weights_after_step_max_abs_diff": max(float((aa[k] - ab[k]).abs().max()) for k in aa),
+                "tensors_with_grad_compared": len(shared), "grad_tensors_only_in_one": len(set(ga) ^ set(gb))}
+
+    base = p1y_update()
+    floor = compare(base, p1y_update())
+    off = centre_update(0.0)
+    on = centre_update(CENTRE_WEIGHT)
+    c_off, c_on = compare(base, off), compare(base, on)
+    tol = {"loss_abs_diff": 1e-6, "grad_max_rel_diff": max(1e-5, 10 * floor["grad_max_rel_diff"]),
+           "weights_after_step_max_abs_diff": max(1e-6, 10 * floor["weights_after_step_max_abs_diff"])}
+    ok = all(c_off[k] <= t for k, t in tol.items()) and c_off["grad_tensors_only_in_one"] == 0
+    live = c_on["grad_max_rel_diff"] > 100 * tol["grad_max_rel_diff"]
+    out["in_process_one_update"] = {"p1y_lines_run_twice": floor, "centre_weight_0_vs_p1y": c_off,
+                                    "centre_weight_10_vs_p1y": c_on, "centre_term_at_this_batch": on[3], "tolerance": tol,
+                                    "identical_within_tolerance": ok, "centre_term_moves_gradients": live}
+    print(json.dumps({"in_process_one_update": out["in_process_one_update"]}), flush=True)
+    del nets
+    torch.cuda.empty_cache()
+
+    # Part 2: end to end, P1-y's trainer from its pinned worktree against this trainer, as a report.
     common = ["--positives", args.positives, "--seed", str(args.seed), "--updates", str(CHECK_UPDATES), "--width", str(args.width),
               "--batch", str(args.batch), "--no-wandb", "--eval-every", "0", "--fresh", "--root", args.root]
-    env = {**os.environ, "CUBLAS_WORKSPACE_CONFIG": ":4096:8"}
     runs = {"p1y_a": [str(P1Y_CODE / "paper1_slots.py")], "p1y_b": [str(P1Y_CODE / "paper1_slots.py")],
             "centre_0": [str(HERE / "paper1_slots_centre.py"), "--centre-weight", "0"],
             "centre_10": [str(HERE / "paper1_slots_centre.py"), "--centre-weight", str(CENTRE_WEIGHT)]}
     for name, (script, *extra) in runs.items():
         cmd = [sys.executable, "-W", "ignore", script, "train", "--run", str(folder / name)] + common + extra
         print(json.dumps({"running": name, "cmd": " ".join(cmd)}), flush=True)
-        rc = subprocess.run(cmd, env=env).returncode
+        rc = subprocess.run(cmd).returncode
         if rc != 0:
             raise SystemExit(f"{name} exited {rc}")
 
     def weights(name):
         return torch.load(folder / name / "interaction-final.pt", map_location="cpu")["delta"]
 
-    def compare(a, b):
+    def compare_files(a, b):
         wa, wb_ = weights(a), weights(b)
         if set(wa) != set(wb_):
-            return {"same_tensors": False, "only_in_first": sorted(set(wa) - set(wb_))[:5], "only_in_second": sorted(set(wb_) - set(wa))[:5]}
+            return {"same_tensors": False}
         d = {k: float((wa[k].float() - wb_[k].float()).abs().max()) if wa[k].numel() else 0.0 for k in wa}
         worst = max(d, key=d.get)
-        return {"same_tensors": True, "tensors": len(d), "max_abs_diff": d[worst], "worst_tensor": worst,
-                "tensors_exactly_equal": sum(v == 0.0 for v in d.values())}
+        return {"same_tensors": True, "tensors": len(d), "max_abs_diff": d[worst], "worst_tensor": worst}
 
-    def train_loss(name):
+    def first_losses(name):
         return json.loads((folder / name / "train.json").read_text())["loss_curve"][0]
 
-    floor = compare("p1y_a", "p1y_b")
-    off = compare("p1y_a", "centre_0")
-    on = compare("p1y_a", "centre_10")
-    tol = max(1e-6, 10 * floor.get("max_abs_diff", 0.0))
-    ok = off["same_tensors"] and off["max_abs_diff"] <= tol
-    out = {"batch": args.batch, "seed": args.seed, "device": ps.device_name(), "p1y_code": str(P1Y_CODE),
-           "updates": CHECK_UPDATES,
-           "what": "interaction-final.pt after the updates from a fresh start (validation at update 0 and at the last update included), compared "
-                   "tensor by tensor; P1-y's trainer from its pinned worktree against this trainer",
-           "p1y_run_twice": floor, "centre_weight_0_vs_p1y": off, "centre_weight_10_vs_p1y": on,
-           "mean_denoising_loss_over_the_updates": {n: train_loss(n) for n in runs},
-           "centre_term_mean_over_the_updates_weight_10": json.loads((folder / "centre_10" / "train.json").read_text())["centre_curve"][0],
-           "tolerance": tol, "identical_within_tolerance": ok,
-           "centre_term_live": on.get("max_abs_diff", 0.0) > tol}
+    out["end_to_end"] = {"updates": CHECK_UPDATES,
+                         "what": "interaction-final.pt after the updates from a fresh start, tensor by tensor; read against the "
+                                 "spread of P1-y's own trainer run twice (the GPU is not bitwise reproducible here)",
+                         "p1y_run_twice": compare_files("p1y_a", "p1y_b"),
+                         "centre_weight_0_vs_p1y": compare_files("p1y_a", "centre_0"),
+                         "centre_weight_10_vs_p1y": compare_files("p1y_a", "centre_10"),
+                         "mean_denoising_loss_over_the_updates": {n: first_losses(n) for n in runs},
+                         "centre_term_mean_over_the_updates_weight_10":
+                             json.loads((folder / "centre_10" / "train.json").read_text())["centre_curve"][0]}
+    out["passed"] = ok and live
     (folder / "check.json").write_text(json.dumps(out, indent=1) + "\n")
-    print(json.dumps(out), flush=True)
-    return 0 if ok and out["centre_term_live"] else 1
+    print(json.dumps({"end_to_end": out["end_to_end"], "passed": out["passed"]}), flush=True)
+    return 0 if out["passed"] else 1
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -320,6 +413,10 @@ def build_parser():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--width", type=int, default=192)
     p.add_argument("--batch", type=int, default=16, help="the batch of the updates compared (default 16: fits a 12 GB card)")
+    p.add_argument("--red-net", default=str(ps.RED_NET))
+    p.add_argument("--blue-net", default=str(ps.BLUE_NET))
+    p.add_argument("--empty-net", default=str(ps.EMPTY_NET))
+    p.add_argument("--edm2", default=str(ps.EDM2_DIR))
 
     p = sub.add_parser("train")
     p.add_argument("--run", required=True, help="outputs go to <root>/<run>/")
