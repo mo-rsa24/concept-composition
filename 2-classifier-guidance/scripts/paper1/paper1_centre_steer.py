@@ -30,6 +30,11 @@ So inside a kept disc the picture is pulled toward that colour, except where the
 touching neighbour is not painted over); at an extra peak or a merged pair's midpoint, that colour's pixels are pulled toward the floor
 (so extras fade and merged blobs split), and pixels of the other colour are left alone.
 
+Peak rule (--peak-rule). "fixed" (default, P1-av) is the rule above: kept peaks need height PEAK_FLOOR, extras EXTRA_MIN.
+"relative" (P1-aw, supervisor page 2026-12-02 08:27 UTC): kept peaks are the asked count's strongest 5 by 5 local maxima whatever
+their height; extra peaks are any further local maximum at least EXTRA_SHARE (0.5) of the weakest kept peak's height; merged pairs
+as above. Everything else is the same.
+
 Units of g: g = 1 moves D, inside a disc, c_out(sigma) of the way from its current value to the target per evaluation, with c_out the
 factor EDM2 and the correction multiply their network output by (sigma 0.5 / sqrt(sigma^2 + 0.25), 0.487 to 0.500 over steps 8 to
 16). So g = 1 is about half the gap per evaluation, g = 0.5 about a quarter. Two values, fixed in advance: 0.5 and 1.0.
@@ -82,6 +87,7 @@ EXTRA_MIN = 0.4        # an extra peak's least height
 PEAK_WINDOW = 5        # local maximum over a 5 by 5 window, so one bump of width 1.5 gives one peak
 MIN_SEP = 6.0          # two kept peaks of one colour closer than this (pixels) are a merged pair
 KEEP_R, DROP_R, SPLIT_R = 3.0, 4.0, 1.5   # disc radii in pixels (median object 45 pixels, radius about 3.8, in B442's previews)
+EXTRA_SHARE = 0.5      # --peak-rule relative: an extra peak is at least this share of the weakest kept peak's height
 COLOUR_SCALE = 0.4     # s_c = clip((R - B) / 0.4, 0, 1) on model space
 PALETTE = {"red": (173, 35, 35), "blue": (42, 75, 215)}   # CLEVR's colour values
 
@@ -117,13 +123,15 @@ def disc(cy, cx, r, yy, xx):
     return ((yy - cy) ** 2 + (xx - cx) ** 2 <= r * r).float()
 
 
-def plan_discs(heat, k):
-    """The keep and fade maps K, W (n, 2, 64, 64) and a per-case record, from the head's maps."""
+def plan_discs(heat, k, rule="fixed"):
+    """The keep and fade maps K, W (n, 2, 64, 64) and a per-case record, from the head's maps, by --peak-rule."""
     n = len(heat)
     dev = heat.device
     yy, xx = torch.meshgrid(torch.arange(64, device=dev, dtype=torch.float32),
                             torch.arange(64, device=dev, dtype=torch.float32), indexing="ij")
-    local = (heat == F.max_pool2d(heat, PEAK_WINDOW, 1, PEAK_WINDOW // 2)) & (heat >= PEAK_FLOOR)
+    local = heat == F.max_pool2d(heat, PEAK_WINDOW, 1, PEAK_WINDOW // 2)
+    if rule == "fixed":
+        local = local & (heat >= PEAK_FLOOR)
     K, W = torch.zeros_like(heat), torch.zeros_like(heat)
     recs = []
     h_cpu, loc_cpu = heat.cpu(), local.cpu()
@@ -135,7 +143,10 @@ def plan_discs(heat, k):
             order = torch.argsort(vals, descending=True)
             pk = [(float(ys[o]), float(xs[o]), float(vals[o])) for o in order]
             kept = pk[:k]
-            extra = [p for p in pk[k:] if p[2] >= EXTRA_MIN]
+            if rule == "fixed":
+                extra = [p for p in pk[k:] if p[2] >= EXTRA_MIN]
+            else:
+                extra = [p for p in pk[k:] if kept and p[2] >= EXTRA_SHARE * kept[-1][2]]
             rec["top"][c] = round(pk[0][2], 3) if pk else round(float(h_cpu[i, c].max()), 3)
             rec["kept"][c], rec["extra"][c] = len(kept), len(extra)
             for (y, x, _) in kept:
@@ -280,7 +291,7 @@ def steer_heun(denoise, x, t, k, seeds, encoder, empty01, empty_model, prior, ar
                 d = d.clone()
                 d[idx] = d_again[idx]
         if steering:
-            Kc, Wc, recs = plan_discs(heat, k)
+            Kc, Wc, recs = plan_discs(heat, k, args.peak_rule)
             d, add = steer(d, t_cur, (Kc, Wc), args.steer_g, e_model, palette)
             log_step(i, t_cur, recs, add, k)
         d = held(d, i)
@@ -316,13 +327,13 @@ def cmd_sample(args):
     rows = [json.loads(line) for line in (folder / "repairs.jsonl").read_text().splitlines() if line.strip()]
     summary.update({
         "stage": "p1-centre-steer", "sampler": "paper1_best_sampler.best_heun with centre steering (paper1_centre_steer)",
-        "steer_g": args.steer_g, "steer_steps": plc.parse_range(args.steer_steps) if args.steer_g > 0 else [],
+        "steer_g": args.steer_g, "peak_rule": args.peak_rule, "steer_steps": plc.parse_range(args.steer_steps) if args.steer_g > 0 else [],
         "centre_head": str(head_path),
         "steer_rule": "D <- D + g c_out(sigma) sum_c [K_c (1 - s_other)(v_c - D) + W_c s_c (e - D)] at both evaluations of each "
                       "steered step, before the repair's hold; K_c discs of KEEP_R at colour c's k strongest head peaks (5 by 5 local "
                       "maxima of height >= PEAK_FLOOR), W_c discs of DROP_R at further peaks of height >= EXTRA_MIN and of SPLIT_R at "
                       "the midpoint of two kept peaks closer than MIN_SEP; v_c CLEVR palette, e mean empty scene, s_c colour score",
-        "steer_constants": {"PEAK_FLOOR": PEAK_FLOOR, "EXTRA_MIN": EXTRA_MIN, "PEAK_WINDOW": PEAK_WINDOW, "MIN_SEP": MIN_SEP,
+        "steer_constants": {"PEAK_FLOOR": PEAK_FLOOR, "EXTRA_MIN": EXTRA_MIN, "EXTRA_SHARE": EXTRA_SHARE, "PEAK_WINDOW": PEAK_WINDOW, "MIN_SEP": MIN_SEP,
                             "KEEP_R": KEEP_R, "DROP_R": DROP_R, "SPLIT_R": SPLIT_R, "COLOUR_SCALE": COLOUR_SCALE,
                             "PALETTE": PALETTE},
         "g_units": "g = 1 moves D c_out(sigma) (about 0.5 at steps 8 to 16) of the way to the target inside a disc per evaluation",
@@ -349,6 +360,8 @@ def main(argv=None):
         extra = argparse.ArgumentParser(add_help=False)
         extra.add_argument("--steer-g", type=float, required=True)
         extra.add_argument("--steer-steps", default=STEER_STEPS)
+        extra.add_argument("--peak-rule", choices=["fixed", "relative"], default="fixed",
+                           help="fixed: P1-av's height floors (default); relative: P1-aw's rule (see the docstring)")
         extra.add_argument("--head", help="the centre head (default: centre-head.pt beside --checkpoint)")
         mine, rest = extra.parse_known_args(argv[1:])
         args = pbs.build_parser().parse_args(["sample"] + rest)
