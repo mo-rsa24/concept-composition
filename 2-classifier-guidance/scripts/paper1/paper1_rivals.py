@@ -36,7 +36,8 @@ Subcommands (folders absolute or under /datasets/mmolefe/poe_repair_min/paper1/)
                  picks.json, compute.json, and try 0 against Method A twice per step's existing pictures (try0-identity.json)
   ablation       P1-an's rows as one folder of links, rows/<row>/count-<k> to the existing pictures, and rows.json naming each
   sheet-items    items.json for paper1_sheets.py build: every new set plus anchors already blind-called in P1-af; a picture shared by
-                 several best-of-N sets appears once and lists every set it stands for
+                 several best-of-N sets appears once and lists every set it stands for; --ns picks the N carried, --extra adds
+                 more sets as rows folders, --anchor-row picks the P1-af row the anchors come from
   sets           after paper1_sheets.py build: sets.json, per set the 626 cases by neutral picture name (written beside key.json)
 
   python paper1_rivals.py joint-sample --run paper1-p1ao-joint-repair/rows --counts 1 \\
@@ -360,36 +361,46 @@ def cmd_sheet_items(args):
     joint = resolve(args.joint)
     best = resolve(args.best)
     picks = json.loads((best / "picks.json").read_text())["cases"]
+    ns = [int(n) for n in args.ns.split(",")]
+    extra = [pair.split("=", 1) for pair in args.extra.split(",")] if args.extra else []
     items = []
-    for k in ps.COUNTS:
-        for s in ps.seeds_for(args, k):
-            items.append({"row": "joint_repair", "sets": ["joint_repair"], "seed": s, "count": k, "side": "touching",
-                          "path": str(joint / f"count-{k}" / f"{s:06d}.png")})
+    for name, rows in [("joint_repair", joint)] + [(n, resolve(f)) for n, f in extra]:
+        for k in ps.COUNTS:
+            for s in ps.seeds_for(args, k):
+                items.append({"row": name, "sets": [name], "seed": s, "count": k, "side": "touching",
+                              "path": str(rows / f"count-{k}" / f"{s:06d}.png")})
     for k in ps.COUNTS:                                       # one picture per distinct try picked, listing every set it stands for
         for r in picks[f"count-{k}"]:
             by_try = {}
-            for n in NS[1:]:
+            for n in ns:
                 by_try.setdefault(r[f"best_of_{n}"]["try"], []).append(f"best_of_{n}")
             for j, sets in sorted(by_try.items()):
                 items.append({"row": "best_of_n", "sets": sets, "seed": r["seed"], "count": k, "side": "touching", "try": j,
                               "path": str(best / f"try-{j}" / f"count-{k}" / f"{r['seed'] + j * TRY_OFFSET:06d}.png")})
     p1af_key = json.loads((P1AF_BLIND / "key.json").read_text())["key"]
-    b442 = [e for e in p1af_key if e["row"] == "centre_repair"]
-    per_k = {k: sorted((e for e in b442 if e["count"] == k), key=lambda e: e["seed"]) for k in ps.COUNTS}
+    pool = [e for e in p1af_key if e["row"] == args.anchor_row]
+    anchor = "anchor_b442" if args.anchor_row == "centre_repair" else args.anchor_row
+    per_k = {k: sorted((e for e in pool if e["count"] == k), key=lambda e: e["seed"]) for k in ps.COUNTS}
     total = sum(len(v) for v in per_k.values())
-    share = {k: round(ANCHORS * len(per_k[k]) / total) for k in ps.COUNTS}
-    share[3] += ANCHORS - sum(share.values())
+    if total == ANCHORS:                                      # the P1-af round's own anchors: all of them, as called there
+        share = {k: len(per_k[k]) for k in ps.COUNTS}
+        anchor_rule = f"every {args.anchor_row} picture blind-called in {P1AF_BLIND.name} ({ANCHORS})"
+    else:
+        share = {k: round(ANCHORS * len(per_k[k]) / total) for k in ps.COUNTS}
+        share[3] += ANCHORS - sum(share.values())
+        anchor_rule = (f"{args.anchor_row} pictures blind-called in {P1AF_BLIND.name}, sampled per asked count in proportion "
+                       f"(random.Random({ANCHOR_SEED}))")
     rng = random.Random(ANCHOR_SEED)
     for k in ps.COUNTS:
         for e in sorted(rng.sample(per_k[k], share[k]), key=lambda e: e["seed"]):
-            items.append({"row": "anchor_b442", "sets": ["anchor_b442"], "seed": e["seed"], "count": k, "side": "touching",
+            items.append({"row": anchor, "sets": [anchor], "seed": e["seed"], "count": k, "side": "touching",
                           "path": e["path"], "p1af_picture": e["picture"]})
     missing = [it["path"] for it in items if not Path(it["path"]).is_file()]
     summary = {"items": len(items), "joint_repair": sum(it["row"] == "joint_repair" for it in items),
+               **{name: sum(it["row"] == name for it in items) for name, _ in extra},
                "best_of_n_pictures": sum(it["row"] == "best_of_n" for it in items),
-               "best_of_n_cases_per_set": {f"best_of_{n}": sum(f"best_of_{n}" in it["sets"] for it in items) for n in NS[1:]},
-               "anchors": sum(it["row"] == "anchor_b442" for it in items), "anchors_per_count": share,
-               "anchor_rule": f"B442 pictures blind-called in {P1AF_BLIND.name}, sampled per asked count in proportion (random.Random({ANCHOR_SEED}))",
+               "best_of_n_cases_per_set": {f"best_of_{n}": sum(f"best_of_{n}" in it["sets"] for it in items) for n in ns},
+               "anchors": sum(it["row"] == anchor for it in items), "anchors_per_count": share, "anchor_rule": anchor_rule,
                "dedup_rule": "a best-of-N picture picked by several N appears once; its sets field lists every N it stands for",
                "missing_files": len(missing)}
     (folder / "items.json").write_text(json.dumps({"set": "evaluation", "summary": summary, "items": items}, indent=1) + "\n")
@@ -466,6 +477,10 @@ def build_parser():
     p = common(sub.add_parser("sheet-items"))
     p.add_argument("--joint", default="paper1-p1ao-joint-repair/rows")
     p.add_argument("--best", default="paper1-p1ao-best-of-n")
+    p.add_argument("--ns", default="2,4,8", help="which best-of-N sets the sheet carries, comma-separated")
+    p.add_argument("--extra", help="more sets as name=folder pairs, comma-separated; each folder holds count-<k>/<seed:06d>.png")
+    p.add_argument("--anchor-row", default="centre_repair",
+                   help="the P1-af key row the anchors come from: centre_repair (126 of B442's, sampled) or anchor_repair (all 126)")
 
     common(sub.add_parser("sets"), seeds=False)
     return ap
