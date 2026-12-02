@@ -80,10 +80,10 @@ flowchart TB
   X0["Detour: idea walk, 7 claims, paused"]:::detour -.-> P2
   X1["Detour: zoom-ladder, about 430k tokens"]:::detour -.-> P2
   X2["Detour: reading route and pictures, about 1.8M tokens"]:::detour -.-> P2
-  X3["Paper 1 prioritised: best 442 blind; improvements P1-ah to P1-al, robustness P1-am to P1-ao and speed-ups being built by four builders"]:::detour -.-> P2
+  X3["Paper 1: best 442 blind; screens: repair twice +29 passes, learned counter fails (previews too blurry), best of 4 +76 needs a blind count; joint model with repair 421 counts but contact 505"]:::detour -.-> P2
   X4["Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun"]:::detour -.-> P2
   X5["Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)"]:::detour -.-> P2
-  X6["X-ray: led by the work session; detector gap on NIH films with effusion: scorer tested, full run 98446 running on batch (112,120 films), verdict then goes to the supervisor"]:::detour -.-> P2
+  X6["X-ray: detector gap on NIH effusion films inconclusive (matched gap +0.008 and -0.001, weak frozen-feature detector, AUC about 0.6); next: a fine-tuned detector (bar AUC 0.75), then the same gap test"]:::detour -.-> P2
   L1 ~~~ L2 ~~~ L3 ~~~ L4 ~~~ L5 ~~~ L6 ~~~ L7 ~~~ L8 ~~~ L9 ~~~ L10 ~~~ L11
   S0 --> SA --> LOOP --> JOIN --> CAL --> SE --> SF --> GOAL
   style S0 fill:#fafafa,stroke:#adb5bd
