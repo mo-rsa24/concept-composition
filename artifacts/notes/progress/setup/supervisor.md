@@ -1011,6 +1011,8 @@ Every version loses about 0.18 from small to large overlap; layout repair keeps 
 
 2026-12-02 06:50 UTC (cluster clock), Paper 1, **the owner's provisional choice: the main recipe is B442 with best of 4 (514 of 626 blind, 4.2 times Method A's compute), with Method A best of 4 as the equal-compute rival; open to change if inductive-bias improvements (attention, transformer layers, extra losses, dials) beat it.** Improvement screens stay single-try, so a gain from a change to the correction is not mixed with a gain from more tries.
 
+2026-12-02 06:51 UTC (cluster clock), X-ray, **the fine-tuned nodule detector missed its bar, so the effusion gap was not read** (job 98505, commit 99bb7e46). Overall nodule AUC on the official NIH test list (24,167 films, 1,623 nodules): 0.693 started from CheXpert weights, 0.664 from MIMIC, against the bar of 0.75 written before training; best validation AUC 0.729 and 0.707, still rising at epoch 6 of 6. The scorer stopped as written. The frozen-feature result (inconclusive, gap near zero) stands. A longer or higher-resolution run is a new decision for the owner. Results: `/datasets/mmolefe/poe_repair_min/xray-paper1/detector-ft/`.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
