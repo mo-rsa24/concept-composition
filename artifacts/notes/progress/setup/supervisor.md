@@ -948,6 +948,8 @@ Progress checks (129 tuning cases, Method A 68): self-attention 67, three-times-
 
 **Against the bar (at least 340 blind and McNemar p below 0.05 against Method A): all three meet it.** Honest reading of the bar: it was set against the counter's 299, and Method A itself reaches 354 on blind counts, so the 340 part is passed by everything and the paired test carries the verdict. Gains over Method A on the same cases: layout repair +51, centre head +47, preference +22. **Predictions were wrong in the useful direction:** Method A 354 (predicted about 320); layout repair 405 (predicted 345 to 360); centre head 401 and preference 376 (predicted 320 to 335, neither past the bar). The centre head matches layout repair at no extra sampling cost. **Caveats:** reviewers called no blended strip on any picture (2,504 of 2,504 "no"), so this sheet says nothing about contact, which stays with the automatic read; the counter disagrees with reviewers in both directions, so earlier counter-read gaps between versions (for example layout repair's +93) are not reliable sizes; the second-reviewer agreement on 251 pictures is still to come.
 
+2026-12-02 01:25 UTC (cluster clock), Paper 1, **P1-ad reviewer agreement: 0.95.** Second reviewers on 251 pictures give the same red and blue counts on 234 (0.93) and the same counts-right call on 239 (0.95), as high as the best-of-8 blind check's 0.95. One second reviewer listed the calls folder (saw file names, opened none); its calls are kept. The blind count of the 626 stands.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
