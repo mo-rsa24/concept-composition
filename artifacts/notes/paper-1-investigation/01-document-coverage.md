@@ -2,6 +2,14 @@
 
 Every claim, hypothesis, equation, derivation, proposed experiment or architecture, control, confound, caveat, recommendation, literature reference, metric, question, figure and table in the 49-page external assessment, one row each, with a provisional disposition. The rows themselves, with every field, are in [the coverage data](01-document-coverage.jsonl); this page is the readable view. Dispositions are provisional: the supervisor decides.
 
+## Corrections applied
+
+The independent [coverage audit](01-coverage-audit.md) (commit a5e57f61) found nothing missing and asked for three changes, all now applied:
+
+1. **Five caveats added as rows AUD-001 to AUD-005**, copied verbatim from the audit. Each was held only inside a figure row or a merged row: score-space directions are not pixel regions (AUD-001), the target T must be prespecified (AUD-002), pair counts are not an effective sample size (AUD-003), twisted SMC still needs a useful proposal (AUD-004), and the 411, 442, 514 and 527 counts are not comparable (AUD-005).
+2. **The history field was corrected** on the rows named in the audit's history corrections H1 to H11, using the values the audit takes from `04-history-reconciliation.jsonl` (not re-checked here). Runs below 1,500 joint scenes exist (H1); an exact nonzero-gap target exists in P1-bg (H2); P1-bh and P1-bl have finished (H3, H4: P1-bh experts alone 574 blob and 569 learned-counter, composed 349 blob and 394 learned; P1-bl found objects in 0 of 256 empty-model draws); 411 is a blob-counter read (H5); compute for the joint-model rival is measured (H6); a hard contact gate was tried in P1-a (H7); plus evidence additions (H8 to H11). Over the 469 original rows the split moved from 271 new, 144 partly done and 53 done to 248 new, 164 partly done and 56 done (one row stays unknown).
+3. **Three fixes:** DOC-445's page is now 45 to 46; DOC-360's plain-sum sentence is marked as the extractor's inference; DOC-008, DOC-009 and DOC-318 cite HIST-P1-ba-curve, not the abandoned P1-f.
+
 ## How the extraction was done
 
 The source was read in page order in six ranges (pages 1 to 8, 9 to 16, 17 to 24, 25 to 32, 33 to 40, 41 to 49), from its text layer with page markers, and every one of the 49 rendered page images was opened as well, because the text layer breaks every equation, fraction, underbrace and table. Equations in the rows are transcribed from the images, in plain text in `text` and in LaTeX in `math`. Each table row in the PDF became its own item (the C_u comparison table, the Feynman-Kac environment, particle and interpretation tables, the mechanism, inductive-bias, variant, failure-mechanism, factorial, compute, evaluation, controls, patch, augmentation, method, acquisition, medical and consolidated-assessment tables, and the 23 roadmap checkboxes), and the PDF's 'Already tried?' lines became status items merged into the proposal they describe.
@@ -10,7 +18,7 @@ The `already_investigated` field was filled from the executive summary the PDF a
 
 ## Counts
 
-469 items. All 49 page images were checked.
+474 items: 469 extracted rows DOC-001 to DOC-469 and 5 added by the audit. All 49 page images were checked. The tables below count all 474.
 
 | Kind | Items |
 |---|---|
@@ -18,10 +26,10 @@ The `already_investigated` field was filled from the executive summary the PDF a
 | proposed-experiment | 67 |
 | recommendation | 57 |
 | literature-reference | 51 |
+| caveat | 44 |
 | metric | 41 |
-| caveat | 40 |
 | figure | 29 |
-| control | 25 |
+| control | 26 |
 | hypothesis | 21 |
 | proposed-architecture | 20 |
 | equation | 18 |
@@ -33,13 +41,13 @@ The `already_investigated` field was filled from the executive summary the PDF a
 | Section | Items |
 |---|---|
 | Executive assessment | 10 |
-| 1: Is the mathematical decomposition correct, and when is the sampling gap small? | 47 |
-| 2: Can Feynman-Kac weighting close the sampling gap? Is there a cheaper deterministic solution? | 51 |
+| 1: Is the mathematical decomposition correct, and when is the sampling gap small? | 48 |
+| 2: Can Feynman-Kac weighting close the sampling gap? Is there a cheaper deterministic solution? | 52 |
 | 3: Which architecture best fits local and global interactions? | 35 |
 | 4: Should the correction be small and trained from scratch or initialised from an expert? | 27 |
-| 5: If both experts counted perfectly, would the composition count perfectly? | 44 |
+| 5: If both experts counted perfectly, would the composition count perfectly? | 45 |
 | 6: What additional confounds should be isolated? | 57 |
-| 7: What would allow the correction to learn from just 50 to 500 joint examples? | 76 |
+| 7: What would allow the correction to learn from just 50 to 500 joint examples? | 78 |
 | 8: How does this translate to two separately trained medical-image models? | 54 |
 | Consolidated assessment of the proposed research directions | 19 |
 | Proposed implementation roadmap: research experiment tracker | 24 |
@@ -49,7 +57,7 @@ The `already_investigated` field was filled from the executive summary the PDF a
 
 | Provisional disposition | Items |
 |---|---|
-| accept | 370 |
+| accept | 375 |
 | merge | 67 |
 | investigate-further | 17 |
 | defer | 12 |
@@ -57,9 +65,9 @@ The `already_investigated` field was filled from the executive summary the PDF a
 
 | Already investigated (first word of the field) | Items |
 |---|---|
-| no | 271 |
-| partly | 144 |
-| yes | 53 |
+| no | 251 |
+| partly | 165 |
+| yes | 57 |
 | unknown | 1 |
 
 ## Page by page
@@ -74,7 +82,7 @@ Items are counted on the page where they start; an item spanning two pages is li
 | 4 | Executive assessment, 1.1 | 7 | yes |
 | 5 | 1.1, 1.2 | 8 | yes |
 | 6 | 1.2 | 5 | yes |
-| 7 | 1.3, 1.4 | 8 | yes |
+| 7 | 1.3, 1.4 | 9 | yes |
 | 8 | 1.4, 1.5 | 9 | yes |
 | 9 | 1.5, 1.6 | 11 | yes |
 | 10 | 1.6, 2.1 | 8 | yes |
@@ -82,7 +90,7 @@ Items are counted on the page where they start; an item spanning two pages is li
 | 12 | 2.2, 2.3 | 12 | yes |
 | 13 | 2.3, 2.4 | 17 | yes |
 | 14 | 2.4, 2.5 | 8 | yes |
-| 15 | 2.6, 3, 3.1 | 12 | yes |
+| 15 | 2.6, 3, 3.1 | 13 | yes |
 | 16 | 3.1, 3.2 | 8 | yes |
 | 17 | 3.2 | 4 | yes |
 | 18 | 3.2, 3.3, 3.4 | 10 | yes |
@@ -91,7 +99,7 @@ Items are counted on the page where they start; an item spanning two pages is li
 | 21 | 4.2 | 9 | yes |
 | 22 | 4.3, 5 | 12 | yes |
 | 23 | 5.1, 5.2 | 9 | yes |
-| 24 | 5.2, 5.3 | 6 | yes |
+| 24 | 5.2, 5.3 | 7 | yes |
 | 25 | 5.3, 5.4 | 11 | yes |
 | 26 | 5.4, 5.5 | 7 | yes |
 | 27 | 5.5 | 10 | yes |
@@ -100,13 +108,13 @@ Items are counted on the page where they start; an item spanning two pages is li
 | 30 | 6.3, 6.4 | 17 | yes |
 | 31 | 6.4, 6.5, 6.6 | 13 | yes |
 | 32 | 6.6, 7, 7.1 | 12 | yes |
-| 33 | 7.1, 7.2 | 7 | yes |
+| 33 | 7.1, 7.2 | 8 | yes |
 | 34 | 7.2, 7.3 | 8 | yes |
 | 35 | 7.3, 7.4, 7.5 | 17 | yes |
 | 36 | 7.5, 7.6 | 5 | yes |
 | 37 | 7.6, 7.7 | 7 | yes |
 | 38 | 7.7, 7.8 | 16 | yes |
-| 39 | 7.8, 8 | 13 | yes |
+| 39 | 7.8, 8 | 14 | yes |
 | 40 | 8.1 | 9 | yes |
 | 41 | 8.2, 8.3 | 10 | yes |
 | 42 | 8.3, 8.4 | 23 | yes |
@@ -828,7 +836,7 @@ Items are counted on the page where they start; an item spanning two pages is li
 
 | ID | Page | Kind | Summary | Disposition |
 |---|---|---|---|---|
-| DOC-445 | 45 | recommendation | Priority 01, the minimum joint set: run the 50 to 500 example experiment with the current successful architecture before introducing more complexity, compared against strong pretrained and ... | accept |
+| DOC-445 | 45-46 | recommendation | Priority 01, the minimum joint set: run the 50 to 500 example experiment with the current successful architecture before introducing more complexity, compared against strong pretrained and ... | accept |
 | DOC-446 | 46 | recommendation | Priority 02, measure the sampling gap scientifically: validate Feynman-Kac against a known nonzero-gap toy, calculate the score-inner-product diagnostic on CLEVR, and determine whether the product ... | accept |
 | DOC-447 | 46 | recommendation | Priority 03, a small adapter using frozen intermediate expert features, exploiting pretrained object and geometry representations without training a complete 124M copied network (ControlNet, ... | modify |
 | DOC-448 | 46 | recommendation | Priority 04, interaction-patch learning: test whether local interaction rules can be learned more efficiently from a small joint set using multiple scales, shared weights and balanced ... | accept |
@@ -862,6 +870,16 @@ Items are counted on the page where they start; an item spanning two pages is li
 |---|---|---|---|---|
 | DOC-469 | 48-49 | literature-reference | Reference index of 35 numbered papers plus two unnumbered (Johnson et al., CLEVR, CVPR 2017; Karras et al., Analyzing and Improving the Training Dynamics of Diffusion Models, CVPR 2024), described as ... | investigate-further |
 
+### Rows added by the coverage audit
+
+| ID | Page | Section | Kind | Summary | Disposition |
+|---|---|---|---|---|---|
+| AUD-001 | 7 | 1.3 When is the gap exactly zero? | caveat | The vectors a and b in the zero-gap conditions (a^T b = 0, or a^T b = c(u)) are score-space directions, not necessarily spatial pixel regions (note under the 'Disjoint concept directions' and 'Shared ... | accept |
+| AUD-002 | 39 | 7.8 Define the sample-efficiency claim quantitatively | control | The target performance T used in N*_method(T) and eta(T) must be prespecified, and both methods must attain the same prespecified performance and quality requirements (caption of the illustrative ... | accept |
+| AUD-003 | 33 | 7.2 Learn repeated local interactions from every joint image | caveat | Counting candidate pair relationships (for example 100 scenes x 9 pairs = 900, 360 interacting at an assumed 40%) is a supervision-count illustration, not a statistical effective sample size: ... | accept |
+| AUD-004 | 15 | 2.6 What about the classifier-weighted FKC experiment? | caveat | Twisted SMC is materially different from gradient guidance, but it still depends on a useful proposal and a target-ratio estimate. | accept |
+| AUD-005 | 24 | 5.3 I would remove the word 'ceiling' from the independent expert count result | caveat | The counts in 'Independent counting versus corrected composition' (independent experts 411, best composed 442, best composed with 4 tries 514, count-adapted experts 527) come from protocols with ... | accept |
+
 ## Unreadable, ambiguous or inaccessible
 
 - **Equations in the text layer.** Every displayed equation is mangled in the text extraction (underbraces on pages 4 and 10 become strings of box characters, fractions split across lines, the TV bounds on page 8 lose their structure). All were read from the page images; nothing was unreadable there.
@@ -880,9 +898,10 @@ Items are counted on the page where they start; an item spanning two pages is li
 
 ## Where the history adds to the PDF's 'Already tried?' lines
 
-- **Frozen expert-feature fusion is not wholly new.** Method D on the squares toy added the three experts' inner decoder features to Method A and gave no gain (0.887 against 0.891 clean touching pairs at 1,024 joint scenes), recorded in supervisor.md on 2026-11-27 at 21:15. It was single-level and on the toy, so the CLEVR multiscale version is still untested (DOC-152, DOC-153, DOC-157).
+- **Frozen expert-feature fusion is not wholly new.** Method D on the squares toy added the three experts' inner decoder features to Method A and gave no gain (0.887 against 0.891 clean touching pairs at 1,024 joint scenes), recorded in supervisor.md on 2026-11-27 at 21:15; HIST-FR and HIST-TOY-G1 used expert features in guidance heads. None is a multiscale fusion correction, so the CLEVR version is still untested (DOC-152, DOC-153, DOC-157).
 - **Layout repair already removes objects** (the smallest one of an over-full colour), and it is triggered and scored by the same counter; the registry proposal changes which object is removed (DOC-204, DOC-212, DOC-265).
 - **A harmonised paste was judged blind** on 96 touching seeds (9 right, against 43 for a plain paste with the lower object on top), so 'paste with learned harmonisation: not documented' is only partly true (DOC-326).
+- **Low-data runs, an exact nonzero-gap target and the finished confound runs.** The audit's history corrections H1 to H4 show runs below 1,500 joint scenes (197 and 384 scenes on CLEVR, 16 to 11,329 on the squares toy), an exactly computed nonzero sampling gap in P1-bg at v = 2s, and finished P1-bh and P1-bl reads; the rows now say so.
 - **P1-bj's written prediction** reads few contact gains as 'the purple is the missing interaction, not sampling error', which is the reading the PDF says eight particles alone cannot support (DOC-091).
 - **The earlier medical result** that pasting beat composition downstream is in the X-ray summary, line 40 (DOC-400).
 
