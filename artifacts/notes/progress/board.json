@@ -12,7 +12,7 @@
     "Supervisor prep built: artifacts/decks/paper-1-supervisor-prep/ (brief, 18 likely questions, 19 figures); Paper 1 is a neighbour of DCFM, not an extension",
     "Big run: bigger-experts set cancelled (experts are not the count bottleneck); bigger experts' own read kept; combined recipe and curve on current experts running",
     "Minimum joint set (planned, not started): 50 to 1,000 touching scenes, correction against a joint model at each size; waits for bigbatch",
-    "Paper 1 investigation: register v1 (68 rows); closest methods read in full (CFGComposer learns the same term with a whole joint model; CoInD and DCFM remove it); CFGComposer-style baseline awaits the owner"
+    "Paper 1 investigation: register v1 (68 rows); CFGComposer-style baseline (P1-bp, sampling only) running against the small correction"
   ],
   "detours_join": "P2",
   "steps": [
