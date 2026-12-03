@@ -19,6 +19,7 @@
 #   form.
 #
 #   bash launch_p1be_p1bf_p1ak.sh smoke     every stage at a few seeds, into paper1-p1bf-smoke/ (one batch job)
+#   bash launch_p1be_p1bf_p1ak.sh smoke-tail  only its both and screen steps
 #   bash launch_p1be_p1bf_p1ak.sh submit    the real jobs
 # Run from a worktree pinned at the committed code; that worktree is REPO for every job.
 # Ids are appended to /datasets/mmolefe/poe_repair_min/paper1/launch/p1be-p1bf-p1ak.submitted.txt.
@@ -38,7 +39,9 @@ P1AJ=$P/paper1-p1aj-screen-n4/rows
 Q=$P/paper1-mixed-counts
 MIX="--seeds 40000-40255 --pairs 1:2,1:3,2:1,2:3,3:1,3:2,1:1,2:2,3:3"
 OUTF=$P/launch/p1be-p1bf-p1ak.submitted.txt
-MICRO=${MICRO:-}                         # --micro-batch for P1-bf training, set from the smoke's peak memory if needed
+# P1-bf training on a 12 GB RTX 3060: batch 64 in one pass ran out of memory (smoke job 99236); two micro-batches of 32 give
+# the same gradient per update and peak at 10.0 GiB, about 2.5 seconds an update (smoke job 99237)
+MICRO=${MICRO:---micro-batch 32}
 
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no -- 2-classifier-guidance/scripts/paper1)" ] \
   || { echo "ABORT: uncommitted changes in $WT; jobs must run committed code"; exit 3; }
@@ -121,5 +124,13 @@ submit)
     $A both --run paper1-p1bf-read + $A screen --run paper1-p1bf-read/screen)
   log "P1-bf both experts' read, then the 384 screen only if both-right reaches 560: $F (after ${PICKS#:} $S1 $S4)"
   ;;
-*) echo "usage: launch_p1be_p1bf_p1ak.sh smoke|submit"; exit 2 ;;
+smoke-tail)
+  # the smoke's last two steps again, on its existing adapter folders
+  SM=paper1-p1bf-smoke
+  id=$(sbatch --parsable $BATCH --time=01:00:00 --job-name=$SM-tail $S $SM \
+    $A both --run $SM/read --adapter-prefix $SM/adapter --limit 8 \
+    + $A screen --run $SM/screen --adapter-prefix $SM/adapter --both-json $P/$SM/fake-both.json --screen-limit 2)
+  log "smoke tail: $id ($SM, batch)"
+  ;;
+*) echo "usage: launch_p1be_p1bf_p1ak.sh smoke|smoke-tail|submit"; exit 2 ;;
 esac

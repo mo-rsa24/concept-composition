@@ -326,8 +326,23 @@ def cmd_both(a):
     print("\n".join(lines), flush=True)
     pick16 = {k: pca.seeds_of(a.split, "evaluation", k)[:6 if k < 3 else 4] for k in ps.COUNTS}
     for colour in ("red", "blue"):
-        pca.grid_png(P / f"paper1-first-lone-{colour}", root / f"{a.adapter_prefix}-{colour}" / "eval-s1", pick16,
-                     sheet / f"quality-{colour}.png", None)
+        quality_sheet(P / f"paper1-first-lone-{colour}", root / f"{a.adapter_prefix}-{colour}" / "eval-s1", pick16,
+                      sheet / f"quality-{colour}.png")
+
+
+def quality_sheet(folder_a, folder_b, seeds_by_k, path):
+    """paper1_count_adapter.grid_png with short rows padded white, so counts with fewer seeds still join: per count, a row of
+    folder_a's pictures over the same seeds from folder_b, 64 by 64 each with 2 pixel gaps, shown at twice size."""
+    from PIL import Image
+    rows = []
+    for k, seeds in seeds_by_k.items():
+        for f in (folder_a, folder_b):
+            row = [np.asarray(Image.open(Path(f) / f"count-{k}" / f"{s:06d}.png").convert("RGB")) for s in seeds]
+            rows.append(np.concatenate([np.pad(r, ((2, 2), (2, 2), (0, 0)), constant_values=255) for r in row], 1))
+    width = max(r.shape[1] for r in rows)
+    rows = [np.pad(r, ((0, 0), (0, width - r.shape[1]), (0, 0)), constant_values=255) for r in rows]
+    grid = np.concatenate(rows, 0)
+    Image.fromarray(grid).resize((grid.shape[1] * 2, grid.shape[0] * 2), Image.NEAREST).save(path)
 
 
 def cmd_screen(a):
