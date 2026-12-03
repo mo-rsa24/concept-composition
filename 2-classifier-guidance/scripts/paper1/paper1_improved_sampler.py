@@ -29,6 +29,13 @@ changes neither.
                   B442's plan_repair exactly; every such case is checked in the run and a mismatch stops it.
                   The rule is put in by swapping paper1_layout_repair.plan_repair for the duration of the run (best_heun calls it
                   through the module), so every other line of B442's sampler runs unchanged.
+                  This first rule is the labelled variant P1-bn-agree (output paper1-p1bn-screen/).
+  sample --rule intended (P1-bn, the supervisor's intended rule, decided before any result)  paste exactly as above (min(k - b,
+                  k - l) copies only when both read too few); remove the l - k smallest of the learned counter's objects whenever
+                  the learned counter reads too many (l > k), whatever the blob counter reads (an object is that colour's pixels
+                  nearest its learned peak, paper1_best_sampler.peak_regions, grown and blanked as B442); otherwise nothing, logged
+                  as skip-disagree. Output paper1-p1bn-intended-screen/. Checked against B442's plan wherever both counters read
+                  the same counts and no colour reads too many.
   sample --rule off   the same wrapper with nothing swapped: B442 (the identity check, against paper1-p1ah-screen-b442/rows with
                   paper1_best_sampler.py same).
 
@@ -136,25 +143,77 @@ def plan_repair_agree(p01, p_model, d_model, k, empty01, empty_model, prior, rem
     return out, edited, record
 
 
-class AgreeRule:
-    """The swap for paper1_layout_repair.plan_repair: reads the preview with the learned counter, applies plan_repair_agree, and
-    checks it against B442's plan wherever the two counters read the same counts for both colours."""
+def plan_repair_intended(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra=True, pk=([], [])):
+    """The supervisor's intended P1-bn rule (module docstring): paste min(k-b, k-l) copies only when both counters read too few;
+    remove the l-k smallest of the learned counter's objects whenever it reads too many (l > k), whatever the blob counter reads;
+    otherwise nothing. pk: the learned counter's peaks [red peaks, blue peaks] on the same preview. A removed object's pixels are
+    that colour's pixels nearest its peak (paper1_best_sampler.peak_regions, as P1-ai's repair), grown and blanked as B442."""
+    learned = (len(pk[0]), len(pk[1]))
+    out, edited, record = plan_repair_agree(p01, p_model, d_model, k, empty01, empty_model, prior, False, (min(learned[0], k),
+                                                                                                       min(learned[1], k)))
+    record["preview_learned_counts"], record["rule"] = [int(v) for v in learned], "intended"
+    record["actions"] = [a for a in record["actions"] if a["kind"] != "skip-disagree"]
+    red, blue = pcr.colour_pixels(p01[None], empty01)
+    red, blue = red[0], blue[0]
+    for ci, (colour, mask, other) in enumerate((("red", red, blue), ("blue", blue, red))):
+        b, lc = record["preview_counts"][ci], learned[ci]
+        for a in record["actions"]:
+            if a["colour"] == colour and "learned" in a:
+                a["learned"] = lc
+        if lc > k and remove_extra:
+            regs = [o for o in pbs.peak_regions(mask, pk[ci]) if o.sum() >= pcr.MIN_SIZE]
+            for comp in sorted(regs, key=lambda o: o.sum())[:lc - k]:
+                gone = ndimage.binary_dilation(comp, lr.EIGHT, iterations=lr.REMOVE_GROW) & ~other
+                ys, xs = (torch.from_numpy(v) for v in np.nonzero(gone))
+                out[:, ys, xs] = empty_model[:, ys, xs]
+                edited |= gone
+                record["actions"].append({"colour": colour, "kind": "remove", "at": [round(v, 1) for v in lr.centre_of(comp)],
+                                          "pixels": int(comp.sum()), "blob": b, "learned": lc, "objects": "learned"})
+            if len(regs) < lc - k:
+                record["actions"].append({"colour": colour, "kind": "no-pixels", "extra": lc - k - len(regs), "blob": b,
+                                          "learned": lc})
+        elif not (b < k and lc < k) and (b != k or lc != k):
+            record["actions"].append({"colour": colour, "kind": "skip-disagree", "blob": b, "learned": lc,
+                                      "blob_wants": wants(b, k), "learned_wants": wants(lc, k)})
+    record["repaired"] = bool(edited.any())
+    return out, edited, record
 
-    def __init__(self, counter):
-        self.counter = counter
+
+class AgreeRule:
+    """The swap for paper1_layout_repair.plan_repair: reads the preview with the learned counter, applies the chosen rule
+    (agree: plan_repair_agree, the labelled variant P1-bn-agree; intended: plan_repair_intended, P1-bn), and checks it against
+    B442's plan wherever the two counters read the same counts for both colours (for intended, only where no colour reads too
+    many, since its removals take the learned counter's objects rather than the blob counter's)."""
+
+    def __init__(self, counter, rule="agree"):
+        self.counter, self.rule = counter, rule
         self.checked = self.mismatched = 0
 
     def __call__(self, p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra=True):
-        rc, bc = self.counter.counts(np.asarray(p01)[None])
-        learned = (rc[0], bc[0])
-        out, edited, rec = plan_repair_agree(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra, learned)
-        if tuple(rec["preview_counts"]) == learned:
+        if self.rule == "intended":
+            pk = self.counter.read(np.asarray(p01)[None])[0]
+            learned = (len(pk[0]), len(pk[1]))
+            out, edited, rec = plan_repair_intended(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra, pk)
+            comparable = tuple(rec["preview_counts"]) == learned and max(learned) <= k
+        else:
+            rc, bc = self.counter.counts(np.asarray(p01)[None])
+            learned = (rc[0], bc[0])
+            out, edited, rec = plan_repair_agree(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra, learned)
+            comparable = tuple(rec["preview_counts"]) == learned
+        if comparable:
             o2, e2, r2 = ORIGINAL_PLAN(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra)
             self.checked += 1
             if not (torch.equal(out, o2) and np.array_equal(edited, e2)):
                 self.mismatched += 1
-                raise SystemExit(f"agreement rule differs from B442's plan where both counters read {learned} (k={k})")
+                raise SystemExit(f"{self.rule} rule differs from B442's plan where both counters read {learned} (k={k})")
         return out, edited, rec
+
+
+RULE_TEXT = {"agree": "P1-bn-agree, per colour: paste min(k-b, k-l) copies only when both counters read too few; remove the "
+                      "min(b-k, l-k) smallest blob objects only when both read too many; otherwise nothing (skip-disagree)",
+             "intended": "P1-bn, per colour: paste min(k-b, k-l) copies only when both counters read too few; remove the l-k smallest "
+                         "of the learned counter's objects whenever it reads too many (l > k), whatever the blob counter reads; "
+                         "otherwise nothing (skip-disagree)"}
 
 
 def cmd_sample(args, rest):
@@ -162,8 +221,8 @@ def cmd_sample(args, rest):
     if base.tries != 1 or base.counter != "blob" or pbs.parse_steps(base.repair_steps) != [14] or base.hold != 8:
         raise SystemExit("P1-bn is single try, blob counter as the base, repair at step 14 held 8 (B442); leave those at their defaults")
     rule = None
-    if args.rule == "agree":
-        rule = AgreeRule(pbs.LearnedCounter(args.counter_checkpoint))
+    if args.rule in ("agree", "intended"):
+        rule = AgreeRule(pbs.LearnedCounter(args.counter_checkpoint), args.rule)
         lr.plan_repair = rule
     try:
         pbs.cmd_sample(base)
@@ -172,9 +231,7 @@ def cmd_sample(args, rest):
     folder = Path(args.root) / args.run
     s = json.loads((folder / "summary.json").read_text())
     s.update({"wrapper": "paper1_improved_sampler.py sample", "rule": args.rule,
-              "rule_text": None if rule is None else "per colour: paste min(k-b, k-l) copies only when both counters read too few; "
-                                                         "remove the min(b-k, l-k) smallest blob objects only when both read too many; "
-                                                         "otherwise nothing (skip-disagree)",
+              "rule_text": RULE_TEXT.get(args.rule),
               "rule_counter_checkpoint": None if rule is None else args.counter_checkpoint,
               "rule_counter_threshold": None if rule is None else rule.counter.thr,
               "rule_checked_against_b442_plan": None if rule is None else {"cases": rule.checked, "mismatched": rule.mismatched}})
@@ -381,7 +438,7 @@ def main(argv=None):
                                       "paper1_best_sampler.py sample")
     p.add_argument("--run", required=True)
     p.add_argument("--root", default=str(ROOT))
-    p.add_argument("--rule", choices=["off", "agree"], required=True)
+    p.add_argument("--rule", choices=["off", "agree", "intended"], required=True)
     p.add_argument("--counter-checkpoint", default=str(COUNTER))
     p = sub.add_parser("pick-finished")
     p.add_argument("--run", required=True)
