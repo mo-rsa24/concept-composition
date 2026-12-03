@@ -2,7 +2,7 @@
 
 Every Paper 1 experiment this project has run, is running or has queued, grouped by what it changed, so a new idea can be checked against what was actually done. One row per experiment lives in [the machine-readable register](04-history-reconciliation.jsonl); this page is the readable view of the same rows, followed by the places where the record disagrees with itself or is missing.
 
-The register covers the running record on [the supervisor page](../progress/setup/supervisor.md) up to its entry of 2026-12-03 10:08 UTC, the method-search reviews under `artifacts/notes/progress/method-search/` that served Paper 1 (M1, M7, M10, M11), [the state of both papers](../progress/setup/state-of-both-papers.md), [the Paper 1 executive summary](../progress/setup/paper-1-executive-summary.md), [the Paper 1 setup hand-off](../progress/setup/paper-1-handoff.md), [the Codex audit of Paper 1](../progress/setup/codex-audit-paper-1.md), the Slurm queue and accounting read at 10:10 UTC on 3 December, and the run folders under `/datasets/mmolefe/poe_repair_min/paper1/` where a result needed checking. Paper 2 work (SDXL, CO3, the identity dial, method-search steps M2, M5, M9, M12 to M15) is left out.
+The register covers the running record on [the supervisor page](../progress/setup/supervisor.md) up to its entry of 2026-12-03 10:24 UTC, the method-search reviews under `artifacts/notes/progress/method-search/` that served Paper 1 (M1, M7, M10, M11), [the state of both papers](../progress/setup/state-of-both-papers.md), [the Paper 1 executive summary](../progress/setup/paper-1-executive-summary.md), [the Paper 1 setup hand-off](../progress/setup/paper-1-handoff.md), [the Codex audit of Paper 1](../progress/setup/codex-audit-paper-1.md), the Slurm queue and accounting read at 10:10 UTC on 3 December, and the run folders under `/datasets/mmolefe/poe_repair_min/paper1/` where a result needed checking. Paper 2 work (SDXL, CO3, the identity dial, method-search steps M2, M5, M9, M12 to M15) is left out.
 
 ## Words this uses
 
@@ -18,7 +18,7 @@ The register covers the running record on [the supervisor page](../progress/setu
 | B442 | the best single-try version: Method A's correction trained with the object-centre head, applied twice per step, with layout repair at step 14 (442 of 626 both counts right, blind) |
 | the toy bar | on the two toys: works at a clean touching share of at least 0.8 and 0.5 above the neural plain sum; partial at 0.2 above; fails otherwise |
 
-**Status values.** succeeded: met its written bar, or, for a measurement with no pass bar, ran and is readable. failed: missed its bar. null: ran cleanly and showed no effect where one was looked for. inconclusive: landed in a band its rule calls inconclusive, or partial on the toy bar, or could not be read by its own instrument. running, queued: from the Slurm queue at 10:10 UTC or the record. abandoned: stopped before a result (cost, a design flaw, superseded). never ran: registered but its condition never came. Four rows (P1-l, P1-az, P1-be, P1-bl) finished after the supervisor page's last entry; their numbers were read here from the run folders and their status is plain arithmetic against the written bar, marked `recorded_on_supervisor_page: false`.
+**Status values.** succeeded: met its written bar, or, for a measurement with no pass bar, ran and is readable. failed: missed its bar. null: ran cleanly and showed no effect where one was looked for. inconclusive: landed in a band its rule calls inconclusive, or partial on the toy bar, or could not be read by its own instrument. running, queued: from the Slurm queue at 10:10 UTC or the record. abandoned: stopped before a result (cost, a design flaw, superseded). never ran: registered but its condition never came. Three rows (P1-l, P1-az, P1-be) finished after the supervisor page's last entry; their numbers were read here from the run folders and their status is plain arithmetic against the written bar, marked `recorded_on_supervisor_page: false`.
 
 Identifiers: `HIST-P1-*`, `HIST-D*` and `HIST-M*` use the project's own ids. Work the project never gave an id (the first result and its diagnosis, the CLEVR Method A levers before the queue, the toy rungs, single measurements) carries a descriptive id minted here: `HIST-FR*`, `HIST-DIAG-*`, `HIST-PUSH-*`, `HIST-MA-*`, `HIST-CLEVR-*`, `HIST-TOY-*`, `HIST-HARD-*` and similar.
 
@@ -26,7 +26,7 @@ Identifiers: `HIST-P1-*`, `HIST-D*` and `HIST-M*` use the project's own ids. Wor
 
 | Workstream | succeeded | failed | null | inconclusive | running | queued | abandoned | never ran | total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| A, decomposition and sampling gap | 5 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 8 |
+| A, decomposition and sampling gap | 6 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 8 |
 | B, samplers and correctors | 6 | 14 | 7 | 2 | 0 | 0 | 0 | 0 | 29 |
 | C, architecture and inductive bias | 7 | 10 | 4 | 2 | 0 | 0 | 3 | 1 | 27 |
 | D, pretraining and adapters | 1 | 1 | 1 | 2 | 2 | 1 | 0 | 0 | 8 |
@@ -34,7 +34,7 @@ Identifiers: `HIST-P1-*`, `HIST-D*` and `HIST-M*` use the project's own ids. Wor
 | F, evaluation and confounds | 12 | 1 | 0 | 1 | 0 | 0 | 0 | 1 | 15 |
 | G, joint data and scaling | 6 | 6 | 0 | 2 | 2 | 1 | 1 | 0 | 18 |
 | H, transfer and X-ray | 1 | 1 | 0 | 1 | 0 | 1 | 0 | 0 | 4 |
-| all | 51 | 41 | 13 | 10 | 7 | 3 | 5 | 3 | 133 |
+| all | 52 | 41 | 13 | 10 | 6 | 3 | 5 | 3 | 133 |
 
 ## A: decomposition and sampling gap
 
@@ -45,7 +45,7 @@ Identifiers: `HIST-P1-*`, `HIST-D*` and `HIST-M*` use the project's own ids. Wor
 | `HIST-TOY-rung0` | 2026-11-27 | Exact denoisers: exact joint against exact plain sum and the neural plain sum | succeeded | exact sum 0.141, neural sum 0.000 | exact (computed) |
 | `HIST-P1-t` | 2026-11-30 | Expert training data: red and blue experts retrained on one centred square only, against experts trained on squares anywhere; composed by plain sum; exact and neural versions | succeeded | exact gap 0.77; neural 0.008 as registered | exact (exact experts); automatic pixel rule (neural) |
 | `HIST-P1-bg` | 2026-12-03 | Exact computation: experts as Gaussian mixtures over their training pictures, empty model a Gaussian at the blank canvas, product and joint denoisers in closed form at every noise level | succeeded | gap at most 8e-13 | exact |
-| `HIST-P1-bh` | 2026-12-03 | Confound removal: count adapters plus best of 8 lone pick by the learned counter on each expert; same fix on the joint model; compose with the centre-head correction single try | running | running | not applicable |
+| `HIST-P1-bh` | 2026-12-03 | Confound removal: P1-r's count adapters plus best of 8 starting noises per seed picked by the learned counter on each expert's finished lone picture; same per-model fix on the joint model; the picked ... | succeeded | experts 574; composed 349 (blob) | automatic (blob and learned counters; the learned column is right by construction where it picked) |
 | `HIST-P1-bj` | 2026-12-03 | Inference compute and sampler: 8 particles, Feynman-Kac weights from the experts' denoisers, resample below effective sample size 4 | running | running | not applicable |
 | `HIST-P1-bk` | 2026-12-03 | Inference compute: classifier log-odds as extra weight on top of P1-bj (b) | running | running | not applicable |
 
@@ -175,7 +175,7 @@ Identifiers: `HIST-P1-*`, `HIST-D*` and `HIST-M*` use the project's own ids. Wor
 | `HIST-SPLIT-overlap` | 2026-12-02 | Measurement: P1-ad blind calls split into thirds by overlap pixels | succeeded | every version loses about 0.18 | blind |
 | `HIST-COUNTER-blob-vs-learned` | 2026-12-03 | Measurement: learned and blob counters on 4,500 fresh lone drawings per expert | succeeded | blob undercounts at 3 | automatic |
 | `HIST-P1-am` | 2026-12-03 | Robustness: the centre-head correction trained with seeds 1 and 2, read as B442 | succeeded | 433 / 430 / 384 | automatic |
-| `HIST-P1-bl` | 2026-12-03 | Confound check: 256 empty-expert draws against true empty renders | succeeded | 0 objects; mean diff 4.245 vs 4.19 (not yet on the supervisor page) | automatic |
+| `HIST-P1-bl` | 2026-12-03 | Confound check: 256 empty-expert draws against true empty renders | succeeded | 0 objects; mean diff 4.245 vs 4.19 | automatic |
 
 ## G: joint data and scaling
 
@@ -191,7 +191,7 @@ Identifiers: `HIST-P1-*`, `HIST-D*` and `HIST-M*` use the project's own ids. Wor
 | `HIST-HARD-curve` | 2026-11-29 | Learned correction at 256, 1,024 and 4,096 scenes, 5,000 updates | inconclusive | 4,096: 0.547 / 0.859 | exact |
 | `HIST-MA-candidate` | 2026-11-29 | Mixed (three changes, made as the blind test's candidate): width 192, 7,274 touching scenes, 48,000 updates; also width 96 at 7,274 scenes for comparison | succeeded | 539 vs paste 517 | automatic |
 | `HIST-P1-g` | 2026-11-29 | Cumulative stack S0 to S6: width 128, all 118,551 scenes, 15,000 updates, EMA 0.999, adversarial 0.03, reward 0.01 with control; S1b branch width 256 | succeeded | S6 0.898 / 0.957 | exact |
-| `HIST-P1-p` | 2026-11-30 | Rival: one EDM2-xs network trained from scratch on the 6,546 training scenes of the joint pack, label = both counts, about the candidate's compute (6.4 against 5.95 GPU hours) | succeeded | rival 522/311 vs A 572/299 | automatic |
+| `HIST-P1-p` | 2026-11-30 | Rival: one EDM2-xs network trained from scratch on the 6,546 training scenes of the joint pack, label = both counts; training compute about the candidate's (6.4 against 5.95 GPU hours); sampling ... | succeeded | rival 522/311 vs A 572/299 | automatic |
 | `HIST-P1-f` | 2026-12-01 | Training data size at width 192, 48,000 updates | abandoned | first attempt invalid; rerun read as P1-ba | automatic |
 | `HIST-P1-ao-joint-repair` | 2026-12-02 | Rival given the same help: joint model (P1-p) with layout repair | succeeded | B442 442/562 vs 407/511 | blind |
 | `HIST-MIN-JOINT` | 2026-12-03 | Training data size: 50, 100, 200, 500, 1,000 touching scenes (nested), centre-head correction and joint model from scratch at each | queued | planned | not applicable |
@@ -253,7 +253,9 @@ not agree, where a bar was applied differently from how it was written, and wher
 10. **Experts-alone counts depend on the counter.** 411 (and P1-r's 527) are blob-counter reads. On 4,500 fresh lone
     drawings the learned counter keeps 1,339 and 1,316 at count 3 where the blob counter keeps 966 and 913. P1-bb's bar
     (470) and P1-bf's bar (560) were written against blob reads. The colour experts' own check in M10 (blind eye calls,
-    seeds 0 to 31) found red right on 29 of 32 at 3 objects, against 163 of 256 by the blob counter on the 626.
+    seeds 0 to 31) found red right on 29 of 32 at 3 objects, against 163 of 256 by the blob counter on the 626. P1-bh
+    (2026-12-03 10:24) settles the size: by the learned counter the original experts are both right on 569 of 626, not
+    411, and the "experts cap the counts" reading is withdrawn on the supervisor page.
 11. **Reproducibility across cards.** P1-i's final pictures read 300 counts on an RTX 3060 against 299 on an RTX 3090.
     In P1-ao, Method A's try 0 was not byte-identical to its earlier twice-per-step pictures (6 of 626 identical,
     largest difference 96 grey levels). The aligned push with and without the corrector ran on different cards and
@@ -261,7 +263,10 @@ not agree, where a bar was applied differently from how it was written, and wher
 12. **A misdated entry.** The supervisor page's "three results" entry (P1-aa, the P1-z no-experts control, P1-n) is
     stamped 2026-12-02 23:18 UTC, but it sits between entries of 1 December 19:36 and 2 December 01:07, and its commit
     (4b8238ca) is dated 1 December 23:18. The register dates those rows 2026-12-01.
-13. **B442's compute multiple** is "about 1.055" (2026-12-02 05:03), 1.056 (05:51) and 1.06 (executive summary). Minor.
+13. **The joint model's compute.** Written as "about 1" or "about 1.1 times Method A" (supervisor page and executive
+    summary, through 2 December); corrected on 3 December 10:21 to about 0.2 (66.5 against 332.6 network calls per
+    picture). Every comparison against the joint model was therefore at unequal compute in its disfavour.
+14. **B442's compute multiple** is "about 1.055" (2026-12-02 05:03), 1.056 (05:51) and 1.06 (executive summary). Minor.
 
 ### Bars applied differently from how they were written
 
@@ -292,7 +297,10 @@ not agree, where a bar was applied differently from how it was written, and wher
 9. **Screens scored by the counter that drives them.** P1-x, P1-ah, P1-aj, P1-ao best of N and P1-m's winners were
    picked or triggered by the blob counter and scored by it. Blind reads followed for P1-x, P1-ah, P1-aj, P1-ao N = 4
    and P1-m; not for P1-ao N = 1, 2, 8 or P1-ba's best of 8.
-10. **Designs changed before results, not bars.** P1-ar was cancelled on a design flaw before any result; P1-ax's weight
+10. **Selection on the test set.** The adversarial review (recorded 2026-12-03 10:21) notes that the best version was
+    chosen on the 626 evaluation cases across four blind rounds, and that the 626 are cases where the lone experts'
+    pictures overlap (48 percent of noises dropped at count 1).
+11. **Designs changed before results, not bars.** P1-ar was cancelled on a design flaw before any result; P1-ax's weight
     went from 0.1 to 10 after its smoke and before training; P1-av's fixed floors selected almost nothing and P1-aw was
     registered as a new experiment. Cost guards were raised several times (4 to 10, 16, 26, 30, 36 and 60 GPU-hours);
     they are spend guards, not result bars. D3's reading moved from "evidence met, by far" (13:45) to "partly circular,
@@ -303,9 +311,10 @@ not agree, where a bar was applied differently from how it was written, and wher
 1. **Finished but not on the supervisor page** (numbers read here from the run folders; `recorded_on_supervisor_page:
    false`): P1-l, three times longer with weight averaging (picked update 132,000; on the 626 counts right 281, contact
    543, against a bar of 340 and 517); P1-az, slots with the centre head (screen 288, +11, contact 360); P1-be, P1-r's
-   adapters inside B442 (single try 289, +12, contact 346; best of 4 354 against P1-aj's 353); P1-bl, the empty-model
-   check (no objects by the learned counter; mean differences 4.245 against 4.19 between pairs and 0.336 against 0.179
-   between mean images, not yet read against its flag rule).
+   adapters inside B442 (single try 289, +12, contact 346; best of 4 354 against P1-aj's 353). P1-bl, the empty-model
+   check, is on the page only through the adversarial review's reading (draws as close to true empty renders as two
+   true renders are); its flag rule's second line (mean difference above the true-to-true difference) has not been read
+   against 4.245 against 4.19 between pairs and 0.336 against 0.179 between mean images.
 2. **Blind counts owed:** the paste and the joint model alone on the 626 (no blind count of either exists, and the
    paste was never blind-counted on the 626 at all); training seeds 1 and 2 of the best version (P1-am's flag rule is on
    blind counts); Method A best of N for N = 1, 2, 8.
@@ -320,7 +329,7 @@ not agree, where a bar was applied differently from how it was written, and wher
    fake-set rows were not run; Method D was never built on CLEVR; unadjusted against Metropolis-adjusted Langevin was
    never compared.
 6. **Running now and not yet read:** P1-bb (bigger experts), P1-bc and P1-bd (combined recipe and its curve), P1-bf
-   (retrained adapters), P1-bh (decomposition read), P1-bj and P1-bk (Feynman-Kac weighting and the classifier weight).
+   (retrained adapters), P1-bj and P1-bk (Feynman-Kac weighting and the classifier weight).
    P1-bi has a checked smoke but no full training in the queue; its second smoke ran out of memory on a 12 GB card.
 
 ### Runs whose record is missing or incomplete
