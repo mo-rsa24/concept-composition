@@ -10,6 +10,9 @@
 #   bash launch_p1bj_p1bk_p1bl.sh bk-draw     the corrected sampler's pictures at seeds 30,000,000 and up, then the classifier
 #   bash launch_p1bj_p1bk_p1bl.sh bk-sample   P1-bj (b) with the classifier's log-odds added, then the count read and W&B
 #   bash launch_p1bj_p1bk_p1bl.sh bl          the empty-model check
+#   bash launch_p1bj_p1bk_p1bl.sh review      after the mathematical review (MATH-10 to MATH-13): a GPU smoke, then weight stopped below
+#                                             sigma 0.05, 0.2, 0.5 on both samplers (N = 8), 256 against 32 steps on 33 cases (11 per
+#                                             count), then the weighted-draw picks of every particle run and the count reads
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WT=$(cd "$HERE/../../.." && pwd)
@@ -129,5 +132,52 @@ bl)
     + paper1_empty_check.py compare --run $R --draws $P/$R/draws/empty)
   log "P1-bl empty-model check: $id"
   ;;
-*) echo "usage: launch_p1bj_p1bk_p1bl.sh check|bj|bk-draw|bk-sample|bl"; exit 2 ;;
+review)
+  log "review runs from $(git -C "$WT" rev-parse --short HEAD) in $WT"
+  R=paper1-p1bj-review-smoke
+  SM=$(sbatch --parsable $BATCH --time=00:30:00 --job-name=$R $S $R \
+    $F sample --run $R/rows --base corrected --particles 4 --ess 2 --weight-stop 0.2 --steps 64 --counts 1 --split $SPLIT --set tuning --side touching --limit 2)
+  log "review smoke: $SM"
+  IDS=""
+  for base in plain corrected; do
+    for stop in 0.05 0.2 0.5; do
+      R=paper1-p1bj-$base-stop$stop
+      id=$(sbatch --parsable $BATCH --dependency=afterok:$SM --time=05:00:00 --job-name=$R $S $R $F sample --run $R/rows --base $base --weight-stop $stop $TUNE)
+      IDS="$IDS:$id"; log "P1-bj $base N=8 weight stopped below sigma $stop: $id"
+    done
+    for st in 32 256; do
+      R=paper1-p1bj-$base-steps$st
+      id=$(sbatch --parsable $BATCH --dependency=afterok:$SM --time=05:00:00 --job-name=$R $S $R $F sample --run $R/rows --base $base --steps $st \
+        --split $SPLIT --set tuning --side touching --limit 11)
+      IDS="$IDS:$id"; log "P1-bj $base N=8 at $st steps, 33 cases: $id"
+    done
+  done
+  R=paper1-p1bj-review-read
+  FULL=""
+  for name in plain corrected plain-n16 corrected-n4 corrected-n16; do FULL="$FULL,$P/$R/draw-$name,$P/paper1-p1bj-$name/rows"; done
+  for base in plain corrected; do for stop in 0.05 0.2 0.5; do
+    FULL="$FULL,$P/paper1-p1bj-$base-stop$stop/rows/pick-draw,$P/paper1-p1bj-$base-stop$stop/rows"; done; done
+  FULL="$FULL,$P/$R/draw-twisted,$P/paper1-p1bk-twisted/rows,$P/paper1-p1bj-plain-sde1/rows,$P/paper1-p1bj-corrected-sde1/rows,$P/paper1-p1bj-read/b442-best8,$B442,$AJ"
+  SUB=""
+  for base in plain corrected; do for st in 32 256; do SUB="$SUB,$P/paper1-p1bj-$base-steps$st/rows/pick-draw,$P/paper1-p1bj-$base-steps$st/rows"; done; done
+  id=$(sbatch --parsable $BATCH --dependency=afterok$IDS:99304:99315 --time=02:00:00 --job-name=$R $S $R \
+    $F repick --run $R/draw-plain --folder $P/paper1-p1bj-plain/rows \
+    + $F repick --run $R/draw-corrected --folder $P/paper1-p1bj-corrected/rows \
+    + $F repick --run $R/draw-plain-n16 --folder $P/paper1-p1bj-plain-n16/rows \
+    + $F repick --run $R/draw-corrected-n4 --folder $P/paper1-p1bj-corrected-n4/rows \
+    + $F repick --run $R/draw-corrected-n16 --folder $P/paper1-p1bj-corrected-n16/rows \
+    + $F repick --run $R/draw-twisted --folder $P/paper1-p1bk-twisted/rows \
+    + paper1_count_read.py read --run $R/full $TUNE --counts 1,2,3 --folders ${FULL#,} \
+    + paper1_count_read.py read --run $R/subset --split $SPLIT --set tuning --side touching --limit 11 --counts 1,2,3 --folders ${SUB#,} \
+    + paper1_wandb_read.py --run $R/wandb-corrected-draw --read $P/$R/full/count-read.json --pictures $P/$R/draw-corrected \
+      --reference $P/$R/full/count-read.json --reference-pictures $P/paper1-p1bj-read/b442-best8 --group "sampling gap" --tags P1-bj,weighted-draw \
+      --title "P1-bj (b): product weights on the corrected sampler, 8 particles, final pick a weighted draw" \
+      --notes "against B442 best of 8 on the same 384 tuning touching cases; every case ends with one surviving starting particle, so this is selection among 8 draws" \
+    + paper1_wandb_read.py --run $R/wandb-plain-draw --read $P/$R/full/count-read.json --pictures $P/$R/draw-plain \
+      --reference $P/$R/full/count-read.json --reference-pictures $P/paper1-p1bj-plain-sde1/rows --group "sampling gap" --tags P1-bj,weighted-draw \
+      --title "P1-bj (a): product weights on the plain sum, 8 particles, final pick a weighted draw" \
+      --notes "against one particle of the same stochastic sampler on the same 384 tuning touching cases")
+  log "review read (after${IDS//:/ } 99304 99315): $id"
+  ;;
+*) echo "usage: launch_p1bj_p1bk_p1bl.sh check|bj|bk-draw|bk-sample|bl|review"; exit 2 ;;
 esac

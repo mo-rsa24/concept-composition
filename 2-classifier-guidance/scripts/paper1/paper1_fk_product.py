@@ -42,8 +42,12 @@ Particles. N particles per case (--particles, 8); particle j of case s starts fr
 best-of-N try j (paper1_best_sampler.TRY_OFFSET), and draws its churn noise from that seed's generator. After each step, within each
 case, the effective sample size 1 / sum w^2 of the normalised weights is read; below --ess (4) the case's particles are resampled
 systematically (twisted_smc.sampler.systematic_resample, from Paper 2's code) and their log weights set to 0. No resampling after the
-last step. The final picture of a case is its highest-weight particle (log weights since the last resampling; a tie takes the lowest
-slot). --equal-weights forces every increment to 0: no resampling, and the pick is slot 0.
+last step. Two final pictures per case: count-<k>/ holds the highest-weight particle (log weights since the last resampling; a tie
+takes the lowest slot), pick-draw/count-<k>/ one particle drawn in proportion to those weights (the self-normalised sample; seed +
+60,000,000). --equal-weights forces every increment to 0: no resampling, and both picks are slot 0 (the draw is uniform).
+--weight-stop sigma adds no weight on steps whose sigma is below it (the paper's active interval, section 4). --steps N runs the same
+rho-7 schedule with N steps (layout repair moved to the step nearest the 32-step repair's sigma, held until the step nearest its
+hold's end sigma). Every case records its number of distinct starting particles (ancestors) after each step.
 
 The two samplers weighted. --base plain: D = D_red + D_blue - D_empty (paper1_sample.plainsum_denoiser's arithmetic, through
 paper1_interaction.combined). --base corrected: B442, the centre-head correction applied twice per step
@@ -63,6 +67,7 @@ Subcommands:
              <seed + 1,000,000 j>.png (every slot's final picture), fk-c<k>.jsonl (one row per case: effective sample size and
              increment spread per step, resampling steps, final log weights, the picked slot and the starting particle it descends
              from), summary-c<k>.json (compute per picture, effective sample size per step).
+  repick     the weighted-draw pick for a folder sampled before pick-draw existed, from its fk-c<k>.jsonl and particles/.
   summarize  joins a sample folder's summary-c<k>.json files (--folder) into <run>/summary.json.
   toy        the 2-D check: Gaussian experts with closed-form denoisers, the same sampler loop, weighted moments against the true
              product's mean and variance, with and without churn. toy.json.
@@ -100,6 +105,7 @@ DEV = ps.DEV
 ROOT = ps.PAPER1_ROOT
 TRY_OFFSET = pbs.TRY_OFFSET           # particle j of case s starts from seed s + 1,000,000 j, as best-of-N try j
 RESAMPLE_SEED_OFFSET = 50_000_000      # the case's resampling generator is seeded seed + this
+DRAW_SEED_OFFSET = 60_000_000          # the case's final weighted draw is seeded seed + this
 CHURN = 40.0                           # EDM2's S_churn; the paper's EDM2 runs use 10, 40, 80 at 32 steps
 SQRT2_1 = float(np.sqrt(2) - 1)
 P1AJ = ROOT / "paper1-p1aj-screen-n4" / "rows"
@@ -154,6 +160,7 @@ class Particles:
         self.resampled = [[] for _ in range(n_cases)]
         self.inc_std = [[] for _ in range(n_cases)]
         self.twist_std = [[] for _ in range(n_cases)]
+        self.ancestors = [[] for _ in range(n_cases)]
 
     def group(self, c):
         return slice(c * self.N, (c + 1) * self.N)
@@ -171,7 +178,7 @@ def fk_sample(denoise, x, t, N, case_seeds, rnd, args, repair=None, twist=None, 
     churn = args.churn
     gamma = min(churn / ps.STEPS, SQRT2_1) if churn > 0 else 0.0
     steps = pbs.parse_steps(repair["steps"]) if repair else []
-    records = [{"evaluations": lr.EVALS_BASE, "repaired": False, "repairs": []} for _ in range(n)]
+    records = [{"evaluations": 2 * ps.STEPS - 1, "repaired": False, "repairs": []} for _ in range(n)]
     hold_t = hold_m = None
     hold_from, hold_to = [-1] * n, [-1] * n
     lp_prev = None
@@ -238,7 +245,7 @@ def fk_sample(denoise, x, t, N, case_seeds, rnd, args, repair=None, twist=None, 
             d_eval = held(denoise(x_next, t_next, i, True), i)
             x_next = x_hat + (t_next - t_hat) * 0.5 * (d_cur + (x_next - d_eval) / t_next)
         x = x_next
-        if equal:
+        if equal or float(t_cur) < getattr(args, "weight_stop", 0.0):
             inc = torch.zeros_like(inc)
         P.log_w = P.log_w + inc
         tw_inc = None
@@ -271,6 +278,7 @@ def fk_sample(denoise, x, t, N, case_seeds, rnd, args, repair=None, twist=None, 
                     hold_from[r], hold_to[r] = a, b
                 P.log_w[g] = 0.0
                 P.resampled[c].append(i)
+            P.ancestors[c].append(len(set(P.origin[g].tolist())))
     return x, P, records
 
 
@@ -278,10 +286,55 @@ def fk_sample(denoise, x, t, N, case_seeds, rnd, args, repair=None, twist=None, 
 # sample
 
 
+def weighted_draw(log_w, seed):
+    """One slot drawn in proportion to exp(log_w) (the case's weights since its last resampling), from its own generator."""
+    p = torch.softmax(torch.as_tensor(log_w, dtype=torch.float64).cpu(), 0)
+    return int(torch.multinomial(p, 1, generator=torch.Generator().manual_seed(int(seed) + DRAW_SEED_OFFSET)))
+
+
+def cmd_repick(args):
+    """For a sample folder drawn before pick-draw existed: the weighted-draw pick from its fk-c<k>.jsonl final log weights (rounded to
+    4 decimals there) and its particles/ pictures, into <run>/count-<k>/, with the slots in repick.json."""
+    import shutil
+    src, out = Path(args.folder), ps.run_dir(args)
+    rows = []
+    for k in ps.parse_counts(args.counts):
+        (out / f"count-{k}").mkdir(parents=True, exist_ok=True)
+        for line in (src / f"fk-c{k}.jsonl").read_text().splitlines():
+            r = json.loads(line)
+            N = len(r["final_log_w"])
+            j = weighted_draw(r["final_log_w"], r["seed"]) if N > 1 else 0
+            f = (src / "particles" / f"p-{j}" / f"count-{k}" / f"{r['seed'] + TRY_OFFSET * j:06d}.png") if N > 1 else \
+                (src / f"count-{k}" / f"{r['seed']:06d}.png")
+            shutil.copyfile(f, out / f"count-{k}" / f"{r['seed']:06d}.png")
+            rows.append({"seed": r["seed"], "count": k, "drawn_slot": j, "drawn_origin": r["origins"][j], "max_slot": r["picked_slot"],
+                         "same_as_max": j == r["picked_slot"], "ancestors_at_end": len(set(r["origins"]))})
+    res = {"folder": str(src), "cases": len(rows), "drawn_equals_max": sum(r["same_as_max"] for r in rows),
+           "cases_with_one_ancestor_at_end": sum(1 for r in rows if r["ancestors_at_end"] == 1),
+           "ancestors_at_end_mean": round(float(np.mean([r["ancestors_at_end"] for r in rows])), 3), "rows": rows}
+    (out / "repick.json").write_text(json.dumps(res) + "\n")
+    print(json.dumps({k: v for k, v in res.items() if k != "rows"}))
+
+
 def cmd_sample(args):
     if args.particles < 1 or args.batch % args.particles:
         raise SystemExit("--particles 1 or more, dividing --batch")
     folder = ps.run_dir(args)
+    t32 = ps.sigmas()
+    step_map = None
+    if args.steps != ps.STEPS:
+        ps.STEPS = args.steps              # the same rho-7 schedule with more steps; churn gamma = S_churn / steps as in EDM2
+        tn = ps.sigmas()
+        r32 = [int(v) for v in str(args.repair_steps).split(",") if int(v) >= 0]
+        if r32:
+            if len(r32) != 1:
+                raise SystemExit("--steps other than 32 maps one repair step only")
+            r_new = int((tn[:ps.STEPS] - t32[r32[0]]).abs().argmin())
+            end = int((tn[:ps.STEPS] - t32[r32[0] + args.hold]).abs().argmin())
+            step_map = {"repair_step_32": r32[0], "repair_sigma": round(float(t32[r32[0]]), 4), "repair_step": r_new,
+                        "repair_sigma_mapped": round(float(tn[r_new]), 4), "hold_32": args.hold, "hold": end - r_new,
+                        "hold_end_sigma": round(float(t32[r32[0] + args.hold]), 4), "hold_end_sigma_mapped": round(float(tn[end]), 4)}
+            args.repair_steps, args.hold = str(r_new), end - r_new
     nets, encoder = ps.load_three(args)
     N = args.particles
     if args.base == "corrected":
@@ -326,6 +379,8 @@ def cmd_sample(args):
             lw = P.log_w.view(len(batch), N)
             pick = lw.argmax(1).tolist() if not args.equal_weights else [0] * len(batch)
             ps.save(np.stack([pics[c * N + pick[c]] for c in range(len(batch))]), folder / f"count-{k}", batch)
+            draw = [weighted_draw(lw[c], s) for c, s in enumerate(batch)]
+            ps.save(np.stack([pics[c * N + draw[c]] for c in range(len(batch))]), folder / "pick-draw" / f"count-{k}", batch)
             if N > 1:
                 for j in range(N):
                     ps.save(pics[j::N], folder / "particles" / f"p-{j}" / f"count-{k}", [s + TRY_OFFSET * j for s in batch])
@@ -336,6 +391,7 @@ def cmd_sample(args):
                            "increment_std": [float(f"{v:.4g}") for v in P.inc_std[c]],
                            "final_log_w": [round(float(v), 4) for v in lw[c]], "picked_slot": pick[c],
                            "picked_origin": int(P.origin[c * N + pick[c]]), "origins": P.origin[g].tolist(),
+                           "drawn_slot": draw[c], "drawn_origin": int(P.origin[c * N + draw[c]]), "ancestors": P.ancestors[c],
                            "evaluations": int(sum(recs[r]["evaluations"] for r in range(c * N, (c + 1) * N))),
                            "repaired_slots": [int(recs[r]["repaired"]) for r in range(c * N, (c + 1) * N)]}
                     if P.twist_std[c]:
@@ -369,6 +425,12 @@ def cmd_sample(args):
                                                            for i in range(ps.STEPS)] if tw_steps else None,
                    "picked_slot_histogram": {str(j): sum(1 for r in rows_out if r["picked_slot"] == j) for j in range(N)},
                    "picked_origin_histogram": {str(j): sum(1 for r in rows_out if r["picked_origin"] == j) for j in range(N)},
+                   "ancestors_mean_per_step": [round(float(np.mean([r["ancestors"][i] for r in rows_out])), 3) for i in range(ps.STEPS)],
+                   "cases_with_one_ancestor_at_end": sum(1 for r in rows_out if r["ancestors"][-1] == 1),
+                   "weight_stop": args.weight_stop, "steps": ps.STEPS, "step_map": step_map,
+                   "picks": "count-<k>/: highest log weight since the last resampling; pick-draw/count-<k>/: one draw in proportion "
+                            "to those weights (generator seed + 60,000,000)",
+                   "drawn_origin_histogram": {str(j): sum(1 for r in rows_out if r["drawn_origin"] == j) for j in range(N)},
                    "distinct_origins_at_end_mean": round(float(np.mean([len(set(r["origins"])) for r in rows_out])), 3),
                    "evaluations_per_picture": round(float(np.mean(evals)), 3),
                    "evaluations_per_particle": round(float(np.mean(evals)) / N, 3),
@@ -535,6 +597,8 @@ def build_parser():
     p.add_argument("--ess", type=float, default=4.0, help="resample a case when its effective sample size falls below this")
     p.add_argument("--churn", type=float, default=CHURN, help="EDM2's S_churn; 0 is the deterministic Heun sampler")
     p.add_argument("--equal-weights", action="store_true")
+    p.add_argument("--weight-stop", type=float, default=0.0, help="add no weight on steps whose sigma is below this (0: every step)")
+    p.add_argument("--steps", type=int, default=32, help="sampler steps on the same rho-7 schedule; the repair step and hold are mapped by sigma")
     p.add_argument("--twist", help="a paper1_twist_weight.py twist.pt whose log-odds are added to the weights")
     p.add_argument("--twist-temperature", type=float, default=1.0)
     p.add_argument("--counts", default="1,2,3")
@@ -561,6 +625,11 @@ def build_parser():
     p.add_argument("--ess", type=float, default=4.0)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--steps", default="32,256", help="schedules to run; only the 32-step one runs the groups of 8")
+    p = sub.add_parser("repick")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--folder", required=True, help="a sample folder with fk-c<k>.jsonl and particles/")
+    p.add_argument("--counts", default="1,2,3")
     p = sub.add_parser("best8")
     p.add_argument("--run", required=True)
     p.add_argument("--root", default=str(ROOT))
@@ -577,7 +646,7 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    {"sample": cmd_sample, "summarize": cmd_summarize, "toy": cmd_toy, "best8": cmd_best8}[args.stage](args)
+    {"sample": cmd_sample, "summarize": cmd_summarize, "toy": cmd_toy, "best8": cmd_best8, "repick": cmd_repick}[args.stage](args)
 
 
 if __name__ == "__main__":
