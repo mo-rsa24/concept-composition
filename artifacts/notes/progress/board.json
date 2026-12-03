@@ -12,7 +12,7 @@
     "Supervisor prep built: artifacts/decks/paper-1-supervisor-prep/ (brief, 18 likely questions, 19 figures); Paper 1 is a neighbour of DCFM, not an extension",
     "Big run: stage 0 read (counts rise to 3,000 scenes then flat, contact keeps rising; best of 8 +15, short of +20); bigger experts training (read ~17:00 UTC); combined recipe and curve training",
     "Minimum joint set (planned, not started): 50 to 1,000 touching scenes, correction against a joint model at each size; waits for bigbatch",
-    "Paper 1 investigation: coverage, history, adversarial review, literature (91 papers; CFGComposer is prior art for the learned cross-term) done; coverage audit and maths running; master register next"
+    "Paper 1 investigation: coverage and its audit (nothing missing), history, adversarial review, literature done; corrections being applied; maths running; master register next"
   ],
   "detours_join": "P2",
   "steps": [
