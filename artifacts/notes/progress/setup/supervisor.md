@@ -1123,6 +1123,8 @@ Every version loses about 0.18 from small to large overlap; layout repair keeps 
 
 2026-12-03 17:07 UTC (cluster clock), Paper 1, **P1-bb, the bigger experts (edm2-img64-s) alone: FAILS its bar as written** (job 99073, `paper1-p1bb-read/count-read.json`; snapshots at 2,000 kimg, EMA 0.100). Blob counter, as the bar was written: both experts right on 424 of 626 against 411 for the current xs experts (bar 470). Learned counter, labelled extra (`learned-read-extra.json`, same 626 cases): 581 against 569 (red 599 against 597, blue 602 against 596); paired, 37 cases only the bigger experts get right against 25, one-sided p 0.081. The bigger experts are not measurably better alone, consistent with P1-bh (the experts are not the count bottleneck). The combined runs that use them (P1-bc, P1-bd) are still training. The empty-scene expert finished (99071, 9.9 hours); the blue continuation 99070 never started and shows cancelled, the red one 99069 exited in one second; no data lost. P1-bi's training (expert copy) is now running; P1-bo and P1-bq still wait, so the two ablation chains stay held.
 
+2026-12-03 18:01 UTC (cluster clock), both papers, **the unattended stretch ends; the owner's report is `artifacts/notes/progress/setup/unattended-report-2026-12-03.md`.** The loop is stopped. Paper 1's claim tonight: contact leads the joint model at all three training seeds under the same pick (576 / 540 / 533 against 502), counts level (616 / 612 / 610 against 606). Waiting on the owner: the narrowed claim, joint-model seeds (reserved), the compute framing, the held ablation chains and the 100 hand calls.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
