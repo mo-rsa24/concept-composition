@@ -32,6 +32,7 @@ Read this first when resuming. Each line says where the evidence is.
 
 - Master register drafted (`05-master-experiment-register.DRAFT.*`, 64 experiments; `06-confound-matrix.DRAFT.md`, 48 confounds; `07-dependency-map.DRAFT.mmd`; commit 85829943, before any of its results). Spot-checked by the supervisor; sent to the prep session for its outside review.
 - Progress map: `08-progress-map.png`.
+- Master register version 1 (`05-master-experiment-register.*`, 68 rows), `06-confound-matrix.md`, `07-dependency-map.mmd`: the drafts approved with EXP-E-10, E-11, D-07 (method improvements, running) and D-08 (bigger experts on the improved recipe, deferred) added. The DRAFT files stay as the pre-registration record.
 
 ## Running (agents)
 

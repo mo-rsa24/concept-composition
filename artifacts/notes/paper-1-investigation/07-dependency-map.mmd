@@ -1,0 +1,142 @@
+%% Paper 1 dependency map (draft). Arrow X --> Y: Y waits on X. Colour: grey planned, orange running, green done.
+flowchart LR
+  subgraph WSA["A: decomposition"]
+    direction TB
+    EXP_A_01["EXP-A-01<br/>Count-right experts and the decomposition ..."]
+    EXP_A_02["EXP-A-02<br/>Exact split of the correction on the ..."]
+    EXP_A_03["EXP-A-03<br/>Expert-only interaction diagnostic C_u on CLEVR"]
+    EXP_A_04["EXP-A-04<br/>Pair alignment of real lone renders against ..."]
+    EXP_A_05["EXP-A-05<br/>Exact split on toys with a known nonzero ..."]
+    EXP_A_06["EXP-A-06<br/>Are the learned experts' fields gradients? ..."]
+    EXP_A_07["EXP-A-07<br/>Oracle-layout counterfactual renders: one ..."]
+  end
+  subgraph WSB["B: sampling gap"]
+    direction TB
+    EXP_B_01["EXP-B-01<br/>Feynman-Kac particle weighting toward the ..."]
+    EXP_B_02["EXP-B-02<br/>Classifier log-odds as an extra particle ..."]
+    EXP_B_03["EXP-B-03<br/>Feynman-Kac positive control on toys with a ..."]
+    EXP_B_04["EXP-B-04<br/>Feynman-Kac done right on CLEVR: weighted ..."]
+    EXP_B_05["EXP-B-05<br/>Annealed empty-model exponent (ACE) against ..."]
+    EXP_B_06["EXP-B-06<br/>Numerical solver error: step-count sweep at ..."]
+    EXP_B_07["EXP-B-07<br/>Two-stage training: sampling-gap correction ..."]
+    EXP_B_08["EXP-B-08<br/>Metropolis-corrected and energy-weighted SMC ..."]
+  end
+  subgraph WSC["C: architecture"]
+    direction TB
+    EXP_C_01["EXP-C-01<br/>Slots with the centre-head loss (P1-az)"]
+    EXP_C_02["EXP-C-02<br/>Correction as a copy of the red expert's ..."]
+    EXP_C_03["EXP-C-03<br/>Frozen multiscale expert-feature fusion ..."]
+    EXP_C_04["EXP-C-04<br/>Pretraining against size: 124M ..."]
+    EXP_C_05["EXP-C-05<br/>Patch-based residual training on contact, ..."]
+    EXP_C_06["EXP-C-06<br/>One learned interaction function per touching ..."]
+    EXP_C_07["EXP-C-07<br/>Conservative correction: the gradient of a ..."]
+  end
+  subgraph WSD["D: pretraining"]
+    direction TB
+    EXP_D_01["EXP-D-01<br/>Bigger experts (P1-bb)"]
+    EXP_D_02["EXP-D-02<br/>Count adapters retrained (P1-bf)"]
+    EXP_D_03["EXP-D-03<br/>Count adapters inside the best version (P1-be)"]
+    EXP_D_04["EXP-D-04<br/>Joint model initialised from an expert's ..."]
+    EXP_D_05["EXP-D-05<br/>Joint model pretrained on the pooled lone ..."]
+    EXP_D_06["EXP-D-06<br/>Why retraining the correction on adapted ..."]
+  end
+  subgraph WSE["E: counting"]
+    direction TB
+    EXP_E_01["EXP-E-01<br/>Two-count correction with the centre head on ..."]
+    EXP_E_02["EXP-E-02<br/>Does layout repair manufacture the ..."]
+    EXP_E_03["EXP-E-03<br/>Repair without the merged-blob over-count: ..."]
+    EXP_E_04["EXP-E-04<br/>Where the 175 seeds' counts are lost: ..."]
+    EXP_E_05["EXP-E-05<br/>Instance-registry repair: choose which object ..."]
+    EXP_E_06["EXP-E-06<br/>Count-aware starting noise on the 3+3 cell"]
+    EXP_E_07["EXP-E-07<br/>Sequential composition: red first, then blue ..."]
+    EXP_E_08["EXP-E-08<br/>Counter-free selection signals: trajectory ..."]
+    EXP_E_09["EXP-E-09<br/>Best recipe on unequal counts: a two-count ..."]
+  end
+  subgraph WSF["F: confounds and evaluation"]
+    direction TB
+    EXP_F_01["EXP-F-01<br/>Empty-model check (P1-bl)"]
+    EXP_F_02["EXP-F-02<br/>Blind count of the best version's training ..."]
+    EXP_F_03["EXP-F-03<br/>Matched-information factorial: joint model ..."]
+    EXP_F_04["EXP-F-04<br/>Equal-compute rival and full compute accounting"]
+    EXP_F_05["EXP-F-05<br/>A tuning pass for the joint model"]
+    EXP_F_06["EXP-F-06<br/>Test cases chosen by the experts' collisions: ..."]
+    EXP_F_07["EXP-F-07<br/>Sealed confirmation set, read once after the ..."]
+    EXP_F_08["EXP-F-08<br/>Evaluator validity against renderer ground ..."]
+    EXP_F_09["EXP-F-09<br/>Contact-transfer floor: paste and plain sum ..."]
+    EXP_F_10["EXP-F-10<br/>Layout diversity, coverage and memorisation"]
+    EXP_F_11["EXP-F-11<br/>Training states against sampling states: the ..."]
+    EXP_F_12["EXP-F-12<br/>The empty expert at the denoiser level"]
+    EXP_F_13["EXP-F-13<br/>Paste-initialised harmonisation baseline"]
+  end
+  subgraph WSG["G: minimum joint set"]
+    direction TB
+    EXP_G_01["EXP-G-01<br/>Combined recipe (P1-bc)"]
+    EXP_G_02["EXP-G-02<br/>Combined recipe's data curve, seeds and ..."]
+    EXP_G_03["EXP-G-03<br/>Method A at 1,500, 3,000 and 7,274 joint ..."]
+    EXP_G_04["EXP-G-04<br/>Minimum joint set: protocol, target T, ..."]
+    EXP_G_05["EXP-G-05<br/>Minimum joint set: the correction against ..."]
+    EXP_G_06["EXP-G-06<br/>Minimum joint set with matched instance ..."]
+    EXP_G_07["EXP-G-07<br/>Interaction-balanced against random joint ..."]
+    EXP_G_08["EXP-G-08<br/>Does a correction trained on few scenes ..."]
+    EXP_G_09["EXP-G-09<br/>Transfer to unseen count pairs at low data, ..."]
+  end
+  subgraph WSH["H: medical transfer"]
+    direction TB
+    EXP_H_01["EXP-H-01<br/>Attenuation projection toy with exact experts"]
+    EXP_H_02["EXP-H-02<br/>Projection toy with neural experts: the ..."]
+    EXP_H_03["EXP-H-03<br/>Clinical joint-data audit: what joint nodule ..."]
+    EXP_H_04["EXP-H-04<br/>Medical minimum joint set and downstream ..."]
+    EXP_H_05["EXP-H-05<br/>Colored MNIST against DCFM (step 79, a second ..."]
+  end
+  EXP_B_01 --> EXP_B_02
+  EXP_B_01 --> EXP_B_04
+  EXP_B_03 --> EXP_B_04
+  EXP_A_04 --> EXP_B_04
+  EXP_B_04 --> EXP_B_07
+  EXP_G_05 --> EXP_B_07
+  EXP_B_03 --> EXP_B_08
+  EXP_G_04 --> EXP_C_03
+  EXP_G_05 --> EXP_C_03
+  EXP_C_02 --> EXP_C_04
+  EXP_G_05 --> EXP_C_04
+  EXP_G_04 --> EXP_C_05
+  EXP_G_05 --> EXP_C_05
+  EXP_G_05 --> EXP_C_06
+  EXP_F_09 --> EXP_C_06
+  EXP_G_05 --> EXP_C_07
+  EXP_E_02 --> EXP_E_03
+  EXP_E_02 --> EXP_E_05
+  EXP_F_08 --> EXP_F_02
+  EXP_F_08 --> EXP_F_03
+  EXP_F_02 --> EXP_F_07
+  EXP_F_03 --> EXP_F_07
+  EXP_F_04 --> EXP_F_07
+  EXP_F_05 --> EXP_F_07
+  EXP_F_06 --> EXP_F_07
+  EXP_F_08 --> EXP_F_07
+  EXP_D_04 --> EXP_F_07
+  EXP_D_05 --> EXP_F_07
+  EXP_G_04 --> EXP_G_05
+  EXP_D_04 --> EXP_G_05
+  EXP_D_05 --> EXP_G_05
+  EXP_G_05 --> EXP_G_06
+  EXP_F_03 --> EXP_G_06
+  EXP_G_04 --> EXP_G_07
+  EXP_G_05 --> EXP_G_07
+  EXP_G_05 --> EXP_G_08
+  EXP_F_10 --> EXP_G_08
+  EXP_F_09 --> EXP_G_09
+  EXP_G_04 --> EXP_G_09
+  EXP_A_05 --> EXP_H_01
+  EXP_H_01 --> EXP_H_02
+  EXP_G_04 --> EXP_H_02
+  EXP_H_03 --> EXP_H_04
+  EXP_G_05 --> EXP_H_04
+  EXP_H_02 --> EXP_H_04
+  EXP_F_07 --> EXP_H_05
+  classDef planned fill:#e5e7eb,stroke:#6b7280,color:#111827
+  classDef running fill:#fed7aa,stroke:#c2410c,color:#111827
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#111827
+  class EXP_A_03,EXP_A_04,EXP_A_05,EXP_A_06,EXP_A_07,EXP_B_04,EXP_B_05,EXP_B_06,EXP_B_07,EXP_B_08,EXP_C_02,EXP_C_03,EXP_C_04,EXP_C_05,EXP_C_06,EXP_C_07,EXP_D_04,EXP_D_05,EXP_D_06,EXP_E_02,EXP_E_03,EXP_E_04,EXP_E_05,EXP_E_06,EXP_E_07,EXP_E_08,EXP_E_09,EXP_F_02,EXP_F_03,EXP_F_04,EXP_F_05,EXP_F_06,EXP_F_07,EXP_F_08,EXP_F_09,EXP_F_10,EXP_F_11,EXP_F_12,EXP_F_13,EXP_G_04,EXP_G_05,EXP_G_06,EXP_G_07,EXP_G_08,EXP_G_09,EXP_H_01,EXP_H_02,EXP_H_03,EXP_H_04,EXP_H_05 planned
+  class EXP_B_01,EXP_B_02,EXP_D_01,EXP_D_02,EXP_G_01,EXP_G_02 running
+  class EXP_A_01,EXP_A_02,EXP_B_03,EXP_C_01,EXP_D_03,EXP_E_01,EXP_F_01,EXP_G_03 done
