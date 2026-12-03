@@ -14,6 +14,10 @@
 #                            626 evaluation cases into paper1-p1bt-learned-pick-626/rows; try 0 against B442's 626; the learned
 #                            counter's read (and the blob counter's, a labelled extra) of P1-bt, P1-aj's blob-picked 626 and B442's
 #                            626 (b442-626/, links to paper1-p1af-centre-repair-c<k>/rows); the table; W&B
+#   bash launch_p1bm_p1bn.sh bv               P1-bv, CPU only, run here: the P1-bt rule over EXP-F-04's saved joint-model tries (with
+#                            repair) on the 626 for N = 1 to 5 into paper1-p1bv-joint-learned-pick/; best of 1 against F-04's try 0;
+#                            the learned counter's read (blob as a labelled extra) of each N beside P1-bt, B442's 626 and EXP-F-05's
+#                            tuned rival (single try, final/ema0.100-0001003-g2.0-r10); the table
 #   bash launch_p1bm_p1bn.sh bs               P1-bs, one batch job into paper1-p1bs-screen/: the rule off and a pixel comparison
 #                            against B442's screen rows, then removal at step 18 on the 384 tuning cases; both counters' reads of
 #                            B442, P1-bn and P1-bs; the table; W&B
@@ -127,6 +131,27 @@ $PY $HERE/paper1_wandb_read.py --group "method improvements" --run $R/wandb-blob
   --notes "The blob counter's read of P1-bt, a labelled extra; the blob counter is retired as a scorer." --tags P1-bt,evaluation,blob-read-extra
 log "P1-bt done ($R)"
   ;;
+bv)
+R=paper1-p1bv-joint-learned-pick
+EVAL="--split $SPLIT --set evaluation --side touching --counts 1,2,3"
+F4=$P/paper1-exp-f04-matched-compute
+F5=$P/paper1-exp-f05-rival-tuning/final/ema0.100-0001003-g2.0-r10
+BT=$P/paper1-p1bt-learned-pick-626/rows
+B6=$P/paper1-p1bt-learned-pick-626/b442-626
+PY=/home-mscluster/mmolefe/miniforge3/envs/co3/bin/python
+for f in $F4/try-4/count-3 $F5/count-3 $BT/count-3 $B6/count-3; do [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }; done
+log "P1-bv (CPU, $(hostname -s)) from $(git -C "$WT" rev-parse --short HEAD)"
+cd "$WT"
+export CUDA_VISIBLE_DEVICES=""
+$PY $HERE/$F pick-saved --run $R --tries-dir "$F4/try-{j}" --max-tries 5 $EVAL
+$PY $HERE/paper1_best_sampler.py same --a $P/$R/best-of-1 --b $F4/try-0 --counts 1,2,3 --run $R/best-of-1-same
+J=$P/$R/best-of
+$PY $HERE/$F read-learned --run $R/read-learned --folders $B6,$BT,${J}-1,${J}-2,${J}-3,${J}-4,${J}-5,$F5 $EVAL
+$PY $HERE/paper1_count_read.py read --run $R/read-blob-extra --folders $B6,$BT,${J}-1,${J}-2,${J}-3,${J}-4,${J}-5,$F5 $EVAL
+$PY $HERE/$F table --run $R/table --blob-read $P/$R/read-blob-extra/count-read.json --learned-read $P/$R/read-learned/count-read.json \
+  --methods "B442 (626)=$B6;P1-bt, B442 best of 4, learned pick=$BT;joint model with repair, learned pick, best of 1=${J}-1;best of 2=${J}-2;best of 3=${J}-3;best of 4=${J}-4;best of 5=${J}-5;tuned joint model (EXP-F-05), single try=$F5"
+log "P1-bv done ($R)"
+  ;;
 bs)
 R=paper1-p1bs-screen
 BS=$P/$R/rows
@@ -151,5 +176,5 @@ bs=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R $S $R \
       --notes "The blob counter's read of P1-bs, a labelled extra ($NB); the blob counter is retired as a scorer." --tags P1-bs,screen,blob-read-extra)
 log "P1-bs identity, screen, reads, table and W&B: $bs ($R)"
   ;;
-*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id> | bt | bs"; exit 2 ;;
+*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id> | bt | bv | bs"; exit 2 ;;
 esac

@@ -44,6 +44,8 @@ changes neither.
                   (a case repaired at both steps holds its newest edited picture over the union of still-held and new pixels,
                   paper1_best_sampler.best_heun's rule). The step being planned is taken from a thin wrapper on
                   paper1_layout_repair.look_ahead, which best_heun calls right before planning each repair step.
+  pick-saved --tries-dir '<...>/try-{j}' (P1-bv)  the P1-bt rule over another sampler's saved tries (EXP-F-04's joint model
+                  with repair, tries 0 to 4 on the 626) for every N from 1 to --max-tries, into <run>/best-of-<N>/.
   pick-finished --tries-run '<...>/c{k}' (P1-bt)  the P1-bm pick over a tries run drawn one asked count per folder (the 626).
   sample --rule off   the same wrapper with nothing swapped: B442 (the identity check, against paper1-p1ah-screen-b442/rows with
                   paper1_best_sampler.py same).
@@ -400,6 +402,55 @@ def cmd_pick_finished(args):
     print(json.dumps(summary, indent=1), flush=True)
 
 
+def cmd_pick_saved(args):
+    """P1-bv: the P1-bt rule over tries saved as <tries-dir with {j}>/count-<k>/<seed + 1,000,000 j>.png (EXP-F-04's joint-model
+    tries), for every N from 1 to --max-tries: the first of tries 0 to N-1 whose learned count on the finished picture is (k, k),
+    else try 0. Writes <run>/best-of-<N>/count-<k>/<seed>.png, picks.json and summary.json."""
+    begin = time.time()
+    folder = ps.run_dir(args)
+    counter = pbs.LearnedCounter(args.counter_checkpoint)
+    empty01 = ps.load_mean_empty(args.mean_empty)
+    tries = args.max_tries
+    picks, hist = [], {n: {str(j): 0 for j in range(n)} for n in range(1, tries + 1)}
+    cases = 0
+    for k in ps.parse_counts(args.counts):
+        seeds = ps.seeds_for(args, k)
+        paths = {j: [Path(args.tries_dir.format(j=j)) / f"count-{k}" / f"{s + pbs.TRY_OFFSET * j:06d}.png" for s in seeds]
+                 for j in range(tries)}
+        missing = [str(p) for j in paths for p in paths[j] if not p.exists()]
+        if missing:
+            raise SystemExit(f"count {k}: {len(missing)} saved tries missing, first {missing[:2]}")
+        reads = []
+        for j in range(tries):
+            pics = pcr.load_paths(paths[j])
+            lrc, lbc = counter.counts(pics.numpy())
+            brc, bbc = pcr.count_objects(pics, empty01)
+            reads.append({"learned": list(zip(lrc, lbc)), "blob": list(zip(brc, bbc))})
+        for m, s in enumerate(seeds):
+            chosen = {}
+            for n in range(1, tries + 1):
+                j = next((j for j in range(n) if tuple(reads[j]["learned"][m]) == (k, k)), 0)
+                out = folder / f"best-of-{n}" / f"count-{k}"
+                out.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(paths[j][m], out / f"{s:06d}.png")
+                hist[n][str(j)] += 1
+                chosen[str(n)] = j
+            picks.append({"seed": int(s), "count": k, "counter": "learned-finished", "try_by_n": chosen,
+                          "learned": [list(map(int, reads[t]["learned"][m])) for t in range(tries)],
+                          "blob": [list(map(int, reads[t]["blob"][m])) for t in range(tries)]})
+            cases += 1
+    (folder / "picks.json").write_text(json.dumps(picks) + "\n")
+    summary = {"stage": "p1bv-pick-saved", "tries_dir": args.tries_dir, "max_tries": tries, "try_offset": pbs.TRY_OFFSET,
+               "pick_rule": "for each N, the first of tries 0 to N-1 whose learned-counter (red, blue) count on the finished picture "
+                            "is (k, k); try 0 when none",
+               "counter_checkpoint": counter.path, "counter_threshold": counter.thr, "cases": cases,
+               "pick_try_histogram_by_n": {str(n): h for n, h in hist.items()},
+               "pick_seconds_per_picture": round((time.time() - begin) / max(1, cases), 4), "pick_device": ps.device_name(),
+               "seed_choice": {"split": args.split, "set": args.set, "side": args.side, "limit": args.limit}}
+    (folder / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+    print(json.dumps(summary, indent=1), flush=True)
+
+
 # ---------------------------------------------------------------------------------------------------------------------------------------
 # The learned counter's read of finished pictures
 
@@ -548,6 +599,14 @@ def main(argv=None):
     p.add_argument("--counter-checkpoint", default=str(COUNTER))
     p.add_argument("--mean-empty", default=str(pcr.MEAN_EMPTY))
     split_args(p)
+    p = sub.add_parser("pick-saved")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--tries-dir", required=True, help="a saved try's folder with {j} for the try number, holding count-<k>/")
+    p.add_argument("--max-tries", type=int, default=5)
+    p.add_argument("--counter-checkpoint", default=str(COUNTER))
+    p.add_argument("--mean-empty", default=str(pcr.MEAN_EMPTY))
+    split_args(p)
     p = sub.add_parser("read-learned")
     p.add_argument("--run", required=True)
     p.add_argument("--root", default=str(ROOT))
@@ -567,7 +626,7 @@ def main(argv=None):
         return
     if rest:
         ap.error(f"unrecognised arguments: {' '.join(rest)}")
-    {"pick-finished": cmd_pick_finished, "read-learned": cmd_read_learned, "table": cmd_table}[args.stage](args)
+    {"pick-finished": cmd_pick_finished, "pick-saved": cmd_pick_saved, "read-learned": cmd_read_learned, "table": cmd_table}[args.stage](args)
 
 
 if __name__ == "__main__":
