@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: executive summary rewritten for the deep dive (3 Dec); running: count-right experts and decomposition, copy correction, adapters retrained, Feynman-Kac weighting, classifier weight, empty-model check",
+    "Paper 1: two-count + centre head fails on mixed counts (747 vs bar ~802), meets contact; blob counter undercounts experts' 3-object drawings by about a third; adapters inside best version reading; adapters retraining (~10 h)",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner",
