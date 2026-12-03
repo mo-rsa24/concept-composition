@@ -23,8 +23,13 @@
 #            -n7274-no-centre (--centre-weight 0) and -n7274-no-boundary (--boundary-factor 1); and
 #            -n7274-sampling-ablations: stage 2's model drawn without repair, single try and best of 4 (sampling only).
 #   The top size is 7,274: no larger set of equal-count touching scenes exists (the 8,300,000 renders are already in the pack).
+# ONLY="<names>" (space-separated among: stage2 sizes seeds no-centre no-boundary sampling) submits only those sets; with ONLY set and
+# stage2 not in it, T2=<job> names stage 2's last training job for the sampling ablations. bigbatch takes at most 48 submitted
+# jobs per user, so a set that did not fit is submitted later this way.
 # Ids are appended to /datasets/mmolefe/poe_repair_min/paper1/launch/p1bc-p1bd.submitted.txt.
 set -euo pipefail
+ONLY=${ONLY:-}
+want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 WT=$(cd "$HERE/../../.." && pwd)
 export REPO=$WT
@@ -110,34 +115,43 @@ BAR3="Stage 3 has no pass bar: a point on the paper's curve."
 
 # ---- stage 2 first, so it holds the earliest place in the queue ----
 R2=paper1-p1bc-combined-$E-n7274
+T2=${T2:-}
+if want stage2; then
 train $R2 $PACK 0 "" "Combined recipe, $E experts, 7,274 scenes, seed 0" "$BASE_NOTES $BAR2"
 T2=$LAST
 log "stage 2 $R2: last training job $T2"
 reads $R2 $T2 "Combined recipe, $E experts, 7,274 scenes, seed 0" "$BASE_NOTES $BAR2"
+fi
 
 # ---- stage 3 ----
-for n in 1500 3000; do
+want sizes && for n in 1500 3000; do
   R=paper1-p1bd-combined-$E-n$n
   train $R $SUB/n$n 0 "" "Combined recipe, $E experts, $n scenes, seed 0" "$BASE_NOTES Data size $n of 7,274 (nested subset). $BAR3"
   log "stage 3 $R: last training job $LAST"
   reads $R $LAST "Combined recipe, $E experts, $n scenes, seed 0" "$BASE_NOTES Data size $n. $BAR3"
 done
-for s in 1 2; do
+want seeds && for s in 1 2; do
   R=paper1-p1bd-combined-$E-n7274-seed$s
   train $R $PACK $s "" "Combined recipe, $E experts, 7,274 scenes, seed $s" "$BASE_NOTES Training seed $s in place of 0. $BAR3"
   log "stage 3 $R: last training job $LAST"
   reads $R $LAST "Combined recipe, $E experts, 7,274 scenes, seed $s" "$BASE_NOTES Training seed $s. $BAR3"
 done
+if want no-centre; then
 R=paper1-p1bd-combined-$E-n7274-no-centre
 train $R $PACK 0 "--centre-weight 0" "Combined recipe without the centre head, $E experts" "$BASE_NOTES Ablation: no centre head (weight 0). $BAR3"
 log "stage 3 $R: last training job $LAST"
 reads $R $LAST "Combined recipe without the centre head, $E experts" "$BASE_NOTES Ablation: no centre head. $BAR3"
+fi
+if want no-boundary; then
 R=paper1-p1bd-combined-$E-n7274-no-boundary
 train $R $PACK 0 "--boundary-factor 1" "Combined recipe without boundary weighting, $E experts" "$BASE_NOTES Ablation: no boundary weighting (factor 1). $BAR3"
 log "stage 3 $R: last training job $LAST"
 reads $R $LAST "Combined recipe without boundary weighting, $E experts" "$BASE_NOTES Ablation: no boundary weighting. $BAR3"
+fi
 
 # ---- stage 3, sampling-only ablations on stage 2's model: no repair, single try and best of 4 ----
+if want sampling; then
+[ -n "$T2" ] || { echo "ABORT: the sampling ablations need T2, stage 2's last training job"; exit 2; }
 R=paper1-p1bd-combined-$E-n7274-sampling-ablations
 CK=$P/$R2/interaction-final.pt
 NOTES="$BASE_NOTES Sampling ablations on stage 2's model ($R2): layout repair removed, single try and best of 4. $BAR3"
@@ -154,4 +168,5 @@ id=$(sbatch --parsable $BATCH $(dep afterok:$T2) --time=$BT:00:00 --job-name=$R 
       --title "Combined recipe, $E experts: 626 test cases, best of 4, no repair" --notes "$NOTES" \
       --tags "P1-bd,big-run,paper1,read,ablation,best-of-4,experts-$E" --group "big run")
 log "stage 3 $R (sampling only on $R2): $id (batch, afterok:$T2)"
+fi
 log "submit $E done"
