@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1 method first: new best, blind, 585 of 626 (learned-counter pick); contact lead holds on unfiltered seeds; tuned rival gains 53 counts, rival re-pick running; sampling gap not concentrated on contact (A-03 fails); blind sheets for fairness, repair audit and loss mechanisms",
+    "Paper 1 method first: with the same learned-counter pick the rival matches our counts (606 against 616) at a fifth of the compute; our contact lead holds (576 against 502); claim narrows to contact; removal at step 18 failed; fairness blind sheet with reviewers",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner",
