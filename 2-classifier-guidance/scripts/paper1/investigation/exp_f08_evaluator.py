@@ -22,7 +22,7 @@ The four controls sit hidden on the shared blind sheet of EXP-F-02 and EXP-F-04 
 reviewers under the same rubric.
 
 Renders (CPU, paper1_render.sbatch on the batch partition, seed base 8,600,000, scene i seeded 8,600,000 + i):
-  f08touch      'cycle' (k red and k blue, k = 1, 2, 3 in turn), indices 0 to 179
+  f08touch      'cycle' (k red and k blue, k = 1, 2, 3 in turn), indices 0 to 359
   f08x-r<r>b<b> one extra object: (2,1) indices 1000+, (1,2) 2000+, (3,2) 3000+, (2,3) 4000+, (4,3) 5000+, (3,4) 6000+, 12 each
 A render is usable when every object shows at least MIN_VISIBLE pixels at 64 by 64 (so its truth is visible). touching_render takes,
 per k, the first usable f08touch renders in index order whose red and blue masks touch (paper1_pack.near) and whose every touching
@@ -73,7 +73,7 @@ EXTRA_SETS = {"f08x-r2b1": (2, 1, 1000), "f08x-r1b2": (1, 2, 2000), "f08x-r3b2":
               "f08x-r4b3": (4, 3, 5000), "f08x-r3b4": (3, 4, 6000)}
 EXTRA_TAKE = {"f08x-r2b1": 7, "f08x-r1b2": 7, "f08x-r3b2": 7, "f08x-r2b3": 7, "f08x-r4b3": 6, "f08x-r3b4": 6}
 EXTRA_RENDERS = 12
-TOUCH_SET, TOUCH_RENDERS = "f08touch", 180
+TOUCH_SET, TOUCH_RENDERS = "f08touch", 360
 PURPLE_POOL = {"method_a_twice": {k: ROOT / "paper1-methodA-joint4-w192-u48k-twice" / "rows" for k in ps.COUNTS},
                "centre_twice": {k: ROOT / "paper1-methodA-joint4-w192-u48k-centre-twice" / "rows" for k in ps.COUNTS},
                "p1x_repair": {k: ROOT / f"paper1-p1x-eval-r14-h8-c{k}" / "rows" for k in ps.COUNTS},

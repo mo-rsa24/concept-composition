@@ -6,7 +6,7 @@
 #
 # <worktree> is a git worktree at the commit to run (git worktree add --detach <worktree> <commit>); every job runs its scripts from
 # there (REPO=<worktree>). Stages, all by default: f09 f08 f04 f05 f06 sheet. Job ids are appended to
-# /datasets/mmolefe/poe_repair_min/paper1/logs/exp-f-jobs.txt. No bigbatch, no training; renders are CPU work on a batch node.
+# /datasets/mmolefe/poe_repair_min/paper1/logs/exp-f-jobs.txt. F04_JOB=<id> makes the sheet wait on an F-04 job submitted earlier. No bigbatch, no training; renders are CPU work on a batch node.
 set -euo pipefail
 WT=${1:?worktree path}; shift
 STAGES=${*:-f09 f08 f04 f05 f06 sheet}
@@ -41,7 +41,7 @@ for stage in $STAGES; do
     f08)
       R=paper1-exp-f08-evaluator
       sub f08-renders 06:00:00 "" $CPU $R \
-        render f08touch cycle cycle 8600000 0 180 + \
+        render f08touch cycle cycle 8600000 0 360 + \
         render f08x-r2b1 2 1 8600000 1000 12 + render f08x-r1b2 1 2 8600000 2000 12 + \
         render f08x-r3b2 3 2 8600000 3000 12 + render f08x-r2b3 2 3 8600000 4000 12 + \
         render f08x-r4b3 4 3 8600000 5000 12 + render f08x-r3b4 3 4 8600000 6000 12 + \
@@ -90,7 +90,7 @@ for stage in $STAGES; do
       sub f06-read 01:00:00 "${ID[f06-method-a]}:${ID[f06-b442]}:${ID[f06-joint]}" $GPU $R $INV/exp_f06_seed_populations.py read --run $R/read ;;
     sheet)
       dep=""
-      [ -n "${ID[f04]:-}" ] && dep=${ID[f04]}
+      [ -n "${ID[f04]:-${F04_JOB:-}}" ] && dep=${ID[f04]:-$F04_JOB}
       [ -n "${ID[f08-renders]:-}" ] && dep=${dep:+$dep:}${ID[f08-renders]}
       R=paper1-exp-f02-blind-seeds
       sub sheet 02:00:00 "$dep" $CPU $R \
