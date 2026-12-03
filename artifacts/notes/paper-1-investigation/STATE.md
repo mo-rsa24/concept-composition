@@ -19,11 +19,16 @@ Read this first when resuming. Each line says where the evidence is.
   not about 1 (corrected on supervisor.md and in the executive summary).
 - Literature register: 91 papers verified (`02-literature-register.*`, commit f18509dc); CFGComposer
   (2611.15101) is prior art for learning the omitted cross-term; the PDF misdescribes 9 of 37 papers in part.
+- Coverage audit (`01-coverage-audit.md`, commit a5e57f61): all 49 pages, nothing missing; 5 caveats
+  to add as rows, 2 row distortions, about 25 history statuses out of date; sample error 1.6% (page),
+  0% (text, equations, numbers). Verdict: go ahead after the corrections. Note: its H2 (the P1-bg
+  toy at v = 2s as a ready nonzero-gap control) is doubtful, since that gap measures a dimmed product,
+  not sampling; the maths agent's dedicated toys are the control.
 - P1-bh: the experts are not the count bottleneck (learned counter: alone 569 of 626, composed 394).
 
 ## Running (agents)
 
-- Independent coverage audit against the original PDF (`01-coverage-audit.md`).
+- Coverage register corrections from the audit (the extractor applies AUD-001 to 005, history fixes H1 to H11, three row fixes).
 - Mathematical investigation (`03-mathematical-investigation.md`), told to cover DOC-041, 045, 053,
   055, 073, 076, 091, 181 explicitly (product existence on CLEVR, the expert-only diagnostic, the
   known-nonzero-gap toy).
