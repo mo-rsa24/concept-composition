@@ -1,114 +1,251 @@
 # Paper 1 in brief: learning the interaction between two separately trained diffusion models
 
-A self-contained summary for discussing Paper 1 with other people or assistants. Numbers are from the project's own reads on 2026-11-30; each comes from a named file on the cluster (`artifacts/notes/progress/setup/supervisor.md` holds the record).
+A self-contained summary for a deep-dive discussion with another assistant. It states the setting,
+the mathematics, what has been measured, what failed, the open problems with the reasoning behind
+each, and the questions we want worked through. Numbers are from the project's own reads up to
+3 December 2026. "Blind" means counted by independent reviewer agents on shuffled, unlabelled
+pictures (second reviewers agree on 98.5 percent of calls); "automatic" means a colour-blob counter
+that misreads about one picture in seven and flatters some methods, so only blind numbers are claims.
 
-## Objective
+## The idea in one paragraph
 
-Make two diffusion models that were trained separately work together in one picture, correctly, including where their objects touch. One model draws only red objects, the other only blue objects. The goal is a picture with the asked number of red and blue objects, where touching objects sit cleanly one in front of the other instead of melting together.
+Two image generators are trained apart: one has only ever seen red objects, the other only blue.
+Neither has seen a red and a blue object together. We want pictures with both, including where they
+touch. Adding the two models' outputs (a product of experts) is the standard way to combine them, and
+it fails exactly where the objects meet: both models claim the same pixels and the result melts into
+a purple-black blend. Our method keeps both experts frozen and learns a small correction network from
+a modest set of joint pictures. The correction adds what the sum is missing. The claim we want to
+make: **given two pretrained experts, a small learned correction trained on few joint examples
+matches or beats a joint model trained on the same joint data.** The real-world case: a hospital
+holds one model trained on films with disease A and another trained on disease B, and too few films
+showing both to train a joint model. If the correction learns the interaction from a few joint films,
+the two models can be used together. We think of the experts plus the correction as a **sample
+amplifier**: a few joint examples, combined with what the experts already know, produce many good
+joint samples. That framing is our hypothesis; the minimum-joint-set experiment below is what tests it.
 
-## The problem in one picture
+## The setting
 
-Adding two models' outputs (a "product of experts", the standard way to compose diffusion models) only works when each model's training data already left room for the other. A model trained on pictures that contain its own concept says nothing about what else may share the frame, where it may sit, or how many of each there should be; that information, the interaction, is what the sum is missing.
+- **Experts.** Three frozen EDM2 diffusion models at 64 by 64 pixels (edm2-img64-xs, 124 million
+  weights each): red objects, blue objects, and an empty scene. Red and blue are told how many
+  objects to draw (1, 2 or 3). Each was trained on 15,000 lone renders (5,000 per count), 2 million
+  images seen; the empty model on 5,000 empty renders.
+- **Composition.** At every denoising step the plain sum is `D_sum = D_red + D_blue - D_empty`
+  (D is a model's guess of the clean picture). Method A adds a learned correction `delta`, applied
+  twice per step.
+- **The correction.** A convolutional network (width 192, about 9.9 million weights) that reads the
+  noisy picture, the three experts' guesses, the noise level and the asked count, and outputs a
+  correction picture. Trained with the standard EDM2 denoising loss on joint scenes, never sampled
+  during training.
+- **Joint data.** 7,274 rendered scenes where a red and a blue object touch, equal counts.
+- **Test set.** 626 touching cases never used in training (134 with one of each, 236 with two,
+  256 with three); a separate set of 384 tuning cases for screening.
+- **Rival.** A joint model of the same size trained from scratch on the same 7,274 scenes.
 
-- **Stable Diffusion, "a cat" times "a dog":** each single-concept model learned whole pictures centred on its one animal, so both claim the same region and the product draws one cat-dog hybrid. The joint prompt "a cat and a dog" draws two animals because co-occurrence, spatial separation, binding and counting were in its training pictures, implicitly. Two separately trained animal models (one trained only on dogs, one only on cats) would be expected to hybridise for the same reason.
-- **This project's CLEVR experts:** each was trained on scenes of its own colour with one to three objects at varied positions on a shared empty background, and the composition subtracts an empty-scene model. Where the objects land apart, the two experts claim different pixels and the sum is close to right; where they touch, both claim the same pixels and the sum draws a purple blend. The success when apart is a property of how these experts were trained, not of the product itself.
-- **A prediction this framing makes:** experts trained only on a single object in the centre of the frame would collide even when asked for separate objects, drawing hybrids (purple shapes) on most seeds, because nothing in their data says another object may exist elsewhere. This is a cheap test on the toy and would show the missing term is about the experts' data, not only about contact.
+## The mathematics, briefly
 
-The interaction term the method learns therefore stands for everything the separate training never showed: respecting space (who occupies which pixels), co-occurrence, binding (which properties belong to which object) and counting.
+Write `p_r`, `p_b`, `p_e` for the experts' clean distributions and `p_sigma` for a distribution
+noised to level sigma. The product we would like to sample is
 
-## Hypothesis
+```
+p_prod(x)  proportional to  p_r(x) * p_b(x) / p_e(x)
+```
 
-The missing interaction can be learned as a small correction network, trained on a modest number of joint scenes, that reads both models' outputs and the noisy picture and adds what the sum is missing. This should beat (a) simple tricks that compose without learning, and (b) training one big model on the same joint scenes.
+The plain sum adds the noised experts' scores, `grad log p_r,sigma + grad log p_b,sigma - grad log p_e,sigma`.
+For sigma above zero this is in general **not** the score of the noised product,
+`grad log (p_prod)_sigma`, because noising and multiplying do not commute (Du et al., Reduce Reuse
+Recycle). The correction is trained toward the joint data's denoiser, so its target splits into two
+parts:
 
-## Method (Method A)
+```
+delta*  =  D_joint - D_sum
+        =  (D_prod - D_sum)      +   (D_joint - D_prod)
+            sampling gap              interaction
+```
 
-- **Experts:** two EDM2 diffusion models (edm2-img64-xs, 64 by 64 pixels), one for red objects and one for blue, plus an empty-scene model. Each expert is told how many objects to draw (1, 2 or 3). All three are frozen.
-- **Composition:** denoiser = red + blue minus empty (the plain sum) + **delta**, where delta is the learned correction.
-- **Delta's network:** a convolutional network (width 192, no attention) that takes the noisy picture, the three experts' predictions, the noise level and the asked count, and outputs a correction picture. About 3 to 11 million weights.
-- **Training:** the standard EDM2 denoising loss on joint touching scenes (7,274 at the current best), 48,000 updates, about 6 GPU hours on an RTX 3090.
-- **Sampling:** the correction applied twice per step (the best setting so far).
+- **Sampling gap:** what the sum gets wrong about the experts' own product. It comes only from what
+  the experts share.
+- **Interaction:** what real joint pictures have that the product never has: who sits in front,
+  contact without blending, shadows cast across, shared lighting, and the counts that touching can
+  break (merging, hiding).
 
-## Data
+**An exact result.** On a 16 by 16 toy of coloured squares, with experts written as Gaussian mixtures
+over their training pictures, every term above is computable in closed form. The sampling gap is
+zero to rounding (at most 8e-13) at all 32 noise levels, inside and outside the overlap, so the whole
+correction is interaction. The reason is analytic: red lives only in the red channel and blue only in
+the blue channel on a black canvas, so the experts factorise by coordinates and the sum of noised
+denoisers equals the noised product's denoiser. This matches Bradley et al. (projective composition):
+composition by sums is exact when the parts are independent and disjoint. On CLEVR the objects share
+colour channels, the grey floor, the light and shadows, so a sampling gap can exist there; its size
+is not yet known.
 
-- **Lone scenes** for each expert: CLEVR-style renders of red-only or blue-only objects, counts 1 to 3.
-- **Joint scenes** for the correction: renders with both colours where at least one red and one blue object touch (7,274 equal-count scenes; 7,278 unequal-count scenes rendering now).
-- **Test set:** 626 touching evaluation cases (134 with 1 object per colour, 236 with 2, 256 with 3), never used in training or tuning. A separate tuning set is used for choices and progress checks.
-- **Two toy worlds** for fast tests: 16 by 16 squares, and 32 by 32 scenes with occlusion and depth order (118,551 scenes).
+## What has been measured (626 touching test cases)
 
-## How results are read
+| Version | Counts right | Red meets blue | All three right | Compute (Method A = 1) | How read |
+|---|---|---|---|---|---|
+| Plain sum, and every training-free method tried | 0 | 0 to 68 | 0 | 1 | automatic |
+| Method A (the correction, twice per step) | 354 | 572 (automatic) | | 1 | blind |
+| Joint model on the same data | 311 | 522 | | about 1 | automatic |
+| Joint model + our layout repair | 407 | 511 | 340 | about 1.1 | blind |
+| Correction + object-centre head + layout repair ("best version") | **442** | 562 | 407 | 1.06 | blind |
+| Method A, best of 4 tries | 474 | 578 | 433 | 4 | blind |
+| **Best version, best of 4 tries** | **514** | 569 | **472** | 4.2 | blind |
 
-- **Contact right:** a red object and a blue object meet without purple. Read automatically on all 626 cases.
-- **Counts right:** both colours have the asked number of objects. Read by an automatic counter that is only trusted for comparing versions of the method, because it disagrees with careful human-style calls more than one time in ten.
-- **Blind test:** pictures from two methods, shuffled and unlabelled, called by independent reviewers under a fixed rubric; a one-sided exact McNemar test, p below 0.05.
+- **The best version beats the joint model given the same repair,** on counts (442 against 407,
+  p 0.009) and on contact (562 against 511, p 0.000002), one-sided exact McNemar tests.
+- **At equal compute our method leads:** best version with 4 tries 514 against Method A with 4 tries
+  474 (p 0.0017). But Method A with 4 tries beats the best version with 1 try (474 against 442,
+  p 0.014), so compute must be reported beside every count.
+- **Purple blending is essentially gone:** 1 picture of 626 in the best version.
+- **Reading each expert separately matters:** the same network without the experts' outputs gets
+  161 against 266 all-right; one that sees only the experts' sum gets 230, with contact 529 against
+  572 (automatic).
+- **The contact rule transfers, counting does not:** trained only on one red and one blue object,
+  contact on count pairs never trained is 0.946 of full training; counts right 0 of 256 at three
+  and three.
+- **More joint data helps contact, not counts:** at 1,500, 3,000 and 7,274 joint scenes, counts right
+  213, 301, 299 and contact 510, 534, 572 (automatic). Two 1,500-scene runs land 16 counts apart,
+  the size of the run-to-run spread.
+- **Training luck is large:** the best version trained with three seeds reads 433, 430 and 384 counts
+  right with repair (automatic); 442 blind is the first seed. The other two have not been counted
+  blind yet, so the honest headline is a mean over seeds still to be measured.
+- **Where the best version still fails (blind calls):** of 184 count misses, 101 have too many
+  objects, 68 too few, 15 the right total split wrongly; 114 of the 184 are at three and three;
+  64 of 626 draw red and blue apart instead of touching.
 
-## Findings so far (626 touching test cases)
+## What has not worked
 
-| Version | Contact right | Both counts right |
+| Lever | Tried | Result |
 |---|---|---|
-| **Method A, correction twice per step** | **572** | 299 |
-| Method A, correction once per step | 539 | 295 |
-| One big model trained on the same joint scenes (same compute) | 522 | 311 |
-| Paste (draw each colour alone, put the lower object on top) | 517 | 199 |
-| Plain sum, and every training-free method tried | 0 to 68 | (purple blends) |
-| **Ceiling: both experts alone draw their own count right** | (n/a) | **411** |
+| Network size | width 192 to 384 | no better |
+| Whole-picture view | self-attention, a 4-layer transformer branch, red-to-blue cross-attention, object slots | none passed (+1 to +22 automatic against a +20 bar) |
+| Extra losses | object-presence penalty, a count loss on the predicted picture, mask and depth-order heads, boundary weighting | none moved counts; boundary weighting raised contact (+14) |
+| Sampling tricks | classifier and discriminator guidance, Langevin steps (on the plain and the corrected sum: -41 and -62 counts, they reshuffle the layout), count guidance, a centre-steering dial | null or worse |
+| Preference training | DPO on count-right against count-wrong | +22 blind (376 against 354), small |
+| More tries | best of 8 against best of 4 | +15 (584 against 569 automatic), gains stop past 4 |
+| Count adapters on the experts | rank-16 LoRA, 5,000 updates | experts alone 411 to 527 both right, but only +13 to +18 inside the composition |
 
-- **Contact is close to solved,** and composing the separate experts with a learned correction beats training one joint model on the same data at contact (572 against 522), with counts level (299 against 311, inside run-to-run noise of about 12).
-- **Toy result:** with all the training choices stacked (width, all data, three times longer training, weight averaging, a small adversarial term), the 32 by 32 toy reaches 0.898 clean touching pictures (0.957 with an extra Langevin corrector), from 0.547. Longer training with weight averaging carried most of the gain.
-- **A first blind test against the paste was inconclusive** (96 against 87 of 192, p 0.18); reviewers mostly judged by whether counts were right.
+What did work: an explicit object-level signal (the object-centre head, +47 blind) and explicit
+object-level steps while sampling (layout repair, +51 blind; best of 4, +72 blind).
 
-## Blockers
+## The open problems, and why each matters
 
-1. **Counts.** Asked for 3, it often draws 2 (or merges two into one). Method A gets both counts right on 299 of 626; the experts alone manage 411, so part of the error is in the experts themselves.
-2. **Unequal counts** (for example 2 red and 3 blue) are worse than the paste (385 against 611 of 1,536 counts right), because the correction was trained only on equal counts and is given one averaged count.
-3. **Measurement:** the automatic counter is not trusted enough for a final claim, so every final claim needs a blind test.
+### 1. Counting
 
-## What has been tried for counts and failed
+Count errors can come from four places, and today they are mixed together:
 
-Langevin and MCMC correctors at sampling time; classifier and discriminator guidance (pushing the sampler along a learned score); SuperDiff's training-free AND; an object-presence penalty in training (worse at every strength); a spatial gate on the correction; widening the network (width 384 was no better); a density-ratio teacher (failed badly on the toy).
+1. **The experts' own errors.** Alone, both experts draw their own count right on only 411 of 626.
+   No correction can recover objects an expert does not draw.
+2. **The sampling gap.** If adding the experts' guesses mis-places mass, objects can merge or split.
+3. **The interaction.** Touching objects can merge or hide one another.
+4. **The ceiling of learning from joint data.** A joint model trained on the same scenes counts right
+   on only 311 (407 with repair): counting is hard for diffusion models generally, and the
+   literature says scale alone does not fix it (Demystifying Numerosity, 2510.11117).
 
-## What is running now, with predictions written before results
+**Our plan is to remove these one at a time** with the best counting methods already read, so the
+correction is left with only the interaction: make each expert count right alone (count adapters plus
+a Make-It-Count-style repair, 2406.10210), give the joint model the same help, then compose. Counts
+lost between "experts alone" and "composed" then belong to the correction or the sampling gap.
 
-| Experiment | One change from the best version | Prediction (supervisor, 2026-11-30, before any result) |
-|---|---|---|
-| Self-attention block | the correction sees the whole picture (16 by 16 attention) instead of a 38 by 38 window | counts 300 to 330, contact 560 to 580 |
-| More high-noise training | half the training at the noise levels where counts are decided | counts 280 to 320, contact 540 to 575 |
-| Three times longer, weight averaging | 144,000 updates with an exponential moving average | counts 300 to 340, contact 575 to 595 |
-| Two-count correction | told red and blue counts separately; trained on unequal scenes too | unequal counts right 550 to 750 of 1,536 (bar: 611); equal counts unchanged |
+### 2. The sampling gap
 
-Bar for a count fix: counts right at least 340 of 626 with contact at least 517, then a blind hand count before any blind test against the paste.
+The toy proves the gap is zero when experts own disjoint parts of the picture. On CLEVR it is
+unmeasured. The data-free way to close it is **Feynman-Kac weighting** (Feynman-Kac correctors,
+2503.02819): run several copies (particles) of each picture, weight each copy at every step by how
+well it fits the true product, copy the heavy ones and drop the light ones. If touching pairs still
+melt after that, the sampling gap was not the cause and the problem is all interaction. A second
+version adds a weight toward the joint pictures themselves (a classifier that tells joint pictures
+from composed ones, as an accept-reject signal, twisted sequential Monte Carlo). Methods like CO3
+need a model that already understands the joint request; in our setting no such model exists, and
+**the learned correction is our stand-in for that joint signal**, learned once from a few joint
+pictures.
 
-## Queued next
+### 3. Confounds besides counting
 
-Best of 8 tries per case chosen by the count at the step where counts settle; a count adapter (small LoRA) on each expert trained on its own count-correct drawings, to raise the 411 ceiling; preference fine-tuning on count-right against count-wrong pictures; an object-centre prediction head; a scaling curve over 1,500, 3,000 and 7,274 joint scenes; a count-capable toy for fast screening.
+| Confound | Status |
+|---|---|
+| The experts' own count errors | being removed (above) |
+| The empty-scene model's errors, added at every step | never measured; a check is running |
+| Training luck between seeds | blind count of seeds 1 and 2 owed |
+| The automatic counter | handled: claims use blind counts |
+| Extra compute from tries | handled: equal-compute comparisons |
+| A lenient occlusion check (reviewers marked "correct" when unsure) | open: a stricter question is needed |
+| Test scenes resemble training scenes | partly: the transfer test covers unseen count pairs, not new layouts |
+
+### 4. The minimum joint set (the novelty)
+
+The claim that matters most for real use is **how few joint pictures the correction needs, against a
+joint model trained on the same few.** Planned and not started: 50, 100, 200, 500 and 1,000 touching
+scenes, the correction and a joint model trained at each size, contact and counts read separately.
+What we already know: at 1,500 scenes contact is 510 of 626 and at 7,274 it is 572; the low end is
+unmeasured. A related finding from the same project, on a toy of shapes with captions: when about 9
+percent of each single caption's training pictures also show the other shape, the product starts
+drawing both shapes separately, and with a Langevin corrector every model at 9 percent or more draws
+300 of 300 correctly, while at 0 and 2.4 percent it stays at 0. So a small share of joint examples
+can unlock a product. On MNIST digits the same idea gave a null. The correction route and the caption
+route are two ways of feeding a few joint examples to a product; whether either scales to real data
+is open.
+
+## Running now (written bars, predictions before results)
+
+- **Bigger experts** (edm2-img64-s, otherwise identical): bar, alone both right on at least 470 of
+  626 (today 411); prediction 440 to 500. If they pass, the combined recipe runs on them.
+- **The combined recipe** (centre head, boundary weighting, twice as long with weight averaging,
+  repair, best of 4) on the current experts at 1,500, 3,000 and 7,274 scenes, three seeds, with
+  ablations removing one part at a time.
+- **Count-right experts and the decomposition read** (above).
+- **A correction that starts as a copy of the expert's own network** (ControlNet-style, 124 million
+  weights, zero-initialised so it begins by changing nothing): tests whether pretrained object
+  features help where size alone did not; prediction +0 to +20 counts.
+- **Count adapters retrained** with three fixes: three times longer, training pictures checked by a
+  learned counter that is 99.9 percent accurate on clean pictures (the old one is about 85 percent),
+  and active only at high noise where counts are decided; bar, experts alone both right at least 560.
+- **Feynman-Kac weighting** on the plain and the corrected sum, the classifier weight, and the
+  empty-model check.
+
+## Questions for the deep dive
+
+1. **The split.** Is `delta* = (D_prod - D_sum) + (D_joint - D_prod)` the right decomposition? Under
+   what conditions on the experts (overlapping support, shared coordinates, a shared background) is
+   the sampling gap provably small, and can its size be bounded from the experts alone?
+2. **Closing the gap.** Can Feynman-Kac weighting or another corrector sample the noised product
+   exactly in practice at 64 by 64 with 8 to 16 particles? Is there a cheaper deterministic fix?
+3. **Network regimes.** The interaction is local (contact, occlusion, shading) and partly global
+   (counts, layout, light). Which architecture fits that split: a local convolutional correction plus
+   a small global module, slots, a copy of the expert's own network? Which inductive biases (locality,
+   equivariance to translation, object-centric slots, depth order) should help, and why did every
+   generic global view fail here?
+4. **Size and pretraining.** Should the correction be small and trained from scratch, or a
+   zero-initialised copy of an expert? What does the literature on ControlNet-style adapters say about
+   sample efficiency?
+5. **Counting.** If both experts counted perfectly, would the composition count perfectly, or can the
+   interaction itself create count errors (merging, hiding)? Is counting part of the interaction, or a
+   separate global property that needs an explicit object-level step?
+6. **Confounds.** What other confounds should be isolated before the paper's claims can be trusted?
+7. **The minimum joint set.** What would make a correction learn from 50 to 500 joint examples: strong
+   priors from the experts, augmentation that keeps lighting consistent, a local architecture that
+   sees many contact patches per picture, meta-learning across pairs, or a correction defined only at
+   the overlap? What would a convincing comparison against a joint model at equal data look like?
+8. **Real-world transfer.** For two medical image models trained on separate diseases, which parts of
+   the interaction are the analogue of contact and occlusion (overlapping findings, one finding hiding
+   another), and what would the minimum joint set look like there?
 
 ## Related work
 
-Marks: [A] the abstract or paper was read; [R] recalled, to be re-read before citing. arXiv ids were checked against the arXiv API.
-
-| Paper | arXiv id, venue | What it does | Relation to Paper 1 |
+| Paper | arXiv id | What it does | Relation |
 |---|---|---|---|
-| Compositional Visual Generation with Composable Diffusion Models | 2206.01714, ECCV 2022 [R] | sums diffusion scores for AND, on CLEVR positions | the plain-sum baseline and the origin of the CLEVR setup |
-| Reduce, Reuse, Recycle | 2302.11552, ICML 2023 [R] | shows score sums are not the product's score; MCMC correctors help | tried as Langevin correctors; why the missing term is learned instead |
-| SuperDiff | 2412.17762, ICLR 2025 | training-free per-step weights for AND and OR | run as a baseline: 0 of 626 contact on touching scenes |
-| Feynman-Kac Correctors | 2503.02819, ICML 2025 [R] | particle reweighting for products | fixes sampling error only, not the missing term |
-| Catastrophic Compositional Generation | 2606.23920, 2026 [A] | when the composed target lies outside the experts' data, no inference-time fix repairs it | the strongest argument for a trained correction: contact was never in the experts' data |
-| Correction Training for Diffusion Models | 2610.14136, 2026 [A] | a corrector on the base prediction, applied repeatedly per step | closest method; repeated application is what gave 572 |
-| Compositional Sculpting | 2309.16115, NeurIPS 2023 [A] | a learned classifier for harmonic-mean compositions | classifier-shaped; the guidance family that failed here |
-| Mechanisms of Projective Composition | 2502.04549, 2025 [R] | exact composition needs independent, disjoint factors | touching objects break disjointness: why the plain sum fails |
-| Local Mechanisms of Compositional Generalization | 2509.16447, ICML 2026 [A] | count-generalising models on CLEVR have local scores | argues for locality; the self-attention run tests the opposite |
-| How Diffusion Models Learn to Factorize and Compose | 2408.13256, NeurIPS 2024 [A] | a few compositional examples suffice; need grows linearly | motivates the scaling curve |
-| Make It Count | 2406.10210, CVPR 2025 | detects a missing instance mid-sampling and corrects it | counts are decided early and need a global view |
-| MOSAIC | 2605.00273, 2026 | counting is hard with little data; held-out combinations degrade | warns about unequal counts |
-| Counting in text-to-image scaling | 2510.11117, 2025 [A] | scaling model and data alone does not fix counting; a rank-16 LoRA stayed under 23 percent | widening alone is not the lever |
-| OcclusionFormer | 2605.21343, ICML 2026 | per-instance alignment loss and depth-ordered compositing | occlusion is solved there with explicit per-object identity |
-| SlotDiffusion | 2305.11281, NeurIPS 2023 [R] | one slot per object in a diffusion decoder | one identity per object, which helps counts |
+| Composable Diffusion (Liu et al.) | 2206.01714 | sums diffusion scores for AND on CLEVR | the plain-sum baseline |
+| Reduce, Reuse, Recycle (Du et al.) | 2302.11552 | shows score sums are not the noised product's score; MCMC correctors | defines the sampling gap |
+| Mechanisms of Projective Composition (Bradley et al.) | 2502.04549 | composition is exact for independent, disjoint factors; CLEVR up to 9 objects | explains the toy's zero gap; disjointness breaks at contact |
+| Feynman-Kac Correctors | 2503.02819 | particle weighting for products | running as the sampling-gap test |
+| SuperDiff | 2412.17762 | training-free weights for AND and OR | run: 0 of 626 contact |
+| DCFM (Morshed and Boddeti) | 2606.10153 | composes attributes from separate data silos; retrains experts; pushes the interaction to zero | a neighbour, not the same problem: no joint examples, attributes of one object |
+| CO3 | 2509.25940 | corrects a product toward the model's own joint prompt | needs a joint model, which our setting lacks |
+| Catastrophic Compositional Generation | 2606.23920 | no inference-time fix repairs a target outside the experts' data | why a trained correction is needed |
+| How Diffusion Models Learn to Factorize and Compose | 2408.13256 | a few compositional examples suffice; the need grows linearly | motivates the minimum joint set |
+| Make It Count | 2406.10210 | detects a missing instance mid-sampling and adds it | our layout repair is the same idea |
+| Demystifying Numerosity | 2510.11117 | scaling and LoRA do not fix counting | why counts need object-level steps |
+| ControlNet (Zhang et al.) | 2302.05543 | a zero-initialised trainable copy of the base network | the copy correction being tested |
+| Local Mechanisms of Compositional Generalization | 2509.16447 | count-generalising models on CLEVR have local scores | supports a local correction |
 
-No paper found trains an additive correction on a product of separately trained experts from joint data with a network that reads the experts' outputs.
-
-## Questions worth asking
-
-1. Why would a learned correction fix contact but not counts, when it is told the count?
-2. What architecture, loss or sampler fixes counts in composition, without retraining the experts?
-3. How few joint scenes should such a correction need, and how should the number scale with the number of objects?
-4. Has anyone composed separately trained experts with occlusion and correct counts? If so, how does it compare?
-5. What is the fairest set of rivals for the paper, beyond the paste and a joint model?
+No paper found trains an additive correction on a product of frozen, separately trained experts from
+a small joint set with a network that reads the experts' outputs.
