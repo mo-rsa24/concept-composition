@@ -1,0 +1,42 @@
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'monospace', 'primaryColor': '#ffffff', 'primaryBorderColor': '#222222', 'primaryTextColor': '#111111', 'lineColor': '#222222'}}}%%
+flowchart LR
+  classDef pass fill:#d9f2d9,stroke:#1b7a1b,stroke-width:2px,color:#111
+  classDef fail fill:#f9d6d5,stroke:#b42318,stroke-width:2px,color:#111
+  classDef inc fill:#fff4cc,stroke:#a77b00,stroke-width:2px,color:#111
+  classDef run fill:#ffe1c2,stroke:#d46b08,stroke-width:3px,color:#111
+  classDef wait fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:4 3,color:#444
+
+  subgraph M["Our method: make it better (626 test cases, blind)"]
+    direction TB
+    BT["Best of 4, accurate-counter pick<br/>585 counts right (was 514)<br/>PASS"]:::pass
+    BS["Removal at step 18<br/>+46 counts, too-few +10 (bar +5)<br/>FAIL"]:::fail
+    FK["Particle weighting / classifier weight<br/>174 and 187 vs best of 8 = 363<br/>FAIL, route closed"]:::fail
+    TR["Input perturbation, expert copy,<br/>LoRA on a frozen copy<br/>queued behind job caps"]:::wait
+  end
+
+  subgraph R["Against the joint model (the rival)"]
+    direction TB
+    BP["CFGComposer-style mix<br/>rival wins counts, we win contact<br/>our bar FAILS on counts"]:::fail
+    BV["Same pick for the rival<br/>counts level: 606 vs 616<br/>contact 502 vs 576"]:::inc
+    F06["Unfiltered seeds<br/>contact lead 0.09 to 0.14<br/>PASS"]:::pass
+    F04["Blind, 3 training seeds<br/>contact lead: seed 0 yes,<br/>seed 1 borderline, seed 2 no"]:::fail
+    BW["Best version at seeds 1 and 2<br/>4 of 6 jobs running"]:::run
+  end
+
+  subgraph W["Why it works / where it breaks"]
+    direction TB
+    E02["Repair pastes the extra object<br/>38 of 51, bar 30: PASS"]:::pass
+    E04["Which mechanism loses counts<br/>mixed, top 0.35: INCONCLUSIVE"]:::inc
+    A03["Sampling gap on contact pixels?<br/>ratio about 1: FAIL"]:::fail
+    A04["Experts already aligned at overlap?<br/>gap 1.0 to 1.6, bar 2: NO"]:::fail
+    F08["Can reviewers see purple?<br/>12 of 40, 0 of 23: NO, dropped"]:::fail
+  end
+
+  subgraph L["Long runs and owner-reserved"]
+    direction TB
+    BB["Bigger experts, combined runs<br/>training, hours left"]:::wait
+    G05["Minimum joint set, rival seeds<br/>reserved for you"]:::wait
+  end
+
+  BT --> BV --> F04 --> BW
+  F04 -.->|rival seeds unmeasured| G05
