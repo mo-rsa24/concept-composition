@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1 method first: pick and repair fixes (P1-bm, P1-bn) screening; input perturbation (P1-bo) and LoRA on a frozen expert copy (P1-bq) being built; full copy (P1-bi) queued; CFGComposer-style baseline (P1-bp) running",
+    "Paper 1 method first: pick and repair fixes screening; input perturbation queued (P1-bo); expert copy queued; LoRA on a frozen copy being built; ablation chains ahead of them in the bigbatch queue (owner to decide)",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner",
