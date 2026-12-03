@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-03 12:08 UTC: unattended stretch until 18:00 UTC; ablation chains 99109 to 99111 and 99114 to 99116 held so method trainings start first; release once P1-bi, P1-bo and P1-bq are running.
+
 - 2026-12-03: the owner: our method's performance comes first now; rival trainings later; the cancelled bigger-experts set is deferred to be relaunched on the improved recipe. Improvements P1-bm (learned-counter pick), P1-bn (repair trusting the learned counter, with removal) and P1-bo (input-perturbation training) registered on supervisor.md and started.
 
 - 2026-12-03: the owner chose to cancel the bigger-experts set of the staged big run (31 pending jobs and a waiter); the experts' own read and all current-expert runs kept. Freed bigbatch places go to the register's approved rows.
