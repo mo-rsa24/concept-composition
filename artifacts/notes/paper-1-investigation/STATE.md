@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-03: P1-bp fails our bar on counts (the joint model alone, chosen lambda 1.0, 382 against Method A's 351, p 0.0275) and confirms contact (572 against 522, p 4.9e-7). Paper 1 claims contact, not counts.
+
 - 2026-12-03: P1-bv: with the same learned-counter pick the joint model reaches 606 (best of 4) to 617 (best of 5) counts against P1-bt's 616, at about a fifth of the compute; contact stays 501 to 505 against ours 576. Paper 1 claims contact, not counts. P1-bs fails (too-few +10 against at most +5).
 
 - 2026-12-03: G-04 protocol written (M needs the reserved G-05 training, waits for the owner); A-03 fails (sampling-gap spread is not concentrated on contact, ratio about 1); E-04 counter proxies: over-generation is 0.74 of the best version's losses; A-04 unblocked by re-rendering masks from scene files.
