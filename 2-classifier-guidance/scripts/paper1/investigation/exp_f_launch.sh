@@ -88,6 +88,9 @@ for stage in $STAGES; do
         paper1_sample.py paste --run $R/apart/paste --red-dir $P/paper1-first-lone-red --blue-dir $P/paper1-first-lone-blue \
           --mean-empty $EMPTY --seeds 20000-20255 --counts 1,2 --order lower-on-top
       sub f06-read 01:00:00 "${ID[f06-method-a]}:${ID[f06-b442]}:${ID[f06-joint]}" $GPU $R $INV/exp_f06_seed_populations.py read --run $R/read ;;
+    f06-read)
+      R=paper1-exp-f06-seed-populations
+      sub f06-read 01:00:00 "" $GPU $R $INV/exp_f06_seed_populations.py read --run $R/read ;;
     sheet)
       dep=""
       [ -n "${ID[f04]:-${F04_JOB:-}}" ] && dep=${ID[f04]:-$F04_JOB}

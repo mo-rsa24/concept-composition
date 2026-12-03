@@ -98,8 +98,8 @@ def cmd_read(args):
         if pop == "unfiltered":
             touch = []
             for k in ps.COUNTS:
-                r = ps.load_pictures(folder / "unfiltered" / "lone-red" / f"count-{k}", UNFILTERED)
-                b = ps.load_pictures(folder / "unfiltered" / "lone-blue" / f"count-{k}", UNFILTERED)
+                r = ps.load_pictures(ROOT / RUN / "unfiltered" / "lone-red" / f"count-{k}", UNFILTERED)
+                b = ps.load_pictures(ROOT / RUN / "unfiltered" / "lone-blue" / f"count-{k}", UNFILTERED)
                 touch += (~ps.apart(r, b, empty)).tolist()
             entry["experts_touch"] = {"touching": sum(touch), "apart": len(touch) - sum(touch)}
             for label, keep in (("experts_touching", True), ("experts_apart", False)):
