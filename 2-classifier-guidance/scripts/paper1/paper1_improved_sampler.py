@@ -1,0 +1,417 @@
+#!/usr/bin/env python3
+"""Paper 1, P1-bm and P1-bn: two sampling-only changes to the best version (B442), aimed at its too-many-objects failures.
+
+Bars and designs: supervisor page, 2026-12-03 11:08 UTC. Why: the adversarial review's objection 8 (layout repair reads its preview
+with the colour-blob counter, which joins two touching same-colour objects into one, answers "too few" with a pasted copy, and half
+of B442's 101 too-many blind failures follow such a copy). This file wraps paper1_best_sampler.py and paper1_layout_repair.py and
+changes neither.
+
+  pick-finished (P1-bm)  best of 4 picked by the learned counter on the FINISHED picture. Reuses P1-aj's four tries
+                  (paper1-p1aj-screen-n4/rows/tries/try-<j>/), every one a full B442 run (paper1_best_sampler sample --tries 4 runs
+                  each try to the end and saves it), after checking every (seed, try) has its record in repairs.jsonl and its
+                  picture on disk. The chosen picture is the first try whose learned (red, blue) count on its finished picture is
+                  (k, k); try 0 when none (the tie and fallback rule of the bar). Copies the chosen pictures to <run>/count-<k>/,
+                  writes picks.json (every try's learned and blob read) and summary.json (compute: all four tries are finished,
+                  so 4 times one try's evaluations, plus four learned-counter reads per case, which are not model evaluations).
+
+  sample --rule agree (P1-bn)  B442's sampler (paper1_best_sampler.best_heun, repair at step 14, hold 8, the blob counter's
+                  plan) with the repair's decision replaced, per colour, by this rule. On the 4-step look-ahead preview B442
+                  already reads, b is the blob counter's count of the colour and l the learned counter's (P1-ai), asked count k:
+                    both read too few (b < k and l < k):   paste min(k - b, k - l) copies, B442's paste (median-size blob
+                                                           object, B442's placement), the number both counters agree is missing;
+                    both read too many (b > k and l > k):  remove the min(b - k, l - k) smallest blob objects of that colour,
+                                                           B442's removal, the number both agree is extra;
+                    both read k:                           nothing;
+                    anything else (the counters disagree): nothing, logged as "skip-disagree" with b, l and what each counter
+                                                           alone would have done (add, remove or none).
+                  So no copy is pasted unless both counters read the colour as short, and an extra is removed only when the learned
+                  counter reads an extra and the blob counter agrees. When b = l for both colours the rule's edit must equal
+                  B442's plan_repair exactly; every such case is checked in the run and a mismatch stops it.
+                  The rule is put in by swapping paper1_layout_repair.plan_repair for the duration of the run (best_heun calls it
+                  through the module), so every other line of B442's sampler runs unchanged.
+  sample --rule off   the same wrapper with nothing swapped: B442 (the identity check, against paper1-p1ah-screen-b442/rows with
+                  paper1_best_sampler.py same).
+
+  read-learned    the learned counter's read of finished pictures, written in paper1_count_read's count-read.json shape (counts
+                  right from the learned counts; contact and mostly purple are pixel reads that do not depend on the counter, as
+                  in paper1_count_read.right_read), so paper1_wandb_read.py logs it unchanged.
+  table           per method, on both reads: counts right (pooled and per asked count), contact, mostly purple, and the failure
+                  types of the count misses (too few: red + blue under 2k; too many: over 2k; wrong split: total 2k but not
+                  (k, k)); repair actions per method that repairs; the learned read's outcome against each case's repair action
+                  (objection 8's table); compute per picture. Writes table.json and table.md.
+
+Outputs under /datasets/mmolefe/poe_repair_min/paper1/paper1-p1bm-*/ and paper1-p1bn-*/.
+"""
+import argparse
+import json
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import paper1_sample as ps  # noqa: E402
+import paper1_count_read as pcr  # noqa: E402
+import paper1_layout_repair as lr  # noqa: E402
+import paper1_best_sampler as pbs  # noqa: E402
+from scipy import ndimage  # noqa: E402
+
+ROOT = ps.PAPER1_ROOT
+COUNTER = ROOT / "paper1-p1ai-counter" / "counter.pt"
+TRIES_RUN = ROOT / "paper1-p1aj-screen-n4" / "rows"
+ORIGINAL_PLAN = lr.plan_repair            # B442's planner, kept before any swap
+
+
+def split_args(p):
+    p.add_argument("--counts", default="1,2,3")
+    p.add_argument("--seeds")
+    p.add_argument("--split")
+    p.add_argument("--set", choices=ps.SEED_SETS)
+    p.add_argument("--side", choices=["touching", "apart"], default="touching")
+    p.add_argument("--limit", type=int)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# P1-bn: the repair decision rule
+
+
+def wants(n, k):
+    return "add" if n < k else "remove" if n > k else "none"
+
+
+def plan_repair_agree(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra=True, learned=(0, 0)):
+    """paper1_layout_repair.plan_repair with each colour's action gated on the learned counter agreeing (module docstring).
+    learned: the learned counter's (red, blue) count of the same preview. Same placement, growth and blanking as B442."""
+    red, blue = pcr.colour_pixels(p01[None], empty01)
+    red, blue = red[0], blue[0]
+    front = (torch.as_tensor(p01) - torch.as_tensor(empty01)).abs().amax(-1).numpy() > pcr.FG
+    objs = {"red": lr.objects(red), "blue": lr.objects(blue)}
+    record = {"preview_counts": [len(objs["red"]), len(objs["blue"])], "preview_learned_counts": [int(v) for v in learned],
+              "rule": "agree", "preview_sizes": {c: sorted(int(o.sum()) for o in v) for c, v in objs.items()}, "actions": []}
+    out, edited = d_model.clone(), np.zeros((64, 64), bool)
+    occupied = ndimage.binary_dilation(front, lr.EIGHT, iterations=lr.GAP)
+    every = objs["red"] + objs["blue"]
+    target = tuple(np.mean([lr.centre_of(o) for o in every], 0)) if every else (32.0, 32.0)
+    for ci, (colour, other) in enumerate((("red", blue), ("blue", red))):
+        have = objs[colour]
+        b, lc = len(have), int(learned[ci])
+        if b < k and lc < k:
+            if not have:
+                record["actions"].append({"colour": colour, "kind": "no-template", "missing": k, "learned": lc})
+                continue
+            src = sorted(have, key=lambda o: o.sum())[len(have) // 2]
+            template = ndimage.binary_dilation(src, lr.EIGHT, iterations=lr.TEMPLATE_GROW) & front & ~other
+            for _ in range(min(k - b, k - lc)):
+                shift = lr.place(template, occupied, prior, target)
+                if shift is None:
+                    record["actions"].append({"colour": colour, "kind": "no-room"})
+                    break
+                dy, dx = shift
+                ys, xs = (torch.from_numpy(v) for v in np.nonzero(template))
+                out[:, ys + dy, xs + dx] = p_model[:, ys, xs]
+                new = np.zeros((64, 64), bool)
+                new[ys.numpy() + dy, xs.numpy() + dx] = True
+                edited |= new
+                occupied |= ndimage.binary_dilation(new, lr.EIGHT, iterations=lr.GAP)
+                cy, cx = lr.centre_of(new)
+                record["actions"].append({"colour": colour, "kind": "add", "from": [round(v, 1) for v in lr.centre_of(src)],
+                                          "to": [round(cy, 1), round(cx, 1)], "pixels": int(new.sum()), "blob": b,
+                                          "learned": lc})
+        elif b > k and lc > k and remove_extra:
+            for comp in sorted(have, key=lambda o: o.sum())[:min(b - k, lc - k)]:
+                gone = ndimage.binary_dilation(comp, lr.EIGHT, iterations=lr.REMOVE_GROW) & ~other
+                ys, xs = (torch.from_numpy(v) for v in np.nonzero(gone))
+                out[:, ys, xs] = empty_model[:, ys, xs]
+                edited |= gone
+                record["actions"].append({"colour": colour, "kind": "remove", "at": [round(v, 1) for v in lr.centre_of(comp)],
+                                          "pixels": int(comp.sum()), "blob": b, "learned": lc})
+        elif b != k or lc != k:
+            record["actions"].append({"colour": colour, "kind": "skip-disagree", "blob": b, "learned": lc,
+                                      "blob_wants": wants(b, k), "learned_wants": wants(lc, k)})
+    record["repaired"] = bool(edited.any())
+    return out, edited, record
+
+
+class AgreeRule:
+    """The swap for paper1_layout_repair.plan_repair: reads the preview with the learned counter, applies plan_repair_agree, and
+    checks it against B442's plan wherever the two counters read the same counts for both colours."""
+
+    def __init__(self, counter):
+        self.counter = counter
+        self.checked = self.mismatched = 0
+
+    def __call__(self, p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra=True):
+        rc, bc = self.counter.counts(np.asarray(p01)[None])
+        learned = (rc[0], bc[0])
+        out, edited, rec = plan_repair_agree(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra, learned)
+        if tuple(rec["preview_counts"]) == learned:
+            o2, e2, r2 = ORIGINAL_PLAN(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra)
+            self.checked += 1
+            if not (torch.equal(out, o2) and np.array_equal(edited, e2)):
+                self.mismatched += 1
+                raise SystemExit(f"agreement rule differs from B442's plan where both counters read {learned} (k={k})")
+        return out, edited, rec
+
+
+def cmd_sample(args, rest):
+    base = pbs.build_parser().parse_args(["sample", "--run", args.run, "--root", args.root] + rest)
+    if base.tries != 1 or base.counter != "blob" or pbs.parse_steps(base.repair_steps) != [14] or base.hold != 8:
+        raise SystemExit("P1-bn is single try, blob counter as the base, repair at step 14 held 8 (B442); leave those at their defaults")
+    rule = None
+    if args.rule == "agree":
+        rule = AgreeRule(pbs.LearnedCounter(args.counter_checkpoint))
+        lr.plan_repair = rule
+    try:
+        pbs.cmd_sample(base)
+    finally:
+        lr.plan_repair = ORIGINAL_PLAN
+    folder = Path(args.root) / args.run
+    s = json.loads((folder / "summary.json").read_text())
+    s.update({"wrapper": "paper1_improved_sampler.py sample", "rule": args.rule,
+              "rule_text": None if rule is None else "per colour: paste min(k-b, k-l) copies only when both counters read too few; "
+                                                         "remove the min(b-k, l-k) smallest blob objects only when both read too many; "
+                                                         "otherwise nothing (skip-disagree)",
+              "rule_counter_checkpoint": None if rule is None else args.counter_checkpoint,
+              "rule_counter_threshold": None if rule is None else rule.counter.thr,
+              "rule_checked_against_b442_plan": None if rule is None else {"cases": rule.checked, "mismatched": rule.mismatched}})
+    (folder / "summary.json").write_text(json.dumps(s, indent=1) + "\n")
+    print(json.dumps({k: s[k] for k in ("rule", "actions", "repaired_tries", "evaluations_per_picture", "seconds_per_picture",
+                                        "rule_checked_against_b442_plan")}), flush=True)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# P1-bm: best of 4 picked by the learned counter on the finished picture
+
+
+def cmd_pick_finished(args):
+    begin = time.time()
+    folder = ps.run_dir(args)
+    src = Path(args.tries_run)
+    tsum = json.loads((src / "summary.json").read_text())
+    tries = tsum["tries"]
+    if tries != args.tries:
+        raise SystemExit(f"{src} drew {tries} tries, not {args.tries}")
+    recs = {}
+    for line in (src / "repairs.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        recs[(r["count"], r["base_seed"], r["try"])] = r
+    counter = pbs.LearnedCounter(args.counter_checkpoint)
+    empty01 = ps.load_mean_empty(args.mean_empty)
+    picks, hist, evals, cases, finished = [], {str(j): 0 for j in range(tries)}, 0.0, 0, {}
+    for k in ps.parse_counts(args.counts):
+        seeds = ps.seeds_for(args, k)
+        missing = [(s, j) for s in seeds for j in range(tries)
+                   if (k, s, j) not in recs or not (src / "tries" / f"try-{j}" / f"count-{k}" / f"{s + pbs.TRY_OFFSET * j:06d}.png").exists()]
+        if missing:
+            raise SystemExit(f"count {k}: {len(missing)} tries without a record or a finished picture, first {missing[:3]}")
+        finished[f"count-{k}"] = {"cases": len(seeds), "tries_finished": len(seeds) * tries}
+        reads = []
+        for j in range(tries):
+            pics = ps.load_pictures(src / "tries" / f"try-{j}" / f"count-{k}", [s + pbs.TRY_OFFSET * j for s in seeds])
+            lrc, lbc = counter.counts(pics.numpy())
+            brc, bbc = pcr.count_objects(pics, empty01)
+            reads.append({"learned": list(zip(lrc, lbc)), "blob": list(zip(brc, bbc))})
+        out = folder / f"count-{k}"
+        out.mkdir(parents=True, exist_ok=True)
+        for m, s in enumerate(seeds):
+            j = next((j for j in range(tries) if tuple(reads[j]["learned"][m]) == (k, k)), 0)
+            shutil.copyfile(src / "tries" / f"try-{j}" / f"count-{k}" / f"{s + pbs.TRY_OFFSET * j:06d}.png", out / f"{s:06d}.png")
+            hist[str(j)] += 1
+            picks.append({"seed": int(s), "count": k, "counter": "learned-finished", "try": j,
+                          "learned": [list(map(int, reads[t]["learned"][m])) for t in range(tries)],
+                          "blob": [list(map(int, reads[t]["blob"][m])) for t in range(tries)]})
+            evals += sum(recs[(k, s, t)]["evaluations"] for t in range(tries))
+            cases += 1
+    (folder / "picks.json").write_text(json.dumps(picks) + "\n")
+    seconds = time.time() - begin
+    per = evals / max(1, cases)
+    summary = {"stage": "p1bm-pick-finished", "tries_run": str(src), "tries": tries, "try_offset": pbs.TRY_OFFSET,
+               "pick_rule": "first try whose learned-counter (red, blue) count on the finished picture is (k, k); try 0 when none",
+               "counter_checkpoint": counter.path, "counter_threshold": counter.thr, "every_try_finished": finished,
+               "pick_try_histogram": hist, "cases": cases,
+               "evaluations_per_picture": round(per, 3), "evaluations_per_try_mean": tsum["evaluations_per_try_mean"],
+               "expert_calls_per_picture": round(per * lr.EXPERT_CALLS_PER_EVAL, 2),
+               "delta_calls_per_picture": round(per * lr.DELTA_CALLS_PER_EVAL, 2),
+               "counter_reads_per_picture": tries,
+               "sampling_seconds_per_picture_of_tries_run": tsum["seconds_per_picture"], "tries_run_device": tsum["device"],
+               "pick_seconds_per_picture": round(seconds / max(1, cases), 4), "pick_device": ps.device_name(),
+               "seed_choice": {"split": args.split, "set": args.set, "side": args.side, "limit": args.limit}}
+    (folder / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+    print(json.dumps(summary, indent=1), flush=True)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# The learned counter's read of finished pictures
+
+
+def cmd_read_learned(args):
+    folder = ps.run_dir(args)
+    counter = pbs.LearnedCounter(args.counter_checkpoint)
+    empty = ps.load_mean_empty(args.mean_empty)
+    path = folder / "count-read.json"
+    result = json.loads(path.read_text()) if path.exists() else {}
+    counts = ps.parse_counts(args.counts)
+    overlaps = {k: pcr.lone_overlap(k, ps.seeds_for(args, k), empty) for k in counts}
+    for name in args.folders.split(","):
+        src = Path(name)
+        per, pooled = {}, []
+        for k in counts:
+            seeds = ps.seeds_for(args, k)
+            images = ps.load_pictures(src / f"count-{k}", seeds)
+            rc, bc = counter.counts(images.numpy())
+            rows = [{"seed": s, **r} for s, r in zip(seeds, pcr.right_read(images, empty, k, rc, bc, overlaps[k]))]
+            per[f"count-{k}"] = pcr.summary(rows) | {"per_seed": rows}
+            pooled += rows
+        result[name] = {"pictures": str(src), "settings": {"counter": "learned", "checkpoint": counter.path, "threshold": counter.thr},
+                        "seed_choice": {"split": args.split, "set": args.set, "side": args.side, "limit": args.limit},
+                        "pooled": pcr.summary(pooled), "per_count": per}
+        print(json.dumps({name: result[name]["pooled"]}), flush=True)
+    path.write_text(json.dumps(result, indent=1) + "\n")
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# The comparison table
+
+
+def failure(r, k):
+    if r["counts_right"]:
+        return "right"
+    total = r["red_count"] + r["blue_count"]
+    return "too few" if total < 2 * k else "too many" if total > 2 * k else "wrong split"
+
+
+def rows_by_case(entry):
+    return {(int(c.split("-")[1]), r["seed"]): r for c, b in entry["per_count"].items() for r in b["per_seed"]}
+
+
+def action_of(rec):
+    kinds = {a["kind"] for rep in rec.get("repairs", [rec]) for a in rep.get("actions", [])}
+    if "add" in kinds and rec.get("repaired"):
+        return "added a copy"
+    if "remove" in kinds and rec.get("repaired"):
+        return "removed an object"
+    if "skip-disagree" in kinds:
+        return "skipped for disagreement"
+    return "no repair"
+
+
+def cmd_table(args):
+    folder = ps.run_dir(args)
+    reads = {"blob": json.loads(Path(args.blob_read).read_text()), "learned": json.loads(Path(args.learned_read).read_text())}
+    methods = [m.split("=", 1) for m in args.methods.split(";")]
+    out = {"reads": {"blob": args.blob_read, "learned": args.learned_read}, "methods": {}}
+    for name, pics in methods:
+        m = {"pictures": pics}
+        for which, rd in reads.items():
+            cases = rows_by_case(rd[pics])
+            fails = {"too few": 0, "too many": 0, "wrong split": 0}
+            per = {}
+            for (k, s), r in cases.items():
+                f = failure(r, k)
+                if f != "right":
+                    fails[f] += 1
+                per.setdefault(k, {"cases": 0, "counts_right": 0})
+                per[k]["cases"] += 1
+                per[k]["counts_right"] += int(r["counts_right"])
+            m[which] = {**rd[pics]["pooled"], "failures": fails, "per_count": {str(k): v for k, v in sorted(per.items())}}
+        sp = Path(pics) / "summary.json"
+        if sp.exists():
+            s = json.loads(sp.read_text())
+            m["compute"] = {key: s.get(key) for key in ("evaluations_per_picture", "expert_calls_per_picture", "delta_calls_per_picture",
+                                                         "seconds_per_picture", "sampling_seconds_per_picture_of_tries_run",
+                                                         "pick_seconds_per_picture", "device", "tries_run_device", "tries")}
+        rp = Path(pics) / "repairs.jsonl"
+        if rp.exists() and sp.exists() and json.loads(sp.read_text()).get("tries", 1) == 1:
+            recs = {(r["count"], r["seed"]): r for r in map(json.loads, rp.read_text().splitlines())}
+            kinds, joint, colour_skips = {}, {}, {}
+            learned_rows = rows_by_case(reads["learned"][pics])
+            for key, r in recs.items():
+                for rep in r.get("repairs", []):
+                    for a in rep.get("actions", []):
+                        kinds[a["kind"]] = kinds.get(a["kind"], 0) + 1
+                        if a["kind"] == "skip-disagree":
+                            pair = f"blob {a['blob_wants']}, learned {a['learned_wants']}"
+                            colour_skips[pair] = colour_skips.get(pair, 0) + 1
+                act = action_of(r)
+                lr_row = learned_rows.get(key)
+                outcome = failure(lr_row, key[0]) if lr_row else "unread"
+                joint.setdefault(act, {}).setdefault(outcome, 0)
+                joint[act][outcome] += 1
+            m["repairs"] = {"cases": len(recs), "cases_repaired": sum(bool(r["repaired"]) for r in recs.values()),
+                            "action_counts_per_colour": kinds, "skips_by_what_each_counter_wanted": colour_skips,
+                            "case_action_against_learned_outcome": joint}
+        out["methods"][name] = m
+    (folder / "table.json").write_text(json.dumps(out, indent=1) + "\n")
+    lines = ["| method | counts right, blob | counts right, learned | contact | mostly purple | per count 1/2/3, learned | "
+             "too many / too few / wrong split, learned | too many / too few / wrong split, blob | evaluations per picture |", "|---|" + "---:|" * 8]
+    for name, m in out["methods"].items():
+        b, lrn = m["blob"], m["learned"]
+        pc = "/".join(str(v["counts_right"]) for v in lrn["per_count"].values())
+        fl, fb = lrn["failures"], b["failures"]
+        ev = (m.get("compute") or {}).get("evaluations_per_picture")
+        lines.append(f"| {name} | {b['counts_right']} | {lrn['counts_right']} | {b['contact']} | {b['mostly_purple']} | {pc} | "
+                     f"{fl['too many']} / {fl['too few']} / {fl['wrong split']} | {fb['too many']} / {fb['too few']} / "
+                     f"{fb['wrong split']} | {ev} |")
+    for name, m in out["methods"].items():
+        if "repairs" in m:
+            rp = m["repairs"]
+            lines += ["", f"**{name}: repair actions** (cases {rp['cases']}, repaired {rp['cases_repaired']}); per colour: "
+                      + ", ".join(f"{k} {v}" for k, v in sorted(rp["action_counts_per_colour"].items())), "",
+                      "| case action | right | too many | too few | wrong split |", "|---|---:|---:|---:|---:|"]
+            for act, o in sorted(rp["case_action_against_learned_outcome"].items()):
+                lines.append(f"| {act} | {o.get('right', 0)} | {o.get('too many', 0)} | {o.get('too few', 0)} | {o.get('wrong split', 0)} |")
+            if rp["skips_by_what_each_counter_wanted"]:
+                lines += ["", "Skipped colours by what each counter alone wanted: " + ", ".join(
+                    f"{k}: {v}" for k, v in sorted(rp["skips_by_what_each_counter_wanted"].items()))]
+    (folder / "table.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines), flush=True)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    sub = ap.add_subparsers(dest="stage", required=True)
+    p = sub.add_parser("sample", help="B442's sampler with --rule off (identity) or agree (P1-bn); other flags go to "
+                                      "paper1_best_sampler.py sample")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--rule", choices=["off", "agree"], required=True)
+    p.add_argument("--counter-checkpoint", default=str(COUNTER))
+    p = sub.add_parser("pick-finished")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--tries-run", default=str(TRIES_RUN))
+    p.add_argument("--tries", type=int, default=4)
+    p.add_argument("--counter-checkpoint", default=str(COUNTER))
+    p.add_argument("--mean-empty", default=str(pcr.MEAN_EMPTY))
+    split_args(p)
+    p = sub.add_parser("read-learned")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--folders", required=True, help="comma-separated absolute picture folders holding count-<k>/<seed:06d>.png")
+    p.add_argument("--counter-checkpoint", default=str(COUNTER))
+    p.add_argument("--mean-empty", default=str(pcr.MEAN_EMPTY))
+    split_args(p)
+    p = sub.add_parser("table")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--blob-read", required=True)
+    p.add_argument("--learned-read", required=True)
+    p.add_argument("--methods", required=True, help="'name=absolute folder;name=folder;...', folders as keyed in both reads")
+    args, rest = ap.parse_known_args(argv)
+    if args.stage == "sample":
+        cmd_sample(args, rest)
+        return
+    if rest:
+        ap.error(f"unrecognised arguments: {' '.join(rest)}")
+    {"pick-finished": cmd_pick_finished, "read-learned": cmd_read_learned, "table": cmd_table}[args.stage](args)
+
+
+if __name__ == "__main__":
+    main()
