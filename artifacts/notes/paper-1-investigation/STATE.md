@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-03: blind fairness sheet: the contact lead over the joint model holds at training seed 0 (p at most 1.2e-4 at every N) but not at seeds 1 and 2 against best of 2 to 5 (p 0.21 to 0.80); counts: joint model better from best of 2. Reviewer agents cannot see purple blends (12 of 40, 0 of 23), so blind purple figures are withdrawn. E-02 succeeds: 38 of 51 extras are the pasted copy. F-02 success on counts (seed mean 436).
+
 - 2026-12-03: E-04 blind mechanism labels inconclusive (top share 0.35 and 0.32; losses mixed between extra object, faint object, fragmentation and merge).
 
 - 2026-12-03: P1-bp fails our bar on counts (the joint model alone, chosen lambda 1.0, 382 against Method A's 351, p 0.0275) and confirms contact (572 against 522, p 4.9e-7). Paper 1 claims contact, not counts.
