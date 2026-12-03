@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-03: G-04 protocol written (M needs the reserved G-05 training, waits for the owner); A-03 fails (sampling-gap spread is not concentrated on contact, ratio about 1); E-04 counter proxies: over-generation is 0.74 of the best version's losses; A-04 unblocked by re-rendering masks from scene files.
+
 - 2026-12-03: F-06 passes (contact lead 0.09 to 0.14 on unfiltered seeds). F-05: the tuned rival gains +53 counts on tuning, 454 against 389 on the 626 (learned counter); every rival comparison from here includes the tuned setting and the same learned-counter pick (P1-bv). F-09's primary statistic is undefined (positive control below the paste floor). F-02/F-04/F-08 blind sheet: 26 reviewer lists launched in two waves.
 
 - 2026-12-03: P1-bj (b) fails (174 against best of 8's 363), P1-bk fails (+13 against +20), P1-bl flagged by a tiny margin (0.06 grey levels per pair, no objects). Every particle run collapses to one ancestor by step 18 to 19; plain-sum contact stays 0. The particle route is closed on CLEVR.
