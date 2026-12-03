@@ -24,14 +24,15 @@ Read this first when resuming. Each line says where the evidence is.
   0% (text, equations, numbers). Verdict: go ahead after the corrections. Note: its H2 (the P1-bg
   toy at v = 2s as a ready nonzero-gap control) is doubtful, since that gap measures a dimmed product,
   not sampling; the maths agent's dedicated toys are the control.
+- Mathematical investigation (`03-mathematical-investigation.md`, commit 01d0e963): 20 MATH items; the
+  CLEVR product is near-singular (P1-bj collapses to one particle: best of 8, not a product sample);
+  the FK pick is biased (fix sent); exact product sampling can only merge objects, so over-generation
+  comes from the sampling gap, the correction or repair.
 - P1-bh: the experts are not the count bottleneck (learned counter: alone 569 of 626, composed 394).
 
 ## Running (agents)
 
 - Coverage register corrections from the audit (the extractor applies AUD-001 to 005, history fixes H1 to H11, three row fixes).
-- Mathematical investigation (`03-mathematical-investigation.md`), told to cover DOC-041, 045, 053,
-  055, 073, 076, 091, 181 explicitly (product existence on CLEVR, the expert-only diagnostic, the
-  known-nonzero-gap toy).
 - Outside adversarial review by the prep session (`artifacts/decks/paper-1-supervisor-prep/review/`).
 
 ## Experiments already running before this programme (recorded on supervisor.md)
