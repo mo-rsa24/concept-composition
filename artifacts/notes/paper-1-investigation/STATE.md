@@ -30,9 +30,15 @@ Read this first when resuming. Each line says where the evidence is.
   comes from the sampling gap, the correction or repair.
 - P1-bh: the experts are not the count bottleneck (learned counter: alone 569 of 626, composed 394).
 
+- Master register drafted (`05-master-experiment-register.DRAFT.*`, 64 experiments; `06-confound-matrix.DRAFT.md`, 48 confounds; `07-dependency-map.DRAFT.mmd`; commit 85829943, before any of its results). Spot-checked by the supervisor; sent to the prep session for its outside review.
+- Progress map: `08-progress-map.png`.
+
 ## Running (agents)
 
 - Coverage register corrections from the audit (the extractor applies AUD-001 to 005, history fixes H1 to H11, three row fixes).
+- 🔬 cheap analyses EXP-G-04 (protocol), A-04, E-02, E-04, A-03 (CPU and batch-partition sampling).
+- ⚖️ fairness checks EXP-F-02, F-04, F-05, F-06, F-08, F-09 (batch-partition sampling; blind sheets built, reviewers launched by the supervisor; F-08 includes the owner's 100 hand calls).
+- 🧬 asked for P1-bi's status (no training job found).
 - Outside adversarial review by the prep session (`artifacts/decks/paper-1-supervisor-prep/review/`).
 
 ## Experiments already running before this programme (recorded on supervisor.md)
@@ -59,7 +65,12 @@ programme without a recorded reason.
   launches until that review has been reconciled; CPU toys and sampling-only checks may run. The
   prep session is told the paths of `05` and the roadmap as soon as they are committed.
 
-## Next steps
+## Next steps (updated)
+
+- Launch reviewer agents for the blind sheets the builders produce (E-02, F-02, F-04, F-08).
+- Reconcile the prep session's review into the register, then ask the owner to approve the needs-approval rows (16 rows, about 806 GPU-hours; the minimum joint set EXP-G-05 about 230).
+
+## Earlier next steps
 
 1. When the five agents report: launch the independent coverage audit; reconcile into `05` to `10`.
 2. Start the highest-value experiments that need no new approval (CPU toys, sampling-only runs on the
