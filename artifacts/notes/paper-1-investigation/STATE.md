@@ -36,6 +36,11 @@ programme without a recorded reason.
 
 - 2026-12-03: the programme starts with extraction, reconciliation and independent checks, not with
   the PDF's final recommendations, per the owner's instruction.
+- 2026-12-03: the owner asked the prep session ("🎓 PhD: Supervisor prep, Paper 1") for a second,
+  external adversarial review of the programme, written to
+  `artifacts/decks/paper-1-supervisor-prep/review/`. No new substantial run from this programme
+  launches until that review has been reconciled; CPU toys and sampling-only checks may run. The
+  prep session is told the paths of `05` and the roadmap as soon as they are committed.
 
 ## Next steps
 
