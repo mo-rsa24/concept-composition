@@ -57,6 +57,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-03: the owner: our method's performance comes first now; rival trainings later; the cancelled bigger-experts set is deferred to be relaunched on the improved recipe. Improvements P1-bm (learned-counter pick), P1-bn (repair trusting the learned counter, with removal) and P1-bo (input-perturbation training) registered on supervisor.md and started.
+
 - 2026-12-03: the owner chose to cancel the bigger-experts set of the staged big run (31 pending jobs and a waiter); the experts' own read and all current-expert runs kept. Freed bigbatch places go to the register's approved rows.
 
 - 2026-12-03: the programme starts with extraction, reconciliation and independent checks, not with
