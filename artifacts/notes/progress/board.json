@@ -4,13 +4,14 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1: best 514 blind; experiment map drawn 3 Dec (paper1-experiment-map-3-dec.png); seeds 1 and 2 owe a blind count",
+    "Paper 1: best 514 blind; reopened: count adapters inside the best version and retrained (longer, cleaner data, high noise only), the two-count mixed read; exact toy split on coloured shapes (CPU)",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner",
     "Wider Paper 1 (plan written, step 79, not started): Colored MNIST against DCFM, then two-digit MNIST, squares and circles, X-ray (cardiomegaly with effusion); starts after the CLEVR core freezes",
     "Supervisor prep built: artifacts/decks/paper-1-supervisor-prep/ (brief, 18 likely questions, 19 figures); Paper 1 is a neighbour of DCFM, not an extension",
-    "Big run: stage 0 read (counts rise to 3,000 scenes then flat, contact keeps rising; best of 8 +15, short of +20); bigger experts training (read ~17:00 UTC); combined recipe and curve training"
+    "Big run: stage 0 read (counts rise to 3,000 scenes then flat, contact keeps rising; best of 8 +15, short of +20); bigger experts training (read ~17:00 UTC); combined recipe and curve training",
+    "Minimum joint set (planned, not started): 50 to 1,000 touching scenes, correction against a joint model at each size; waits for bigbatch"
   ],
   "detours_join": "P2",
   "steps": [
