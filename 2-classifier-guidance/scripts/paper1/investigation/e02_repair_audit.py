@@ -32,7 +32,7 @@ Subcommands (outputs under /datasets/mmolefe/poe_repair_min/paper1/paper1-exp-e0
           there), size and shadow fit of the pastes. read.json. The verdict against the row's thresholds is the supervisor's.
 
   python e02_repair_audit.py join
-  python e02_repair_audit.py regen --count 2 --run paper1-exp-e02-repair-audit/regen
+  python e02_repair_audit.py regen --count 2 --run paper1-exp-e02-repair-audit/regen/c2
   python e02_repair_audit.py build
 """
 import argparse
@@ -260,7 +260,7 @@ def cmd_build(args):
                       "panels": [f"{rep}-before.png", f"{rep}-preview.png", f"{rep}-edited.png", r["final"]]})
     for r in data["no_repair_drawn"]["cases"]:
         k, s = r["count"], r["seed"]
-        v = regen / "views" / f"count-{k}" / f"{s:06d}"
+        v = regen / f"c{k}" / "views" / f"count-{k}" / f"{s:06d}"
         items.append({"row": ROW_NONE, "seed": s, "count": k, "side": "touching", "path": r["final"],
                       "panels": [f"{v}-before.png", f"{v}-preview.png", f"{v}-before.png", r["final"]]})
     missing = [p for it in items for p in it["panels"] if not Path(p).is_file()]
@@ -345,7 +345,7 @@ def main(argv=None):
     sub.add_parser("join")
     p = sub.add_parser("regen")
     p.add_argument("--count", type=int, required=True)
-    p.add_argument("--run", required=True, help="paper1-exp-e02-repair-audit/regen (paper1_gpu.sbatch checks --run)")
+    p.add_argument("--run", required=True, help="paper1-exp-e02-repair-audit/regen/c<k> (paper1_gpu.sbatch checks --run)")
     p = sub.add_parser("build")
     p.add_argument("--shuffle-seed", type=int, default=SHUFFLE_SEED)
     sub.add_parser("read")
