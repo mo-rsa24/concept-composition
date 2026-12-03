@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-03: P1-bj (b) fails (174 against best of 8's 363), P1-bk fails (+13 against +20), P1-bl flagged by a tiny margin (0.06 grey levels per pair, no objects). Every particle run collapses to one ancestor by step 18 to 19; plain-sum contact stays 0. The particle route is closed on CLEVR.
+
 - 2026-12-03: P1-bt passes blind: learned-counter pick of 4 tries, 585 of 626 both counts right (blob pick 514; 86 fixed, 16 broken, p 4.6e-13); all three 541 against 472. New best version: B442, best of 4, learned-counter pick.
 
 - 2026-12-03: blind count P1-br sides with the learned counter (0.94 exact agreement against the blob counter's 0.79); the blob counter is retired as a scorer for new bars; the learned-counter pick reads 365 of 384 blind against 316 for the blob pick at the same 4 tries. P1-bt (learned re-pick on the 626) and P1-bs (removal at step 18) registered and started.
