@@ -18,6 +18,11 @@
 #                            repair) on the 626 for N = 1 to 5 into paper1-p1bv-joint-learned-pick/; best of 1 against F-04's try 0;
 #                            the learned counter's read (blob as a labelled extra) of each N beside P1-bt, B442's 626 and EXP-F-05's
 #                            tuned rival (single try, final/ema0.100-0001003-g2.0-r10); the table
+#   bash launch_p1bm_p1bn.sh bw               P1-bw: B442's sampler with 4 tries (P1-aj's) using the seed-1 and seed-2 centre-head
+#                            corrections (paper1-p1am-centre-s<s>/interaction.pt) on the 626, one batch job per seed and count into
+#                            paper1-p1bw-seeds-best4/s<s>/c<k>/; then one job: try 0 against paper1-p1am-centre-s<s>-repair-c<k>/rows,
+#                            the P1-bt pick per seed, the learned read (blob a labelled extra) beside P1-bt (seed 0) and the joint
+#                            model's same-pick best of 4 (P1-bv), the table, and one-sided exact McNemar on pixel contact
 #   bash launch_p1bm_p1bn.sh bs               P1-bs, one batch job into paper1-p1bs-screen/: the rule off and a pixel comparison
 #                            against B442's screen rows, then removal at step 18 on the 384 tuning cases; both counters' reads of
 #                            B442, P1-bn and P1-bs; the table; W&B
@@ -152,6 +157,36 @@ $PY $HERE/$F table --run $R/table --blob-read $P/$R/read-blob-extra/count-read.j
   --methods "B442 (626)=$B6;P1-bt, B442 best of 4, learned pick=$BT;joint model with repair, learned pick, best of 1=${J}-1;best of 2=${J}-2;best of 3=${J}-3;best of 4=${J}-4;best of 5=${J}-5;tuned joint model (EXP-F-05), single try=$F5"
 log "P1-bv done ($R)"
   ;;
+bw)
+R=paper1-p1bw-seeds-best4
+EVAL="--split $SPLIT --set evaluation --side touching"
+BT=$P/paper1-p1bt-learned-pick-626/rows
+JB4=$P/paper1-p1bv-joint-learned-pick/best-of-4
+for f in $P/paper1-p1am-centre-s1/interaction.pt $P/paper1-p1am-centre-s2/interaction.pt $BT/count-3 $JB4/count-3; do
+  [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }; done
+IDS=""
+for sd in 1 2; do for k in 1 2 3; do
+  id=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R-s$sd-c$k $S $R \
+    paper1_best_sampler.py sample --run $R/s$sd/c$k --checkpoint $P/paper1-p1am-centre-s$sd/interaction.pt $EVAL --counts $k --tries 4)
+  IDS="$IDS:$id"; log "P1-bw seed $sd count $k: $id ($R/s$sd/c$k)"
+done; done
+CHAIN=""
+for sd in 1 2; do for k in 1 2 3; do
+  CHAIN="$CHAIN + paper1_best_sampler.py same --a $P/$R/s$sd/c$k/tries/try-0 --b $P/paper1-p1am-centre-s$sd-repair-c$k/rows --counts $k --run $R/s$sd/try0-same-c$k"
+done; done
+for sd in 1 2; do
+  CHAIN="$CHAIN + $F pick-finished --run $R/s$sd/rows --tries-run $P/$R/s$sd/c{k} --tries 4 $EVAL --counts 1,2,3"
+done
+S1=$P/$R/s1/rows; S2=$P/$R/s2/rows
+rd=$(sbatch --parsable $BATCH --time=01:00:00 --dependency=afterok$IDS --job-name=$R-read $S $R \
+  ${CHAIN# + } \
+  + $F read-learned --run $R/read-learned --folders $BT,$S1,$S2,$JB4 $EVAL --counts 1,2,3 \
+  + paper1_count_read.py read --run $R/read-blob-extra --folders $BT,$S1,$S2,$JB4 $EVAL --counts 1,2,3 \
+  + $F table --run $R/table --blob-read $P/$R/read-blob-extra/count-read.json --learned-read $P/$R/read-learned/count-read.json \
+      --methods "P1-bt, seed 0, best of 4, learned pick=$BT;seed 1, best of 4, learned pick=$S1;seed 2, best of 4, learned pick=$S2;joint model with repair, best of 4, learned pick (P1-bv)=$JB4" \
+  + $F paired --run $R/paired-contact --read $P/$R/read-learned/count-read.json --a $BT,$S1,$S2 --b $JB4 --field contact)
+log "P1-bw checks, picks, reads, table and McNemar: $rd ($R), after$IDS"
+  ;;
 bs)
 R=paper1-p1bs-screen
 BS=$P/$R/rows
@@ -176,5 +211,5 @@ bs=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R $S $R \
       --notes "The blob counter's read of P1-bs, a labelled extra ($NB); the blob counter is retired as a scorer." --tags P1-bs,screen,blob-read-extra)
 log "P1-bs identity, screen, reads, table and W&B: $bs ($R)"
   ;;
-*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id> | bt | bv | bs"; exit 2 ;;
+*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id> | bt | bv | bw | bs"; exit 2 ;;
 esac

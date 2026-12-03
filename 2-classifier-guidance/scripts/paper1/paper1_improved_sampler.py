@@ -53,6 +53,7 @@ changes neither.
   read-learned    the learned counter's read of finished pictures, written in paper1_count_read's count-read.json shape (counts
                   right from the learned counts; contact and mostly purple are pixel reads that do not depend on the counter, as
                   in paper1_count_read.right_read), so paper1_wandb_read.py logs it unchanged.
+  paired          one-sided exact McNemar on a per-case field (pixel contact by default) of a read, each folder against one (P1-bw).
   table           per method, on both reads: counts right (pooled and per asked count), contact, mostly purple, and the failure
                   types of the count misses (too few: red + blue under 2k; too many: over 2k; wrong split: total 2k but not
                   (k, k)); repair actions per method that repairs; the learned read's outcome against each case's repair action
@@ -578,6 +579,28 @@ def cmd_table(args):
     print("\n".join(lines), flush=True)
 
 
+def cmd_paired(args):
+    """One-sided exact McNemar on one per-case field (contact by default) of a count-read.json: each --a folder against --b on
+    the cases both hold. b = cases where A holds and B does not, c = the reverse; p = P(X >= b) for X ~ Binomial(b + c, 1/2),
+    the test that A is better. Writes <run>/paired.json and prints it."""
+    from scipy.stats import binomtest
+    folder = ps.run_dir(args)
+    read = json.loads(Path(args.read).read_text())
+    ref = rows_by_case(read[args.b])
+    out = {"read": args.read, "field": args.field, "b": args.b, "test": "one-sided exact McNemar, A better than B", "rows": {}}
+    for a in args.a.split(","):
+        mine = rows_by_case(read[a])
+        shared = sorted(set(mine) & set(ref))
+        b = sum(1 for key in shared if mine[key][args.field] and not ref[key][args.field])
+        c = sum(1 for key in shared if ref[key][args.field] and not mine[key][args.field])
+        p = binomtest(b, b + c, 0.5, alternative="greater").pvalue if b + c else 1.0
+        out["rows"][a] = {"cases": len(shared), "a_total": sum(bool(mine[key][args.field]) for key in shared),
+                          "b_total": sum(bool(ref[key][args.field]) for key in shared), "a_only": b, "b_only": c,
+                          "p_one_sided": float(p)}
+    (folder / "paired.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out, indent=1), flush=True)
+
+
 # ---------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -620,13 +643,20 @@ def main(argv=None):
     p.add_argument("--blob-read", required=True)
     p.add_argument("--learned-read", required=True)
     p.add_argument("--methods", required=True, help="'name=absolute folder;name=folder;...', folders as keyed in both reads")
+    p = sub.add_parser("paired")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--read", required=True, help="a count-read.json")
+    p.add_argument("--a", required=True, help="comma-separated folders (keys of the read) to test")
+    p.add_argument("--b", required=True, help="the folder each is tested against")
+    p.add_argument("--field", default="contact")
     args, rest = ap.parse_known_args(argv)
     if args.stage == "sample":
         cmd_sample(args, rest)
         return
     if rest:
         ap.error(f"unrecognised arguments: {' '.join(rest)}")
-    {"pick-finished": cmd_pick_finished, "pick-saved": cmd_pick_saved, "read-learned": cmd_read_learned, "table": cmd_table}[args.stage](args)
+    {"pick-finished": cmd_pick_finished, "pick-saved": cmd_pick_saved, "read-learned": cmd_read_learned, "table": cmd_table, "paired": cmd_paired}[args.stage](args)
 
 
 if __name__ == "__main__":
