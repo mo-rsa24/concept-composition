@@ -84,14 +84,22 @@ is not yet known.
 |---|---|---|---|---|---|
 | Plain sum, and every training-free method tried | 0 | 0 to 68 | 0 | 1 | automatic |
 | Method A (the correction, twice per step) | 354 | 572 (automatic) | | 1 | blind |
-| Joint model on the same data | 311 | 522 | | about 1 | automatic |
-| Joint model + our layout repair | 407 | 511 | 340 | about 1.1 | blind |
+| Joint model on the same data | 311 | 522 | | about 0.2 (66.5 network calls per picture) | automatic |
+| Joint model + our layout repair | 407 | 511 | 340 | about 0.2 | blind |
 | Correction + object-centre head + layout repair ("best version") | **442** | 562 | 407 | 1.06 | blind |
 | Method A, best of 4 tries | 474 | 578 | 433 | 4 | blind |
 | **Best version, best of 4 tries** | **514** | 569 | **472** | 4.2 | blind |
 
-- **The best version beats the joint model given the same repair,** on counts (442 against 407,
-  p 0.009) and on contact (562 against 511, p 0.000002), one-sided exact McNemar tests.
+- **The best version beats the joint model given the same repair on contact** (562 against 511,
+  p 0.000002, one-sided exact McNemar), and the contact lead holds for every correction variant and
+  every training seed. **The counts lead is not robust:** 442 against 407 (p 0.009) depends on the
+  object-centre head, which learns from renderer object masks the joint model never saw (Method A
+  with repair against the joint model with repair is 405 against 407 blind), and on the first of
+  three training seeds (433, 430 and 384 automatic with repair, mean 416, against the joint model's
+  421 automatic).
+- **Compute is not matched.** The joint model is one network per step: 66.5 network calls per
+  picture against the best version's 332.6 (0.169 against 0.766 seconds per picture on the same
+  RTX 3090), so at the best version's single-try cost the joint model could take best of 4 or 5.
 - **At equal compute our method leads:** best version with 4 tries 514 against Method A with 4 tries
   474 (p 0.0017). But Method A with 4 tries beats the best version with 1 try (474 against 442,
   p 0.014), so compute must be reported beside every count.
