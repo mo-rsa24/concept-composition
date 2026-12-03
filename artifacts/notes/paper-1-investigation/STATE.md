@@ -8,15 +8,25 @@ Read this first when resuming. Each line says where the evidence is.
 - The 49-page deep dive copied into `sources/`, its text extracted with page markers and every page
   rendered as an image.
 
-## Running (agents, started 2026-12-03)
+- Coverage register: 469 items from all 49 pages, every page image checked (`01-document-coverage.*`,
+  commit e58b5739). Provisional dispositions: 370 accept, 67 merge, 17 investigate further, 12 defer,
+  3 modify; 271 new to the project, 144 partly done, 53 done.
+- History register: 133 experiments by mechanism (`04-history-reconciliation.*`, commit ad2dda07);
+  it found three unrecorded fails (P1-l, P1-az, P1-be) and a bar moved after its result (P1-m, P1-n,
+  now exploratory); recorded on supervisor.md.
+- Adversarial review (`adversarial-review.md`, commit a9404954): the contact lead survives; the counts
+  lead does not (centre head, seed 0, compute); the joint model's compute is about 0.2 times Method A,
+  not about 1 (corrected on supervisor.md and in the executive summary).
+- P1-bh: the experts are not the count bottleneck (learned counter: alone 569 of 626, composed 394).
 
-- Coverage extraction of all 49 pages into `01-document-coverage.*` (a second, independent audit
-  follows when it lands).
-- Reconciliation of every past and running Paper 1 experiment into `04-history-reconciliation.*`,
-  from `artifacts/notes/progress/setup/supervisor.md` and the run folders.
-- Independent mathematical investigation into `03-mathematical-investigation.md`.
-- Literature verification into `02-literature-register.*`.
-- Adversarial review into `adversarial-review.md`, written without the supervisor's conclusions.
+## Running (agents)
+
+- Independent coverage audit against the original PDF (`01-coverage-audit.md`).
+- Mathematical investigation (`03-mathematical-investigation.md`), told to cover DOC-041, 045, 053,
+  055, 073, 076, 091, 181 explicitly (product existence on CLEVR, the expert-only diagnostic, the
+  known-nonzero-gap toy).
+- Literature verification (`02-literature-register.*`).
+- Outside adversarial review by the prep session (`artifacts/decks/paper-1-supervisor-prep/review/`).
 
 ## Experiments already running before this programme (recorded on supervisor.md)
 
