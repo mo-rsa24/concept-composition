@@ -16,7 +16,7 @@ cols = [
   ("inc", "Rival gets the same pick", "counts level: 606 vs 616\ncontact 502 vs 576"),
   ("pass", "Unfiltered seeds", "contact lead 0.09 to 0.14\np at most 2e-8"),
   ("fail", "Blind, our 3 training seeds", "contact lead: seed 0 yes,\nseed 1 borderline, seed 2 no"),
-  ("run", "Best version at seeds 1 and 2", "4 of 6 sampling jobs running\nread lands about 17:00 UTC"),
+  ("pass", "Best version at seeds 1 and 2,\nsame pick as the rival", "contact 540 and 533 vs 502\np 9e-4 and 0.009"),
  ]),
  ("Why it works, where it breaks", [
   ("pass", "Does repair paste the extra?", "yes: 38 of 51\n(bar 30)"),
@@ -35,7 +35,7 @@ cols = [
 W, H, bw, bh, gx, gy = 4, 5, 3.3, 1.15, 0.35, 0.25
 fig, ax = plt.subplots(figsize=(16, 9.2)); ax.set_xlim(0, W*(bw+gx)+gx); ax.set_ylim(-0.6, H*(bh+gy)+1.3); ax.axis("off")
 top = H*(bh+gy)+0.6
-ax.text(0.2, top+0.45, "Paper 1 experiments, 3 Dec 2026, 16:15 UTC", fontsize=15, weight="bold", family="monospace")
+ax.text(0.2, top+0.45, "Paper 1 experiments, 3 Dec 2026, 16:40 UTC", fontsize=15, weight="bold", family="monospace")
 for i, (title, boxes) in enumerate(cols):
     x = gx + i*(bw+gx)
     ax.text(x, top, title, fontsize=11.5, weight="bold", family="monospace")

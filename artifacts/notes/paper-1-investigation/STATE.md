@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-03: P1-bw passes: with the same learned pick on both sides (4 tries), contact leads the joint model at all three training seeds (576 / 540 / 533 against 502; p 2.6e-12, 9.0e-4, 0.0089); counts level (616 / 612 / 610 against 606).
+
 - 2026-12-03: A-04 not aligned (raw gap 1.03 to 1.58 interquartile ranges against 2; weighted inconclusive, its opposed and inconclusive definitions overlap).
 
 - 2026-12-03: blind fairness sheet: the contact lead over the joint model holds at training seed 0 (p at most 1.2e-4 at every N) but not at seeds 1 and 2 against best of 2 to 5 (p 0.21 to 0.80); counts: joint model better from best of 2. Reviewer agents cannot see purple blends (12 of 40, 0 of 23), so blind purple figures are withdrawn. E-02 succeeds: 38 of 51 extras are the pasted copy. F-02 success on counts (seed mean 436).
