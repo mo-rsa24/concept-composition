@@ -11,7 +11,8 @@
     "Wider Paper 1 (plan written, step 79, not started): Colored MNIST against DCFM, then two-digit MNIST, squares and circles, X-ray (cardiomegaly with effusion); starts after the CLEVR core freezes",
     "Supervisor prep built: artifacts/decks/paper-1-supervisor-prep/ (brief, 18 likely questions, 19 figures); Paper 1 is a neighbour of DCFM, not an extension",
     "Big run: stage 0 read (counts rise to 3,000 scenes then flat, contact keeps rising; best of 8 +15, short of +20); bigger experts training (read ~17:00 UTC); combined recipe and curve training",
-    "Minimum joint set (planned, not started): 50 to 1,000 touching scenes, correction against a joint model at each size; waits for bigbatch"
+    "Minimum joint set (planned, not started): 50 to 1,000 touching scenes, correction against a joint model at each size; waits for bigbatch",
+    "Paper 1 investigation (deep dive, 3 Dec): coverage of 49 pages, history register, maths, literature, adversarial review running; master register next"
   ],
   "detours_join": "P2",
   "steps": [
