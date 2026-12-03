@@ -10,6 +10,13 @@
 #     paper1-p1bn-intended-screen   P1-bn, the intended rule, single try, the same 384 cases
 #     paper1-p1bm-screen     P1-bm, the learned counter's pick of P1-aj's four finished tries; try 0 against B442; both counters'
 #                            reads of B442, B442 best of 4, P1-bm, P1-bn-agree and P1-bn; the table; six W&B runs
+#   bash launch_p1bm_p1bn.sh bt               P1-bt, CPU only, run here (not queued): the P1-bm pick over P1-aj's saved tries on the
+#                            626 evaluation cases into paper1-p1bt-learned-pick-626/rows; try 0 against B442's 626; the learned
+#                            counter's read (and the blob counter's, a labelled extra) of P1-bt, P1-aj's blob-picked 626 and B442's
+#                            626 (b442-626/, links to paper1-p1af-centre-repair-c<k>/rows); the table; W&B
+#   bash launch_p1bm_p1bn.sh bs               P1-bs, one batch job into paper1-p1bs-screen/: the rule off and a pixel comparison
+#                            against B442's screen rows, then removal at step 18 on the 384 tuning cases; both counters' reads of
+#                            B442, P1-bn and P1-bs; the table; W&B
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WT=$(cd "$HERE/../../.." && pwd)
@@ -92,5 +99,57 @@ bm=$(sbatch --parsable $BATCH --time=01:00:00 --dependency=afterok:$AGREE:$bi --
       --notes "P1-bn (intended rule) scored by $NL against B442." --tags P1-bn,screen,learned-read)
 log "P1-bm pick, reads, table and W&B: $bm ($R), after $AGREE and $bi"
   ;;
-*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id>"; exit 2 ;;
+bt)
+R=paper1-p1bt-learned-pick-626
+EVAL="--split $SPLIT --set evaluation --side touching --counts 1,2,3"
+AJ6=$P/paper1-p1aj-n4-626
+BT=$P/$R/rows
+B6=$P/$R/b442-626
+PY=/home-mscluster/mmolefe/miniforge3/envs/co3/bin/python
+for k in 1 2 3; do [ -e $B6/count-$k ] || { echo "ABORT: missing $B6/count-$k (links to paper1-p1af-centre-repair-c$k/rows)"; exit 3; }; done
+log "P1-bt (CPU, $(hostname -s)) from $(git -C "$WT" rev-parse --short HEAD)"
+cd "$WT"
+export CUDA_VISIBLE_DEVICES=""
+$PY $HERE/$F pick-finished --run $R/rows --tries-run "$AJ6/c{k}" --tries 4 $EVAL
+for k in 1 2 3; do $PY $HERE/paper1_best_sampler.py same --a $AJ6/c$k/tries/try-0 --b $B6 --counts $k --run $R/try0-same-c$k; done
+$PY $HERE/$F read-learned --run $R/read-learned --folders $BT,$AJ6/rows,$B6 $EVAL
+$PY $HERE/paper1_count_read.py read --run $R/read-blob-extra --folders $BT,$AJ6/rows,$B6 $EVAL
+$PY $HERE/$F table --run $R/table --blob-read $P/$R/read-blob-extra/count-read.json --learned-read $P/$R/read-learned/count-read.json \
+  --methods "B442 (626)=$B6;B442 best of 4, blob pick at step 22 (626)=$AJ6/rows;P1-bt best of 4, learned pick on finished (626)=$BT"
+$PY $HERE/paper1_wandb_read.py --group "method improvements" --run $R/wandb-learned --read $P/$R/read-learned/count-read.json --pictures $BT \
+  --reference $P/$R/read-learned/count-read.json --reference-pictures $AJ6/rows \
+  --title "P1-bt: best of 4 picked by the learned counter on the finished picture, 626 evaluation cases (learned read)" \
+  --notes "P1-aj's saved four tries on the 626, re-picked by the learned counter on the finished picture (CPU only); scored by the learned counter against the blob-picked best of 4. Claim bar (blind): above 514 with one-sided exact McNemar p below 0.05." \
+  --tags P1-bt,evaluation,learned-read
+$PY $HERE/paper1_wandb_read.py --group "method improvements" --run $R/wandb-blob-extra --read $P/$R/read-blob-extra/count-read.json --pictures $BT \
+  --reference $P/$R/read-blob-extra/count-read.json --reference-pictures $AJ6/rows \
+  --title "P1-bt: best of 4 picked by the learned counter, 626 evaluation cases (blob read, extra)" \
+  --notes "The blob counter's read of P1-bt, a labelled extra; the blob counter is retired as a scorer." --tags P1-bt,evaluation,blob-read-extra
+log "P1-bt done ($R)"
+  ;;
+bs)
+R=paper1-p1bs-screen
+BS=$P/$R/rows
+NB="the blob counter's read (colour components)"
+NL="the learned counter's read (P1-ai centre maps)"
+bs=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R $S $R \
+  $F sample --run $R/identity-off --rule off $TUNE \
+  + paper1_best_sampler.py same --a $P/$R/identity-off --b $B442 --counts 1,2,3 --run $R/identity-same \
+  + $F sample --run $R/rows --rule late-remove --remove-step 18 $TUNE \
+  + $F read-learned --run $R/read-learned --folders $B442,$BI,$BS $TUNE \
+  + paper1_count_read.py read --run $R/read-blob-extra --folders $B442,$BI,$BS $TUNE \
+  + $F table --run $R/table --blob-read $P/$R/read-blob-extra/count-read.json --learned-read $P/$R/read-learned/count-read.json \
+      --methods "B442=$B442;P1-bn (intended rule, removal at step 14)=$BI;P1-bs (removal at step 18)=$BS" \
+  + paper1_wandb_read.py --group "method improvements" --run $R/wandb-learned --read $P/$R/read-learned/count-read.json --pictures $BS \
+      --reference $P/$R/read-learned/count-read.json --reference-pictures $B442 \
+      --title "P1-bs: paste only when both counters agree at step 14, remove on the learned counter at step 18 (learned read)" \
+      --notes "P1-bs: B442 single try; at step 14 a copy is pasted only when both counters read a colour short; at step 18 the smallest of the learned counter's objects are removed whenever it reads an extra; scored by $NL against B442. Bar: +20 counts right over B442 on the learned read, too-few failures up by at most 5 (learned)." \
+      --tags P1-bs,screen,learned-read \
+  + paper1_wandb_read.py --group "method improvements" --run $R/wandb-blob-extra --read $P/$R/read-blob-extra/count-read.json --pictures $BS \
+      --reference $P/$R/read-blob-extra/count-read.json --reference-pictures $B442 \
+      --title "P1-bs: removal at step 18 (blob read, extra)" \
+      --notes "The blob counter's read of P1-bs, a labelled extra ($NB); the blob counter is retired as a scorer." --tags P1-bs,screen,blob-read-extra)
+log "P1-bs identity, screen, reads, table and W&B: $bs ($R)"
+  ;;
+*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id> | bt | bs"; exit 2 ;;
 esac

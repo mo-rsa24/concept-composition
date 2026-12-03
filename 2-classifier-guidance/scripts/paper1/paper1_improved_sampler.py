@@ -36,6 +36,15 @@ changes neither.
                   nearest its learned peak, paper1_best_sampler.peak_regions, grown and blanked as B442); otherwise nothing, logged
                   as skip-disagree. Output paper1-p1bn-intended-screen/. Checked against B442's plan wherever both counters read
                   the same counts and no colour reads too many.
+  sample --rule late-remove [--remove-step 18] (P1-bs, supervisor page 2026-12-03 12:21 UTC)  the repair at steps 14 and 18. At
+                  step 14 P1-bn's paste only (min(k - b, k - l) copies when both counters read too few; a colour the learned
+                  counter reads as having an extra is logged remove-deferred, not removed). At step 18 a new look-ahead preview is
+                  read and the l - k smallest of the learned counter's objects are removed whenever it reads an extra, whatever the
+                  blob counter reads; no paste there. Hold: B442's, each repair's edited pixels held for 8 steps from that repair
+                  (a case repaired at both steps holds its newest edited picture over the union of still-held and new pixels,
+                  paper1_best_sampler.best_heun's rule). The step being planned is taken from a thin wrapper on
+                  paper1_layout_repair.look_ahead, which best_heun calls right before planning each repair step.
+  pick-finished --tries-run '<...>/c{k}' (P1-bt)  the P1-bm pick over a tries run drawn one asked count per folder (the 626).
   sample --rule off   the same wrapper with nothing swapped: B442 (the identity check, against paper1-p1ah-screen-b442/rows with
                   paper1_best_sampler.py same).
 
@@ -179,18 +188,81 @@ def plan_repair_intended(p01, p_model, d_model, k, empty01, empty_model, prior, 
     return out, edited, record
 
 
+def remove_learned_objects(out, edited, record, colour, mask, other, peaks_c, b, lc, k, empty_model):
+    """Blank the lc - k smallest of the learned counter's objects of one colour (P1-ai's peak regions), grown and kept off the
+    other colour as B442 removes; records each removal, and no-pixels when too few regions have pixels."""
+    regs = [o for o in pbs.peak_regions(mask, peaks_c) if o.sum() >= pcr.MIN_SIZE]
+    for comp in sorted(regs, key=lambda o: o.sum())[:lc - k]:
+        gone = ndimage.binary_dilation(comp, lr.EIGHT, iterations=lr.REMOVE_GROW) & ~other
+        ys, xs = (torch.from_numpy(v) for v in np.nonzero(gone))
+        out[:, ys, xs] = empty_model[:, ys, xs]
+        edited |= gone
+        record["actions"].append({"colour": colour, "kind": "remove", "at": [round(v, 1) for v in lr.centre_of(comp)],
+                                  "pixels": int(comp.sum()), "blob": b, "learned": lc, "objects": "learned"})
+    if len(regs) < lc - k:
+        record["actions"].append({"colour": colour, "kind": "no-pixels", "extra": lc - k - len(regs), "blob": b, "learned": lc})
+
+
+def plan_late_first(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra=True, pk=([], [])):
+    """P1-bs at step 14: the paste of P1-bn (min(k-b, k-l) copies only when both counters read too few) and no removal; a colour
+    the learned counter reads as having an extra is logged as remove-deferred (its removal is decided again at the later step)."""
+    learned = (len(pk[0]), len(pk[1]))
+    out, edited, record = plan_repair_agree(p01, p_model, d_model, k, empty01, empty_model, prior, False,
+                                            (min(learned[0], k), min(learned[1], k)))
+    record["preview_learned_counts"], record["rule"] = [int(v) for v in learned], "late-remove, paste step"
+    record["actions"] = [a for a in record["actions"] if a["kind"] != "skip-disagree"]
+    for ci, colour in enumerate(("red", "blue")):
+        b, lc = record["preview_counts"][ci], learned[ci]
+        for a in record["actions"]:
+            if a["colour"] == colour and "learned" in a:
+                a["learned"] = lc
+        if lc > k:
+            record["actions"].append({"colour": colour, "kind": "remove-deferred", "blob": b, "learned": lc})
+        elif not (b < k and lc < k) and (b != k or lc != k):
+            record["actions"].append({"colour": colour, "kind": "skip-disagree", "blob": b, "learned": lc,
+                                      "blob_wants": wants(b, k), "learned_wants": wants(lc, k)})
+    record["repaired"] = bool(edited.any())
+    return out, edited, record
+
+
+def plan_late_remove(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra=True, pk=([], [])):
+    """P1-bs at the removal step: no paste; for each colour the learned counter reads as having an extra (l > k), remove its
+    l - k smallest learned objects, whatever the blob counter reads."""
+    learned = (len(pk[0]), len(pk[1]))
+    red, blue = pcr.colour_pixels(p01[None], empty01)
+    red, blue = red[0], blue[0]
+    blob = (len(lr.objects(red)), len(lr.objects(blue)))
+    record = {"preview_counts": list(blob), "preview_learned_counts": [int(v) for v in learned], "rule": "late-remove, removal step",
+              "actions": []}
+    out, edited = d_model.clone(), np.zeros((64, 64), bool)
+    for ci, (colour, mask, other) in enumerate((("red", red, blue), ("blue", blue, red))):
+        if learned[ci] > k and remove_extra:
+            remove_learned_objects(out, edited, record, colour, mask, other, pk[ci], blob[ci], learned[ci], k, empty_model)
+    record["repaired"] = bool(edited.any())
+    return out, edited, record
+
+
 class AgreeRule:
     """The swap for paper1_layout_repair.plan_repair: reads the preview with the learned counter, applies the chosen rule
     (agree: plan_repair_agree, the labelled variant P1-bn-agree; intended: plan_repair_intended, P1-bn), and checks it against
     B442's plan wherever the two counters read the same counts for both colours (for intended, only where no colour reads too
     many, since its removals take the learned counter's objects rather than the blob counter's)."""
 
-    def __init__(self, counter, rule="agree"):
-        self.counter, self.rule = counter, rule
+    def __init__(self, counter, rule="agree", remove_step=None):
+        self.counter, self.rule, self.remove_step = counter, rule, remove_step
         self.checked = self.mismatched = 0
+        self.step = None            # late-remove: the sampler step being planned, set by the look-ahead wrapper in cmd_sample
 
     def __call__(self, p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra=True):
-        if self.rule == "intended":
+        if self.rule == "late-remove":
+            pk = self.counter.read(np.asarray(p01)[None])[0]
+            learned = (len(pk[0]), len(pk[1]))
+            if self.step is None:
+                raise SystemExit("late-remove: the planned step was not recorded")
+            plan = plan_late_remove if self.step == self.remove_step else plan_late_first
+            out, edited, rec = plan(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra, pk)
+            comparable = self.step != self.remove_step and tuple(rec["preview_counts"]) == learned and max(learned) <= k
+        elif self.rule == "intended":
             pk = self.counter.read(np.asarray(p01)[None])[0]
             learned = (len(pk[0]), len(pk[1]))
             out, edited, rec = plan_repair_intended(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra, pk)
@@ -213,25 +285,46 @@ RULE_TEXT = {"agree": "P1-bn-agree, per colour: paste min(k-b, k-l) copies only 
                       "min(b-k, l-k) smallest blob objects only when both read too many; otherwise nothing (skip-disagree)",
              "intended": "P1-bn, per colour: paste min(k-b, k-l) copies only when both counters read too few; remove the l-k smallest "
                          "of the learned counter's objects whenever it reads too many (l > k), whatever the blob counter reads; "
-                         "otherwise nothing (skip-disagree)"}
+                         "otherwise nothing (skip-disagree)",
+             "late-remove": "P1-bs, per colour: at step 14 paste min(k-b, k-l) copies only when both counters read too few, and no "
+                            "removal; at the removal step (18) read a new look-ahead preview and remove the l-k smallest of the learned "
+                            "counter's objects whenever it reads too many (l > k), whatever the blob counter reads; no paste there"}
 
 
 def cmd_sample(args, rest):
     base = pbs.build_parser().parse_args(["sample", "--run", args.run, "--root", args.root] + rest)
-    if base.tries != 1 or base.counter != "blob" or pbs.parse_steps(base.repair_steps) != [14] or base.hold != 8:
-        raise SystemExit("P1-bn is single try, blob counter as the base, repair at step 14 held 8 (B442); leave those at their defaults")
+    late = args.rule == "late-remove"
+    if late:
+        if not 14 < args.remove_step < ps.STEPS or "--repair-steps" in rest:
+            raise SystemExit("late-remove: --remove-step is a sampler step after 14; leave --repair-steps alone (set here)")
+        base.repair_steps = f"14,{args.remove_step}"
+    want = [14, args.remove_step] if late else [14]
+    if base.tries != 1 or base.counter != "blob" or pbs.parse_steps(base.repair_steps) != want or base.hold != 8:
+        raise SystemExit("P1-bn and P1-bs are single try, blob counter as the base, repair at step 14 held 8 (B442); leave those at "
+                         "their defaults")
     rule = None
-    if args.rule in ("agree", "intended"):
-        rule = AgreeRule(pbs.LearnedCounter(args.counter_checkpoint), args.rule)
+    original_look_ahead = lr.look_ahead
+    if args.rule in ("agree", "intended", "late-remove"):
+        rule = AgreeRule(pbs.LearnedCounter(args.counter_checkpoint), args.rule, args.remove_step if late else None)
         lr.plan_repair = rule
+    if late:
+        def look_ahead(denoise, x, d_r, t, r, n_steps):
+            rule.step = r
+            return original_look_ahead(denoise, x, d_r, t, r, n_steps)
+        lr.look_ahead = look_ahead
     try:
         pbs.cmd_sample(base)
     finally:
         lr.plan_repair = ORIGINAL_PLAN
+        lr.look_ahead = original_look_ahead
     folder = Path(args.root) / args.run
     s = json.loads((folder / "summary.json").read_text())
     s.update({"wrapper": "paper1_improved_sampler.py sample", "rule": args.rule,
               "rule_text": RULE_TEXT.get(args.rule),
+              "remove_step": args.remove_step if late else None,
+              "hold_rule": "B442's hold: each repaired case's edited pixels are pulled onto its edited picture for 8 steps from the "
+                           "repair; a case repaired again at the later step holds its newest edited picture over the union of its "
+                           "still-held pixels and the new edits, for 8 steps from that step (paper1_best_sampler.best_heun)",
               "rule_counter_checkpoint": None if rule is None else args.counter_checkpoint,
               "rule_counter_threshold": None if rule is None else rule.counter.thr,
               "rule_checked_against_b442_plan": None if rule is None else {"cases": rule.checked, "mismatched": rule.mismatched}})
@@ -247,19 +340,23 @@ def cmd_sample(args, rest):
 def cmd_pick_finished(args):
     begin = time.time()
     folder = ps.run_dir(args)
-    src = Path(args.tries_run)
-    tsum = json.loads((src / "summary.json").read_text())
-    tries = tsum["tries"]
-    if tries != args.tries:
-        raise SystemExit(f"{src} drew {tries} tries, not {args.tries}")
+    counts = ps.parse_counts(args.counts)
+    srcs = {k: Path(args.tries_run.format(k=k)) for k in counts}     # one tries run for all counts, or one per count ({k} in the path)
+    tsums = {k: json.loads((srcs[k] / "summary.json").read_text()) for k in counts}
+    tries = args.tries
+    for k, t in tsums.items():
+        if t["tries"] != tries:
+            raise SystemExit(f"{srcs[k]} drew {t['tries']} tries, not {tries}")
     recs = {}
-    for line in (src / "repairs.jsonl").read_text().splitlines():
-        r = json.loads(line)
-        recs[(r["count"], r["base_seed"], r["try"])] = r
+    for src in sorted(set(srcs.values())):
+        for line in (src / "repairs.jsonl").read_text().splitlines():
+            r = json.loads(line)
+            recs[(r["count"], r["base_seed"], r["try"])] = r
     counter = pbs.LearnedCounter(args.counter_checkpoint)
     empty01 = ps.load_mean_empty(args.mean_empty)
     picks, hist, evals, cases, finished = [], {str(j): 0 for j in range(tries)}, 0.0, 0, {}
-    for k in ps.parse_counts(args.counts):
+    for k in counts:
+        src = srcs[k]
         seeds = ps.seeds_for(args, k)
         missing = [(s, j) for s in seeds for j in range(tries)
                    if (k, s, j) not in recs or not (src / "tries" / f"try-{j}" / f"count-{k}" / f"{s + pbs.TRY_OFFSET * j:06d}.png").exists()]
@@ -286,15 +383,17 @@ def cmd_pick_finished(args):
     (folder / "picks.json").write_text(json.dumps(picks) + "\n")
     seconds = time.time() - begin
     per = evals / max(1, cases)
-    summary = {"stage": "p1bm-pick-finished", "tries_run": str(src), "tries": tries, "try_offset": pbs.TRY_OFFSET,
+    summary = {"stage": "p1bm-pick-finished", "tries_run": args.tries_run, "tries": tries, "try_offset": pbs.TRY_OFFSET,
                "pick_rule": "first try whose learned-counter (red, blue) count on the finished picture is (k, k); try 0 when none",
                "counter_checkpoint": counter.path, "counter_threshold": counter.thr, "every_try_finished": finished,
                "pick_try_histogram": hist, "cases": cases,
-               "evaluations_per_picture": round(per, 3), "evaluations_per_try_mean": tsum["evaluations_per_try_mean"],
+               "evaluations_per_picture": round(per, 3), "evaluations_per_try_mean": {k: t["evaluations_per_try_mean"] for k, t in tsums.items()},
                "expert_calls_per_picture": round(per * lr.EXPERT_CALLS_PER_EVAL, 2),
                "delta_calls_per_picture": round(per * lr.DELTA_CALLS_PER_EVAL, 2),
                "counter_reads_per_picture": tries,
-               "sampling_seconds_per_picture_of_tries_run": tsum["seconds_per_picture"], "tries_run_device": tsum["device"],
+               "sampling_seconds_per_picture_of_tries_run": round(sum(t["seconds_per_picture"] * t["cases"] for t in tsums.values()) /
+                                                                 max(1, sum(t["cases"] for t in tsums.values())), 4),
+               "tries_run_device": sorted({t["device"] for t in tsums.values()}),
                "pick_seconds_per_picture": round(seconds / max(1, cases), 4), "pick_device": ps.device_name(),
                "seed_choice": {"split": args.split, "set": args.set, "side": args.side, "limit": args.limit}}
     (folder / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
@@ -438,12 +537,13 @@ def main(argv=None):
                                       "paper1_best_sampler.py sample")
     p.add_argument("--run", required=True)
     p.add_argument("--root", default=str(ROOT))
-    p.add_argument("--rule", choices=["off", "agree", "intended"], required=True)
+    p.add_argument("--rule", choices=["off", "agree", "intended", "late-remove"], required=True)
+    p.add_argument("--remove-step", type=int, default=18, help="late-remove (P1-bs): the sampler step of the removal")
     p.add_argument("--counter-checkpoint", default=str(COUNTER))
     p = sub.add_parser("pick-finished")
     p.add_argument("--run", required=True)
     p.add_argument("--root", default=str(ROOT))
-    p.add_argument("--tries-run", default=str(TRIES_RUN))
+    p.add_argument("--tries-run", default=str(TRIES_RUN), help="the tries run; {k} in the path for one run per asked count")
     p.add_argument("--tries", type=int, default=4)
     p.add_argument("--counter-checkpoint", default=str(COUNTER))
     p.add_argument("--mean-empty", default=str(pcr.MEAN_EMPTY))
