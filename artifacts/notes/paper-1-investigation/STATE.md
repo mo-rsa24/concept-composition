@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-03: P1-bb fails (blob 424 against bar 470); learned extra 581 against 569, p 0.08: bigger experts are not measurably better alone.
+
 - 2026-12-03: P1-bw passes: with the same learned pick on both sides (4 tries), contact leads the joint model at all three training seeds (576 / 540 / 533 against 502; p 2.6e-12, 9.0e-4, 0.0089); counts level (616 / 612 / 610 against 606).
 
 - 2026-12-03: A-04 not aligned (raw gap 1.03 to 1.58 interquartile ranges against 2; weighted inconclusive, its opposed and inconclusive definitions overlap).

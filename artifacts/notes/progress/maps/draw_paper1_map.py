@@ -26,7 +26,7 @@ cols = [
   ("fail", "Can reviewers see purple?", "12 of 40, 0 of 23\nblind purple dropped"),
  ]),
  ("Long runs and yours to decide", [
-  ("wait", "Bigger experts, combined runs", "training on bigbatch\nhours left"),
+  ("fail", "Bigger experts alone", "424 vs bar 470 (old counter);\naccurate counter 581 vs 569"),
   ("wait", "Rival training seeds", "needed to settle the seed\nquestion; reserved for you"),
   ("wait", "Minimum joint set (G-05)", "protocol written;\nreserved for you"),
   ("wait", "Your 100 hand calls", "agreement figure for the\nblind reviewers"),
@@ -35,7 +35,7 @@ cols = [
 W, H, bw, bh, gx, gy = 4, 5, 3.3, 1.15, 0.35, 0.25
 fig, ax = plt.subplots(figsize=(16, 9.2)); ax.set_xlim(0, W*(bw+gx)+gx); ax.set_ylim(-0.6, H*(bh+gy)+1.3); ax.axis("off")
 top = H*(bh+gy)+0.6
-ax.text(0.2, top+0.45, "Paper 1 experiments, 3 Dec 2026, 16:40 UTC", fontsize=15, weight="bold", family="monospace")
+ax.text(0.2, top+0.45, "Paper 1 experiments, 3 Dec 2026, 17:15 UTC", fontsize=15, weight="bold", family="monospace")
 for i, (title, boxes) in enumerate(cols):
     x = gx + i*(bw+gx)
     ax.text(x, top, title, fontsize=11.5, weight="bold", family="monospace")
