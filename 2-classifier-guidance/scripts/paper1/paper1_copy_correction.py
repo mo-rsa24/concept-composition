@@ -33,9 +33,12 @@ The network (CopyCorrection below), from input to output:
 
 The copy keeps EDM2's magnitude-preserving layers (MPConv with forced weight normalisation in training mode: each weight row is
 rescaled to unit norm before use, so the copied weights have elements of root-mean-square about 1; measured 0.987 over the red expert).
-Rescaling a row does not change what the layer computes (it uses the normalised row in training and in evaluation alike), so the copy's
-function at the start is the expert's. The averaged copy (weight averaging) is always kept in evaluation mode, so the averaging never
-rescales its rows.
+Rescaling a row barely changes what the layer computes (it uses the normalised row in training and in evaluation alike). The expert's
+pickle stores its weights in fp16; the copy holds them in fp32 (an Adam step of 2e-4 on a weight near 1 would be lost to fp16
+rounding), so its scalar gains are no longer rounded to fp16 and its features differ from the expert's very slightly: passed through the
+expert's own output layer they give the expert's denoised picture to within about 1e-3 on the -1 to 1 scale (check measures it). This
+does not touch the zero start: delta is exactly 0 whatever the features are. The averaged copy (weight averaging) is always kept in
+evaluation mode, so the averaging never rescales its rows.
 
 Training (subcommand train). P1-bi's settings, everything else the centre-head correction's (paper1-methodA-joint4-w192-u48k-centre,
 the correction inside B442):
