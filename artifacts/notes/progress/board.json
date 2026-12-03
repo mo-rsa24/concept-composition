@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1 method first: pick and repair fixes fail their bars on the blob counter but gain on the learned counter (learned pick 375 vs 308); counters disagree on failure type; a blind count would settle it",
+    "Paper 1 method first: blind count sides with the learned counter; learned-counter pick 365 of 384 blind (blob pick 316, best version 286); blob counter retired; learned re-pick on the 626 and removal at step 18 started",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner",
