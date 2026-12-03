@@ -10,7 +10,7 @@
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner",
     "Wider Paper 1 (plan written, step 79, not started): Colored MNIST against DCFM, then two-digit MNIST, squares and circles, X-ray (cardiomegaly with effusion); starts after the CLEVR core freezes",
     "Supervisor prep built: artifacts/decks/paper-1-supervisor-prep/ (brief, 18 likely questions, 19 figures); Paper 1 is a neighbour of DCFM, not an extension",
-    "Big run (P1-ba to P1-bd): bigger experts training (finish ~16:25 UTC, judging read ~17:00, bar 470 of 626 alone); scaling reads, best of 8 and the combined recipe with its curve being built and queued"
+    "Big run: bigger experts training (judging read ~17:00 UTC); combined recipe and its 1,500 and 3,000 points training on the current experts (numbers ~12:00 UTC 4 Dec); seeds, ablations and the bigger-expert set queued"
   ],
   "detours_join": "P2",
   "steps": [
