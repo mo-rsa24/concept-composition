@@ -4,7 +4,7 @@ A self-contained summary for a deep-dive discussion with another assistant. It s
 the mathematics, what has been measured, what failed, the open problems with the reasoning behind
 each, and the questions we want worked through. Numbers are from the project's own reads up to
 3 December 2026. "Blind" means counted by independent reviewer agents on shuffled, unlabelled
-pictures (second reviewers agree on 98.5 percent of calls); "automatic" means a colour-blob counter
+pictures (second reviewers agree on 95 to 98.5 percent of calls, depending on the round); "automatic" means a colour-blob counter
 that misreads about one picture in seven and flatters some methods, so only blind numbers are claims.
 
 ## The idea in one paragraph
@@ -82,7 +82,7 @@ is not yet known.
 
 | Version | Counts right | Red meets blue | All three right | Compute (Method A = 1) | How read |
 |---|---|---|---|---|---|
-| Plain sum, and every training-free method tried | 0 | 0 to 68 | 0 | 1 | automatic |
+| Plain sum, and every training-free method tried | 0 | 0 | 0 | 1 | automatic |
 | Method A (the correction, twice per step) | 354 | 572 (automatic) | | 1 | blind |
 | Joint model on the same data | 311 | 522 | | about 0.2 (66.5 network calls per picture) | automatic |
 | Joint model + our layout repair | 407 | 511 | 340 | about 0.2 | blind |
@@ -110,9 +110,15 @@ is not yet known.
 - **The contact rule transfers, counting does not:** trained only on one red and one blue object,
   contact on count pairs never trained is 0.946 of full training; counts right 0 of 256 at three
   and three.
-- **More joint data helps contact, not counts:** at 1,500, 3,000 and 7,274 joint scenes, counts right
-  213, 301, 299 and contact 510, 534, 572 (automatic). Two 1,500-scene runs land 16 counts apart,
-  the size of the run-to-run spread.
+- **More joint data raises counts up to 3,000 scenes, then only contact:** at 1,500, 3,000 and 7,274
+  joint scenes, counts right 213, 301, 299 and contact 510, 534, 572 (automatic, one training each).
+  Two 1,500-scene runs land 16 counts apart and training seeds up to 49 apart, so the flat part and
+  the late contact rise both sit inside the run-to-run spread.
+- **The experts are not the count bottleneck:** read with an accurate learned counter, the experts
+  alone draw both counts right on 569 of 626 (the colour-blob counter's 411 was mostly an undercount
+  at 2 and 3 objects), while the composition gets 394; making the experts count right alone (574 of
+  626 by the blob read) moves composed counts only from 336 to 349. The count loss happens in the
+  composition.
 - **Training luck is large:** the best version trained with three seeds reads 433, 430 and 384 counts
   right with repair (automatic); 442 blind is the first seed. The other two have not been counted
   blind yet, so the honest headline is a mean over seeds still to be measured.
@@ -125,7 +131,7 @@ is not yet known.
 | Lever | Tried | Result |
 |---|---|---|
 | Network size | width 192 to 384 | no better |
-| Whole-picture view | self-attention, a 4-layer transformer branch, red-to-blue cross-attention, object slots | none passed (+1 to +22 automatic against a +20 bar) |
+| Whole-picture view | self-attention, a 4-layer transformer branch, red-to-blue cross-attention, object slots | only object slots passed a screen (+22 against Method A); none beat the best version (slots with the centre head +11, slots with repair +15, against a +20 bar) |
 | Extra losses | object-presence penalty, a count loss on the predicted picture, mask and depth-order heads, boundary weighting | none moved counts; boundary weighting raised contact (+14) |
 | Sampling tricks | classifier and discriminator guidance, Langevin steps (on the plain and the corrected sum: -41 and -62 counts, they reshuffle the layout), count guidance, a centre-steering dial | null or worse |
 | Preference training | DPO on count-right against count-wrong | +22 blind (376 against 354), small |
