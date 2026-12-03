@@ -57,6 +57,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-03: the owner chose to cancel the bigger-experts set of the staged big run (31 pending jobs and a waiter); the experts' own read and all current-expert runs kept. Freed bigbatch places go to the register's approved rows.
+
 - 2026-12-03: the programme starts with extraction, reconciliation and independent checks, not with
   the PDF's final recommendations, per the owner's instruction.
 - 2026-12-03: the owner asked the prep session ("🎓 PhD: Supervisor prep, Paper 1") for a second,
