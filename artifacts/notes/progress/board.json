@@ -2185,8 +2185,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T07:38:29+00:00",
-      "note": "P1-cs passes screen (322 counts right, too few 23); blind sheet built, nine reviewers counting"
+      "updated": "2026-12-04T07:43:52+00:00",
+      "note": "P1-cs blind: counts right 317 against 286 (p 0.0002) but too few 39 against 25 (limit +5); fails; diagnosing"
     },
     {
       "id": "CT5c",

@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-cs blind: counts right 317 against 286 (p 0.0002), too few 39 against 25 (limit +5): fails as written; the counter under-reads too few after removal; diagnosis requested.
+
 - 2026-12-04: P1-co and P1-cp (the experts' own count push) fail at 280 against 295 and are closed: the count labels stop at 3, so count-3 cases cannot be pushed, and the gain elsewhere is +5.
 
 - 2026-12-04: P1-cs (remove at step 18, look ahead, undo unless both colours read right) passes its screen: counts right 275 to 322, too few 19 to 23, contact 356 to 359. Blind round registered (McNemar p < 0.05, too few at most +5, contact at most −10).
