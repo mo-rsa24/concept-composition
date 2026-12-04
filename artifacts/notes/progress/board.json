@@ -1431,9 +1431,11 @@
       "owner": "s18",
       "proof": "stage 1 per expert and stage 2 composed, judged against the P1-ce bars",
       "needs": [],
-      "state": "todo",
+      "state": "doing",
       "serves": "Paper 1",
-      "objective": "Count in one try"
+      "objective": "Count in one try",
+      "note": "checks passed; trainings moved to the batch partition (20 GPU-hours each)",
+      "updated": "2026-12-04T04:34:56+00:00"
     },
     {
       "id": "CT8",
