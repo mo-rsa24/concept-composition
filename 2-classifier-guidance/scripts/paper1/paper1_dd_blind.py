@@ -69,7 +69,14 @@ read (choices fixed here before any call exists):
              counts right, contact 524) and of the joint best of 5 (617, 501); earlier blind reads of each set; the predictions.
   Writes blind-read.json; refuses to overwrite.
 
+recheck    the leak check of the lists stage run again over the existing sheet/ and calls/ with this file's patterns, written to
+           check-recheck.json beside check.json (refuses to overwrite; check.json stays as the lists stage wrote it); exits 1 on any
+           hit, a CSV in calls/, or a picture not on exactly one main list. The sheet's first build (commit b1d54a68) listed this
+           sheet's own name, p1dd, as a source name, which matched the folder path in the brief; p1dd names no set or source and was
+           dropped from SOURCE_NAMES, and recheck is the check of record.
+
   bash launch_p1dd_blind.sh             (items, build, lists)
+  python paper1_dd_blind.py recheck --run paper1-p1dd-blind-626
   python paper1_dd_blind.py read --run paper1-p1dd-blind-626
 """
 import argparse
@@ -119,7 +126,7 @@ BLIND_ON_RECORD = {CZ_SET: {"counts_right_p1dc_sheet": 521, "contact_strict_p1dc
                    JB_SET: {"counts_right_p1da_sheet": 607, "contact_strict_p1da_sheet": 507}}
 SOURCE_NAMES = tuple(dict.fromkeys(
     dc.SOURCE_NAMES + da.SOURCE_NAMES + cy.SOURCE_NAMES
-    + ("paper1-p1dc-626", "paper1-exp-f05-rival-tuning", "ema0.100-0001003-g2.0-r10", "exp_f05", "tuned", "p1dc", "p1dd")))
+    + ("paper1-p1dc-626", "paper1-exp-f05-rival-tuning", "ema0.100-0001003-g2.0-r10", "exp_f05", "tuned", "p1dc")))
 BRIEF = da.BRIEF
 resolve = cy.resolve
 
@@ -284,6 +291,32 @@ def cmd_lists(args):
     raise SystemExit(1 if bad else 0)
 
 
+def cmd_recheck(args):
+    folder = resolve(args.run)
+    out_path = folder / "check-recheck.json"
+    if out_path.exists():
+        raise SystemExit(f"{out_path} exists; refusing to overwrite")
+    key = json.loads((folder / "key.json").read_text())["key"]
+    assignment = json.loads((folder / "lists.json").read_text())["assignment"]
+    pats = leak_patterns(key)
+    sheet_hits, calls_hits = cy.leak_hits(folder, sh.SHEET_DIR, pats), cy.leak_hits(folder, "calls", pats)
+    on_sheet = sorted(p.name for p in (folder / sh.SHEET_DIR).iterdir())
+    listed = sorted(x for n, v in assignment.items() if not n.startswith("list-o") for x in v)
+    on_disk = {n: sorted((folder / "calls" / f"{n}.txt").read_text().split()) for n in assignment}
+    csv_in_calls = sorted(p.name for p in (folder / "calls").rglob("*.csv"))
+    out = {"leak_patterns": len(pats), "source_names": list(SOURCE_NAMES), "sheet_leak_hit_count": len(sheet_hits),
+           "calls_leak_hit_count": len(calls_hits), "sheet_leak_hits": sheet_hits[:20], "calls_leak_hits": calls_hits[:20],
+           "csv_in_calls": csv_in_calls, "pictures_on_sheet": len(on_sheet), "every_picture_once": listed == on_sheet,
+           "list_files_match_lists_json": all(on_disk[n] == sorted(v) for n, v in assignment.items()),
+           "brief_is_p1da_brief_word_for_word": (folder / "calls" / "reviewer-brief.md").read_text() == BRIEF.format(folder=folder,
+                                                                                                                  root=ROOT)}
+    (out_path).write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps({k: v for k, v in out.items() if k != "source_names"}), flush=True)
+    bad = (sheet_hits or calls_hits or csv_in_calls or not out["every_picture_once"] or not out["list_files_match_lists_json"]
+           or not out["brief_is_p1da_brief_word_for_word"])
+    raise SystemExit(1 if bad else 0)
+
+
 # ---------------------------------------------------------------------------------------------------------------------------------------
 # read
 
@@ -437,10 +470,10 @@ def cmd_read(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="stage", required=True)
-    for stage in ("items", "build", "lists", "read"):
+    for stage in ("items", "build", "lists", "recheck", "read"):
         sub.add_parser(stage).add_argument("--run", required=True)
     args = ap.parse_args(argv)
-    {"items": cmd_items, "build": cmd_build, "lists": cmd_lists, "read": cmd_read}[args.stage](args)
+    {"items": cmd_items, "build": cmd_build, "lists": cmd_lists, "recheck": cmd_recheck, "read": cmd_read}[args.stage](args)
 
 
 if __name__ == "__main__":
