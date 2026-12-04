@@ -35,6 +35,12 @@ object. The experts' labels are counts 1 to 3, so one fewer at count 1 and one m
           the object's pixels), as many as the counter reads extra; at count 1 (no label for 0) the smallest, as P1-bs.
       --maps off delegates every decision to P1-bs's own rule (the identity check against paper1-p1bs-screen/rows).
 
+  sample-agree (P1-cg)  P1-bs's path with one change: at step 18 a colour's learned objects are removed only when the blob
+      counter, on the same step-18 preview, also reads that colour as over. --agree off is P1-bs (identity against its rows).
+  sample-once (P1-ch)  the label swap decided once per case at step 14 from the accurate counter's read of the 4-step look-ahead
+      preview, applied with that fixed decision at every evaluation of steps 14 to 20; one-more mask = the largest connected
+      region of the half-maximum count-difference map, grown 2 pixels; no layout repair. --swap off is B442 with the repair off.
+
 Cost: expert calls beyond B442's are counted per picture (summary.json "extra_expert_calls_per_picture"); one composed
 evaluation is 3 expert calls and 2 correction calls.
 """
@@ -351,6 +357,217 @@ def cmd_sample_maps(args, rest):
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
+# P1-cg: P1-bs with removal only when both counters read the colour as over
+
+
+def plan_remove_agree(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra, pk, heat):
+    """pis.plan_late_remove (P1-bs's step-18 removal) with one change: a colour's l-k smallest learned objects are removed only
+    when the blob counter, reading the same step-18 preview (paper1_layout_repair.objects on paper1_count_read.colour_pixels of
+    it, B442's own blob read), also counts more than k of that colour; otherwise the colour is logged skip-disagree-remove.
+    Each removal records the counter's centre-map value at the removed object's peak and the object's pixel count."""
+    learned = (len(pk[0]), len(pk[1]))
+    red, blue = pcr.colour_pixels(p01[None], empty01)
+    red, blue = red[0], blue[0]
+    blob = (len(lr.objects(red)), len(lr.objects(blue)))
+    record = {"preview_counts": list(blob), "preview_learned_counts": [int(v) for v in learned],
+              "rule": "late-remove with both counters agreeing on over, removal step", "actions": []}
+    out, edited = d_model.clone(), np.zeros((64, 64), bool)
+    for ci, (colour, mask, other) in enumerate((("red", red, blue), ("blue", blue, red))):
+        lc = learned[ci]
+        if not (lc > k and remove_extra):
+            continue
+        if blob[ci] <= k:
+            record["actions"].append({"colour": colour, "kind": "skip-disagree-remove", "blob": blob[ci], "learned": lc})
+            continue
+        pairs = [(o, p) for o, p in zip(pbs.peak_regions(mask, pk[ci]), pk[ci]) if o.sum() >= pcr.MIN_SIZE]
+        for comp, (py, px) in sorted(pairs, key=lambda op: op[0].sum())[:lc - k]:
+            gone = ndimage.binary_dilation(comp, lr.EIGHT, iterations=lr.REMOVE_GROW) & ~other
+            ys, xs = (torch.from_numpy(v) for v in np.nonzero(gone))
+            out[:, ys, xs] = empty_model[:, ys, xs]
+            edited |= gone
+            record["actions"].append({"colour": colour, "kind": "remove", "at": [round(v, 1) for v in lr.centre_of(comp)],
+                                      "pixels": int(comp.sum()), "blob": blob[ci], "learned": lc, "objects": "learned",
+                                      "learned_peak_value": round(float(heat[ci, py, px]), 4)})
+        if len(pairs) < lc - k:
+            record["actions"].append({"colour": colour, "kind": "no-pixels", "extra": lc - k - len(pairs), "blob": blob[ci],
+                                      "learned": lc})
+    record["repaired"] = bool(edited.any())
+    return out, edited, record
+
+
+class AgreeRemoveRule(pis.AgreeRule):
+    """P1-bs's late-remove rule; with agreement on, the step-18 removal goes through plan_remove_agree."""
+
+    def __init__(self, counter, remove_step, agree_on):
+        super().__init__(counter, "late-remove", remove_step)
+        self.agree_on = agree_on
+
+    def __call__(self, p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra=True):
+        if not self.agree_on or self.step != self.remove_step:
+            return super().__call__(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra)
+        x = torch.as_tensor(np.asarray(p01), dtype=torch.float32)[None].permute(0, 3, 1, 2).to(pbs.DEV)
+        with torch.no_grad():
+            heat = torch.sigmoid(self.counter.net(x))[0].cpu()
+        pk = pbs.peaks(heat[None], self.counter.thr)[0]
+        return plan_remove_agree(p01, p_model, d_model, k, empty01, empty_model, prior, remove_extra, pk, heat)
+
+
+def cmd_sample_agree(args, rest):
+    base = pbs.build_parser().parse_args(["sample", "--run", args.run, "--root", args.root, "--repair-steps",
+                                          f"14,{args.remove_step}"] + rest)
+    if base.tries != 1 or base.counter != "blob" or base.hold != 8 or "--repair-steps" in rest:
+        raise SystemExit("P1-cg is P1-bs's single try (repair steps 14 and the removal step, hold 8)")
+    rule = AgreeRemoveRule(pbs.LearnedCounter(args.counter_checkpoint), args.remove_step, args.agree == "on")
+    original_look_ahead = lr.look_ahead
+
+    def look_ahead(denoise, x, d_r, t, r, n_steps):
+        rule.step = r
+        return original_look_ahead(denoise, x, d_r, t, r, n_steps)
+    lr.plan_repair, lr.look_ahead = rule, look_ahead
+    STATE["extra_expert_calls"] = 0
+    try:
+        pbs.cmd_sample(base)
+    finally:
+        lr.plan_repair, lr.look_ahead = pis.ORIGINAL_PLAN, original_look_ahead
+    folder = Path(args.root) / args.run
+    rows = [json.loads(line) for line in (folder / "repairs.jsonl").read_text().splitlines()]
+    kinds, peak_values = {}, []
+    for r in rows:
+        for rep in r.get("repairs", []):
+            for a in rep.get("actions", []):
+                key = a["kind"] + (" (step 18)" if rep["step"] == args.remove_step else " (step 14)")
+                kinds[key] = kinds.get(key, 0) + 1
+                if a["kind"] == "remove" and "learned_peak_value" in a:
+                    peak_values.append(a["learned_peak_value"])
+    finish(folder, args, {"variant": f"P1-cg, agreement {args.agree}", "agree": args.agree, "remove_step": args.remove_step,
+                          "actions_by_step": kinds,
+                          "removed_peak_value": {"n": len(peak_values), "mean": round(float(np.mean(peak_values)), 4) if peak_values
+                                                 else None, "min": min(peak_values) if peak_values else None},
+                          "agree_rule": "at the removal step, a colour's learned objects are removed only when the blob counter, on "
+                                        "the same preview (B442's blob read: colour pixels against the mean empty scene, 8-neighbour "
+                                        "components of at least 4 pixels), also counts more than k",
+                          "rule_checked_against_b442_plan": {"cases": rule.checked, "mismatched": rule.mismatched}}, len(rows))
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# P1-ch: the label swap decided once at step 14 from the look-ahead preview, applied at steps 14 to 20, no repair
+
+
+def largest_region(mask):
+    """The largest 8-neighbour connected region of each boolean mask (m, 64, 64), on the CPU."""
+    out = torch.zeros_like(mask)
+    for m in range(len(mask)):
+        lab, n = ndimage.label(mask[m].cpu().numpy(), lr.EIGHT)
+        if n:
+            sizes = np.bincount(lab.ravel())[1:]
+            out[m] = torch.from_numpy(lab == (int(np.argmax(sizes)) + 1)).to(mask.device)
+    return out
+
+
+def apply_fixed_swap(nets, empty01, x, sv, d, k, decision):
+    """P1-cc's swap with a fixed per-case decision ([red action, blue action]), at any evaluation. Returns D_new and per case
+    the mask pixels per colour. One-more mask: the largest connected region of the half-maximum count-difference map, grown 2
+    pixels; one-fewer mask: as P1-cc (half maximum, grown 2, within that colour's pixels of D_new grown 2)."""
+    n = len(x)
+    acted = [j for j in range(n) if any(a in ("fewer", "more") for a in decision[j])]
+    pixels = [[0, 0] for _ in range(n)]
+    if not acted:
+        return d, pixels
+    d_r, d_b, d_e = pi.expert_guesses(nets, x, sv, ps.one_hot(k, n))
+    STATE["extra_expert_calls"] += 3 * n
+    corr = d - pi.combined(d_r, d_b, d_e)
+    guesses = [d_r.clone(), d_b.clone()]
+    red, blue = pcr.colour_pixels(to01(d).cpu(), torch.as_tensor(empty01))
+    colour_px = [torch.from_numpy(red).to(x.device), torch.from_numpy(blue).to(x.device)]
+    for c in range(2):
+        for direction, k2 in (("fewer", k - 1), ("more", k + 1)):
+            idx = [j for j in acted if decision[j][c] == direction]
+            if not idx:
+                continue
+            alt = expert(nets, c, x[idx], sv[idx], k2)
+            cur = guesses[c][idx]
+            diff = (alt - cur).abs().sum(1)
+            half = diff >= 0.5 * diff.amax((1, 2), keepdim=True)
+            mask = grow(largest_region(half), 2) if direction == "more" else grow(half, 2) & grow(colour_px[c][idx], 2)
+            guesses[c][idx] = cur + mask[:, None].float() * (alt - cur)
+            for m, j in enumerate(idx):
+                pixels[j][c] = int(mask[m].sum())
+    d = d.clone()
+    d[acted] = pi.combined(guesses[0][acted], guesses[1][acted], d_e[acted]) + corr[acted]
+    return d, pixels
+
+
+def cmd_sample_once(args, rest):
+    base = pbs.build_parser().parse_args(["sample", "--run", args.run, "--root", args.root, "--repair-steps", "-1"] + rest)
+    if base.tries != 1 or base.counter != "blob" or "--repair-steps" in rest:
+        raise SystemExit("P1-ch is B442's single try with the repair off")
+    decide_step, last = (int(v) for v in args.swap_steps.split("-"))
+    batch = {}
+    pcg.GUIDE.clear()
+    pcg.GUIDE.update({"eta": 0.0, "steps": set(range(decide_step, last + 1)), "chunk": 0})
+    original, original_load = pbs.best_heun, pbs.load_correction
+    on = args.swap == "on"
+    counter = pbs.LearnedCounter(args.counter_checkpoint) if on else None
+    empty01 = ps.load_mean_empty(pcr.MEAN_EMPTY)
+    t_all = ps.sigmas()
+
+    def load_correction(a, nets):
+        make, loaded = original_load(a, nets)
+        batch["nets"] = nets
+
+        def make_k(k, n):
+            raw = make(k, n)
+            batch.update({"k": k, "decision": None, "masks": {}, "raw": raw})
+
+            def denoise(x, s, step, second=False):
+                d = raw(x, s, step, second)
+                if batch["decision"] is not None and decide_step <= int(step) <= last:
+                    d, pix = apply_fixed_swap(nets, empty01, x, s.expand(len(x)), d, k, batch["decision"])
+                    if not second:
+                        batch["masks"][int(step)] = pix
+                return d
+            return denoise
+        return make_k, loaded
+
+    def hook(denoise, x, d, t_cur, i, k, records):
+        n = len(x)
+        if i == decide_step:
+            preview, extra = lr.look_ahead(batch["raw"], x, d, t_all, i, base.preview_steps)
+            pk = counter.read(to01(preview).cpu().numpy())
+            decision = [[wants(len(pk[j][c]), k) for c in range(2)] for j in range(n)]
+            batch["decision"] = decision
+            d, pix = apply_fixed_swap(batch["nets"], empty01, x, t_cur.expand(n), d, k, decision)
+            batch["masks"][i] = pix
+            for j in range(n):
+                records[j]["evaluations"] += extra
+                records[j]["swap_decision"] = {"step": i, "preview_learned_counts": [len(pk[j][0]), len(pk[j][1])],
+                                               "actions": decision[j]}
+        for j in range(n):
+            records[j].setdefault("swap_mask_pixels", {})[str(i)] = batch["masks"].get(i, [[0, 0]] * n)[j]
+        return x, d
+    if on:
+        pcg.GUIDE["hook"] = hook
+    pbs.best_heun, pbs.load_correction = pcg.guided_heun, load_correction
+    STATE["extra_expert_calls"] = 0
+    try:
+        pbs.cmd_sample(base)
+    finally:
+        pbs.best_heun, pbs.load_correction = original, original_load
+    folder = Path(args.root) / args.run
+    rows = [json.loads(line) for line in (folder / "repairs.jsonl").read_text().splitlines()]
+    tally = {}
+    for r in rows:
+        for a in (r.get("swap_decision") or {}).get("actions", []):
+            tally[a] = tally.get(a, 0) + 1
+    finish(folder, args, {"variant": f"P1-ch, swap {args.swap}, decided once at step {decide_step}, no repair", "swap": args.swap,
+                          "swap_steps": [decide_step, last], "decisions_per_colour": tally,
+                          "swap_rule": "decision once per case at the first step from the accurate counter's read of the 4-step "
+                                       "look-ahead preview (the read the repair uses); applied at every evaluation of the steps "
+                                       "(both Heun evaluations); one-more mask = largest connected region of the half-maximum "
+                                       "count-difference map grown 2 px; one-fewer mask as P1-cc; no layout repair"}, len(rows))
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
 
 
 def run_patched(args, base, swap):
@@ -402,8 +619,21 @@ def main(argv=None):
     p.add_argument("--maps", choices=["on", "off"], required=True)
     p.add_argument("--remove-step", type=int, default=18)
     p.add_argument("--counter-checkpoint", default=str(COUNTER))
+    p = sub.add_parser("sample-agree", help="P1-cg; other flags go to paper1_best_sampler.py sample")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--agree", choices=["on", "off"], required=True)
+    p.add_argument("--remove-step", type=int, default=18)
+    p.add_argument("--counter-checkpoint", default=str(COUNTER))
+    p = sub.add_parser("sample-once", help="P1-ch; other flags go to paper1_best_sampler.py sample")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--swap", choices=["on", "off"], required=True)
+    p.add_argument("--swap-steps", default="14-20", help="first-last; the decision is taken at the first")
+    p.add_argument("--counter-checkpoint", default=str(COUNTER))
     args, rest = ap.parse_known_args(argv)
-    {"sample-swap": cmd_sample_swap, "sample-maps": cmd_sample_maps}[args.stage](args, rest)
+    {"sample-swap": cmd_sample_swap, "sample-maps": cmd_sample_maps, "sample-agree": cmd_sample_agree,
+     "sample-once": cmd_sample_once}[args.stage](args, rest)
 
 
 if __name__ == "__main__":
