@@ -17,6 +17,10 @@ ideas"; the rule and its bar are there and were fixed before this code was writt
       After the last planned removal the kept ones are applied through P1-bs's own lines (paper1_best_sampler.best_heun: one move
       of x, one evaluation over the whole batch, the hold). A case whose removals are all undone is left as it was before step 18.
       Each tried removal costs 4 evaluations (the evaluation at the removed state and the look-ahead's 3), counted per picture.
+  sample --mode look-undo-both   P1-cs (CT6d revision 1; supervisor page, 2026-12-04 07:17 UTC): P1-cn with one change in step 3: a
+      removal is kept only if the look-ahead reads both colours at least at k; otherwise it is undone. Each undone removal is
+      logged with its reason (removed colour short, other colour short, both colours short). --mode look-undo on this code is
+      the identity check against P1-cn's rows (paper1-p1cn-screen/rows).
   sample --mode force-keep  the same path with every removal kept whatever the preview reads: the identity check against P1-bs's
       rows (paper1-p1bs-screen/rows); the extra evaluations are still made and counted, so only the pictures must match.
   sample --mode off         removal disabled: B442's planner at step 14 only, through this file's copy of the sampler loop; the
@@ -137,15 +141,24 @@ def look_undo(x, d, d0, t, i, k, seeds, encoder, empty01, empty_model, prior, ar
             records[j]["evaluations"] += 1 + ex
             pk = CN["counter"].read(np.asarray(pv01[s])[None])[0]
             seen = [len(pk[0]), len(pk[1])]
-            keep = CN["mode"] == "force-keep" or seen[r["ci"]] >= k
+            removed_short, other_short = seen[r["ci"]] < k, seen[1 - r["ci"]] < k
+            if CN["mode"] == "force-keep":
+                keep = True
+            elif CN["mode"] == "look-undo-both":          # P1-cs: both colours at least at the target
+                keep = not removed_short and not other_short
+            else:                                         # P1-cn: the removed colour at least at the target
+                keep = not removed_short
+            reason = None if keep else ("both colours short" if removed_short and other_short else
+                                        "removed colour short" if removed_short else "other colour short")
             lr.save_one(encoder, pv[s], folder / "lookahead" / f"count-{k}" / f"{seeds[j]:06d}-r{m}.png")
             r["action"].update({"kind": "remove" if keep else "undone", "order": m, "lookahead_learned_counts": seen,
-                                "target": k})
+                                "target": k, "undo_reason": reason})
             if keep:
                 kept_edit[j], kept_mask[j] = cand_edit[s], cand_mask[s]
             entries_out.append({"count": k, "seed": int(seeds[j]), "order": m, "colour": r["colour"],
                                 "kind": "remove" if keep else "undone", "pixels": r["pixels"], "at": r["at"],
-                                "lookahead_learned_counts": seen, "target": k, "learned_before": r["action"]["learned"]})
+                                "lookahead_learned_counts": seen, "target": k, "learned_before": r["action"]["learned"],
+                                "undo_reason": reason})
     for j in range(n):
         if CN["mode"] == "force-keep" and not (torch.equal(kept_edit[j].cpu(), p1bs[j][0])
                                                  and np.array_equal(kept_mask[j], p1bs[j][1])):
@@ -290,6 +303,8 @@ def cmd_sample(args, rest):
                           "undone": sum(e["count"] == k for e in undone)} for k in sorted({r["count"] for r in rows})}
     removal = {"mode": args.mode, "remove_step": None if off else args.remove_step, "removals_tried": len(log),
                "removals_made": len(kept), "removals_undone": len(undone),
+               "undone_by_reason": {why: sum(e["undo_reason"] == why for e in undone)
+                                    for why in ("removed colour short", "other colour short", "both colours short")},
                "cases_with_a_tried_removal": len({(e["count"], e["seed"]) for e in log}),
                "cases_with_a_removal_made": len({(e["count"], e["seed"]) for e in kept}),
                "cases_with_an_undo": len({(e["count"], e["seed"]) for e in undone}),
@@ -298,6 +313,8 @@ def cmd_sample(args, rest):
     (folder / "removal-log.json").write_text(json.dumps(removal, indent=1) + "\n")
     s = json.loads((folder / "summary.json").read_text())
     s.update({"wrapper": "paper1_look_undo.py sample", "variant": f"P1-cn, {args.mode}", "mode": args.mode,
+              "keep_check": {"look-undo": "the removed colour at least k (P1-cn)",
+                             "look-undo-both": "both colours at least k (P1-cs)"}.get(args.mode),
               "remove_step": None if off else args.remove_step,
               "rule_counter_checkpoint": None if off else args.counter_checkpoint,
               "rule_counter_threshold": None if off else rule.counter.thr,
@@ -350,7 +367,7 @@ def main(argv=None):
     p = sub.add_parser("sample", help="P1-cn; other flags go to paper1_best_sampler.py sample")
     p.add_argument("--run", required=True)
     p.add_argument("--root", default=str(ROOT))
-    p.add_argument("--mode", choices=["look-undo", "force-keep", "off"], required=True)
+    p.add_argument("--mode", choices=["look-undo", "look-undo-both", "force-keep", "off"], required=True)
     p.add_argument("--remove-step", type=int, default=18)
     p.add_argument("--counter-checkpoint", default=str(COUNTER))
     p = sub.add_parser("same-bytes", help="pictures of --a against --b by file bytes and pixels; non-zero exit on a difference")
