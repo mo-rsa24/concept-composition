@@ -1,0 +1,16 @@
+{
+ "title": "Paper 1 Best Method Code",
+ "lede": "The code that makes one picture with Paper 1's best method, walked in reading order: the correction δ and the corrected denoiser, the layout repair at step 14, the Heun loop, the four tries, the learned counter and the pick. Click a box, or open Code and press the down arrow: each section gives what its lines do, the equation they compute, every symbol named, and for the repair and the pick the real pictures of seed 20025. Colours follow the ladder key: input blue, hidden green, frozen grey, the method's own parts orange, output red.",
+ "notes": "Every number on this page is read from ../numbers.json (make_numbers.py) or computed by the project's own code (paper1_sample.sigmas, paper1_layout_repair.preview_steps and the files' constants) by gen_codewalk.py, which copies the four files byte for byte and asserts the first line of every section. The pictures are seed 20025, count 2, from the 626-case run paper1-p1aj-n4-626/c2 (its repairs/ views and tries/), scaled from 64 to 256 pixels with nearest-neighbour so each pixel stays a square. The run used the blob counter inside the repair, hold 8, 2 applications and 4 tries; the pick is paper1-p1bt-learned-pick-626.",
+ "see_also": [],
+ "stages": [
+  {
+   "id": "best",
+   "name": "One picture with the best method",
+   "spec": "paper1-best-method-one-picture-high-level-design-explainer.json",
+   "svg": "paper1-best-method-one-picture-high-level-design-explainer.svg",
+   "code": "paper1-best-method-code.json",
+   "planned": false
+  }
+ ]
+}

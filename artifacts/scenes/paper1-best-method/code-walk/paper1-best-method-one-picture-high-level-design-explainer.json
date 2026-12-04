@@ -1,0 +1,271 @@
+{
+ "title": "Paper 1's best method: the code path that makes one picture",
+ "page_title": "Paper 1 Best Method Code",
+ "subtitle": "paper1_interaction.py, paper1_layout_repair.py, paper1_best_sampler.py, paper1_improved_sampler.py",
+ "lede": "The top lane runs at every evaluation: three frozen experts, their plain sum, and the trained correction δ added twice. The middle lane is one try of the sampler with the repair at step 14. The bottom lane runs the try 4 times and keeps the first picture the learned counter reads as (k, k).",
+ "look": "deep-learning",
+ "flow": "computation",
+ "row_h": 128,
+ "nodes": [
+  {
+   "id": "x",
+   "kind": "tensor",
+   "cells": "4x4",
+   "eyebrow": "input",
+   "label": "x at σ, count k",
+   "sub": "3 × 64 × 64, from σ = 80",
+   "col": 0,
+   "row": 0.55,
+   "h": 128
+  },
+  {
+   "id": "experts",
+   "kind": "block",
+   "eyebrow": "frozen",
+   "label": "three experts",
+   "sub": "D_red, D_blue, D_empty",
+   "col": 1.35,
+   "row": 0
+  },
+  {
+   "id": "cond",
+   "kind": "op",
+   "eyebrow": "hidden",
+   "label": "conditioning e",
+   "sub": "log σ / 4: 32 sin, cos + k → 256",
+   "col": 1.35,
+   "row": 1.1
+  },
+  {
+   "id": "deltanet",
+   "kind": "block",
+   "eyebrow": "trained correction",
+   "label": "δ = c_out · F(...)",
+   "sub": "9,935,939 weights, width 192",
+   "col": 2.7,
+   "row": 0.55
+  },
+  {
+   "id": "combine",
+   "kind": "op",
+   "eyebrow": "corrected guess",
+   "label": "D_new",
+   "sub": "plain sum + δ, δ 2 times",
+   "col": 4.05,
+   "row": 0
+  },
+  {
+   "id": "heun",
+   "kind": "block",
+   "eyebrow": "sampler",
+   "label": "Heun step",
+   "sub": "32 steps from σ = 80",
+   "col": 4.05,
+   "row": 2.25
+  },
+  {
+   "id": "preview",
+   "kind": "op",
+   "eyebrow": "at step 14",
+   "label": "look-ahead",
+   "sub": "4 Euler steps to σ = 0",
+   "col": 2.7,
+   "row": 2.25
+  },
+  {
+   "id": "plan",
+   "kind": "op",
+   "eyebrow": "repair plan",
+   "label": "paste or blank",
+   "sub": "median copy, or smallest out",
+   "col": 1.35,
+   "row": 2.25
+  },
+  {
+   "id": "hold",
+   "kind": "op",
+   "eyebrow": "steering",
+   "label": "shift x, hold D'",
+   "sub": "held for 8 steps",
+   "col": 0,
+   "row": 2.25
+  },
+  {
+   "id": "tries",
+   "kind": "tensor",
+   "cells": "4x1",
+   "eyebrow": "best of 4",
+   "label": "4 finished tries",
+   "sub": "seed s + 1,000,000 j",
+   "col": 4.05,
+   "row": 3.65
+  },
+  {
+   "id": "counter",
+   "kind": "block",
+   "eyebrow": "accurate counter",
+   "label": "learned counter",
+   "sub": "peaks of two centre maps",
+   "col": 2.7,
+   "row": 3.65
+  },
+  {
+   "id": "pick",
+   "kind": "tensor",
+   "cells": "4x4",
+   "eyebrow": "output",
+   "label": "the picked picture",
+   "sub": "first try read as (k, k)",
+   "col": 1.35,
+   "row": 3.65
+  }
+ ],
+ "edges": [
+  {
+   "from": "x",
+   "to": "experts",
+   "style": "sync",
+   "label": "x, σ, k",
+   "label_seg": "last"
+  },
+  {
+   "from": "x",
+   "to": "cond",
+   "style": "sync",
+   "label": "σ, k",
+   "label_seg": "last"
+  },
+  {
+   "from": "x",
+   "to": "deltanet",
+   "style": "sync",
+   "label": "c_in(σ) x",
+   "label_seg": "last"
+  },
+  {
+   "from": "experts",
+   "to": "deltanet",
+   "style": "sync",
+   "label": "3 guesses"
+  },
+  {
+   "from": "cond",
+   "to": "deltanet",
+   "style": "sync",
+   "label": "e, every Block"
+  },
+  {
+   "from": "experts",
+   "to": "combine",
+   "style": "sync",
+   "label": "plain sum"
+  },
+  {
+   "from": "deltanet",
+   "to": "combine",
+   "style": "sync",
+   "label": "δ"
+  },
+  {
+   "from": "combine",
+   "to": "heun",
+   "style": "sync",
+   "label": "D_new, every evaluation"
+  },
+  {
+   "from": "heun",
+   "to": "preview",
+   "style": "sync",
+   "label": "x at step 14"
+  },
+  {
+   "from": "preview",
+   "to": "plan",
+   "style": "sync",
+   "label": "preview"
+  },
+  {
+   "from": "plan",
+   "to": "hold",
+   "style": "sync",
+   "label": "D', pixels"
+  },
+  {
+   "from": "hold",
+   "to": "x",
+   "style": "async",
+   "sides": "tb",
+   "label": "x + (D' − D),\nD held"
+  },
+  {
+   "from": "heun",
+   "to": "tries",
+   "style": "sync",
+   "sides": "bt",
+   "label": "finished x, ×4"
+  },
+  {
+   "from": "tries",
+   "to": "counter",
+   "style": "sync",
+   "label": "4 pictures"
+  },
+  {
+   "from": "counter",
+   "to": "pick",
+   "style": "sync",
+   "label": "first (k, k)"
+  }
+ ],
+ "lanes": [
+  {
+   "label": "every evaluation",
+   "members": [
+    "x",
+    "experts",
+    "cond",
+    "deltanet",
+    "combine"
+   ]
+  },
+  {
+   "label": "one try",
+   "members": [
+    "heun",
+    "preview",
+    "plan",
+    "hold"
+   ]
+  },
+  {
+   "label": "best of 4",
+   "members": [
+    "tries",
+    "counter",
+    "pick"
+   ]
+  }
+ ],
+ "details": [
+  {
+   "heading": "Where each box comes from",
+   "lines": [
+    "<strong>x, experts, conditioning, δ, D_new</strong>: <code>paper1_interaction.py</code>, <code>InteractionNet</code>, <code>fourier</code>, <code>combined</code>, <code>interaction_denoiser</code>.",
+    "<strong>Heun step, look-ahead, paste or blank, shift and hold</strong>: <code>paper1_best_sampler.best_heun</code>, calling <code>paper1_layout_repair.look_ahead</code> and <code>plan_repair</code>.",
+    "<strong>tries, learned counter, picked picture</strong>: <code>paper1_best_sampler.cmd_sample</code>, <code>CentreCounter</code>, <code>LearnedCounter</code>, and <code>paper1_improved_sampler.cmd_pick_finished</code>."
+   ]
+  },
+  {
+   "heading": "How to read the lines",
+   "lines": [
+    "A solid line hands a picture or a guess to the next step. The dashed line from the hold up to x is the repair's change to the state: x moves once by the edit at the repair step, and D is held for the next steps."
+   ]
+  },
+  {
+   "heading": "What is not drawn",
+   "lines": [
+    "The experts' own networks (EDM2 pixel U-Nets, frozen), the training of δ and of the counter, plan_repair_learned and the other switches of paper1_best_sampler.py, which the best method leaves at their defaults."
+   ]
+  }
+ ]
+}
