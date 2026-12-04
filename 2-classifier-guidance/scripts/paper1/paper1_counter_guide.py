@@ -91,8 +91,9 @@ def guide_step(denoise, x, t_cur, i, k):
     new_x, recs = x.clone(), []
     for a in range(0, len(x), chunk):
         xs = x[a:a + chunk].detach().clone().requires_grad_(True)
+        part = GUIDE["make"](k, len(xs))           # the composed denoiser built for this chunk's size (its count labels are per picture)
         with torch.enable_grad():
-            d = denoise(xs, t_cur, i, False)
+            d = part(xs, t_cur, i, False)
             heat = torch.sigmoid(counter.net(to_picture(d)))
             tgt = targets(heat, k, thr)
             per = ((heat - tgt) ** 2).mean((1, 2, 3))
@@ -100,7 +101,7 @@ def guide_step(denoise, x, t_cur, i, k):
         moved = (xs - eta * grad).detach()
         new_x[a:a + chunk] = moved
         with torch.no_grad():
-            heat_after = torch.sigmoid(counter.net(to_picture(denoise(moved, t_cur, i, False))))
+            heat_after = torch.sigmoid(counter.net(to_picture(part(moved, t_cur, i, False))))
             per_after = ((heat_after - tgt) ** 2).mean((1, 2, 3))
         before, after = peak_counts(heat, thr), peak_counts(heat_after, thr)
         rms = grad.pow(2).mean((1, 2, 3)).sqrt()
@@ -226,13 +227,19 @@ def cmd_sample(args, rest):
     GUIDE.update({"eta": float(eta), "steps": parse_range(args.guide_steps), "chunk": args.guide_chunk})
     if eta > 0:
         GUIDE["counter"] = pbs.LearnedCounter(args.counter_checkpoint)
-    original = pbs.best_heun
-    pbs.best_heun = guided_heun                     # pbs.cmd_sample calls best_heun through its module
+    original, original_load = pbs.best_heun, pbs.load_correction
+
+    def load_correction(a, nets):                   # keeps the denoiser factory, so a chunk gets a denoiser of its own size
+        make, loaded = original_load(a, nets)
+        GUIDE["make"] = make
+        return make, loaded
+    pbs.best_heun = guided_heun                     # pbs.cmd_sample calls best_heun and load_correction through its module
+    pbs.load_correction = load_correction
     begin = time.time()
     try:
         pbs.cmd_sample(base)
     finally:
-        pbs.best_heun = original
+        pbs.best_heun, pbs.load_correction = original, original_load
     folder = Path(args.root) / args.run
     rows = [json.loads(line) for line in (folder / "repairs.jsonl").read_text().splitlines()]
     per_step = {}

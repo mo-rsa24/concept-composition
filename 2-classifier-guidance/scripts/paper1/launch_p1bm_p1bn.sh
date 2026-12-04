@@ -26,7 +26,8 @@
 #   bash launch_p1bm_p1bn.sh bx               P1-bx (paper1_counter_guide.py), three batch jobs into paper1-p1bx-screen/: (1) the eta
 #                            grid on 33 check cases (11 per count) and the choice; (2) eta 0 on the 384 against B442's screen rows;
 #                            (3) after (1), the screen at the chosen eta, both counters' reads beside B442, the table, W&B, and
-#                            the blind sheet of P1-bx against B442 with the last round's anchors (no reviewers launched)
+#                            the blind sheet of P1-bx against B442 with the last round's anchors (no reviewers launched);
+#                            "bx screen" submits (3) alone on the existing choice
 #   bash launch_p1bm_p1bn.sh bs               P1-bs, one batch job into paper1-p1bs-screen/: the rule off and a pixel comparison
 #                            against B442's screen rows, then removal at step 18 on the 384 tuning cases; both counters' reads of
 #                            B442, P1-bn and P1-bs; the table; W&B
@@ -201,6 +202,10 @@ CHAIN=""; FOLDERS=""
 for v in ${GRID//,/ }; do
   CHAIN="$CHAIN + $G sample --run $R/tune/eta-$v --guide-eta $v $CHECK"; FOLDERS="$FOLDERS,$P/$R/tune/eta-$v"
 done
+if [ "${2:-}" = "screen" ]; then          # the screen alone, on the existing choice (tune/choice/choice.json)
+  [ -f $P/$R/tune/choice/choice.json ] || { echo "ABORT: no $P/$R/tune/choice/choice.json"; exit 3; }
+  AFTER=""
+else
 tune=$(sbatch --parsable $BATCH --time=03:00:00 --job-name=$R-tune $S $R ${CHAIN# + } \
   + $F read-learned --run $R/tune/read-learned --folders ${FOLDERS#,} $CHECK \
   + $G choose --run $R/tune/choice --learned-read $P/$R/tune/read-learned/count-read.json --grid $GRID --grid-root $P/$R/tune)
@@ -209,7 +214,9 @@ idn=$(sbatch --parsable $BATCH --time=01:30:00 --job-name=$R-identity $S $R \
   $G sample --run $R/identity-eta0 --guide-eta 0 $TUNE \
   + paper1_best_sampler.py same --a $P/$R/identity-eta0 --b $B442 --counts 1,2,3 --run $R/identity-same)
 log "P1-bx identity (eta 0): $idn ($R/identity-eta0)"
-scr=$(sbatch --parsable $BATCH --time=03:00:00 --dependency=afterok:$tune --job-name=$R-screen $S $R \
+AFTER="--dependency=afterok:$tune"
+fi
+scr=$(sbatch --parsable $BATCH --time=03:00:00 $AFTER --job-name=$R-screen $S $R \
   $G sample --run $R/rows --guide-eta-from $P/$R/tune/choice/choice.json $TUNE \
   + $F read-learned --run $R/read-learned --folders $B442,$BX $TUNE \
   + paper1_count_read.py read --run $R/read-blob-extra --folders $B442,$BX $TUNE \
@@ -227,7 +234,7 @@ scr=$(sbatch --parsable $BATCH --time=03:00:00 --dependency=afterok:$tune --job-
   + paper1_sheets.py pages --run $R/blind --per-page 128 --overlap-percent 10 --overlap-seed 1205 \
   + paper1_sheets.py check --run $R/blind \
   + paper1_tuning_blind.py lists --run $R/blind)
-log "P1-bx screen, reads, table, W&B and blind sheet: $scr ($R), after $tune"
+log "P1-bx screen, reads, table, W&B and blind sheet: $scr ($R) ${AFTER:-on the existing choice}"
   ;;
 bs)
 R=paper1-p1bs-screen
