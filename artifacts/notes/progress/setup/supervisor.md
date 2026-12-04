@@ -1227,6 +1227,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-04 12:04 UTC (cluster clock), Paper 1, **P1-cy PASSES: under the strict blind contact rule, P1-ct's single try touches more often than the tuned joint model's single try.** Reader `paper1_cy_blind.py read` (commit e9c3a1a0, before any call), 16 lists, 1,312 pictures enlarged 8x. Blind contact: tuned joint 538, **P1-ct 557 (+19, paired 61 against 42, one-sided exact McNemar p 0.038): holds.** By count (1 / 2 / 3): P1-ct 125 / 197 / 235, joint 114 / 192 / 232. Blended: 1 each. Calibration control (renderer-known contact, 60 renders): 57 right (0.95, exact interval 0.86 to 0.99); all 30 touching called touching; 3 of 30 apart (each a 2-pixel mask gap) called touching, so reviewers lean slightly toward touching on both sets. Lists 10, 11, 14 and o1 flagged (one control wrong each); flags do not change the claim, as registered. Overlap agreement 131 of 132. Pixel rule for reference: P1-ct 555, joint 524; pixel against strict blind disagree on 14 (ours) and 26 (rival) cases, against 19 and 44 under the earlier brief. The result matches QI13's inference (about 19). **Paper 1's contact figure against the tuned rival single try is now: +19 of 626 blind under the strict rule (p 0.038), +31 by the pixel rule.** Limit carried: the rival's metal objects make the sets distinguishable by look. QI14 done.
 
+2026-12-04 14:01 UTC (cluster clock), Paper 1, **unattended stretch ended; report at `artifacts/notes/progress/setup/unattended-report-2026-12-04.md`; three items wait for the owner; the loop is stopped.**
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.

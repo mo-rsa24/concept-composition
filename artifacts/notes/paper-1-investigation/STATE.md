@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04 14:00 UTC: unattended stretch ended; report at `artifacts/notes/progress/setup/unattended-report-2026-12-04.md`; three items wait for the owner.
+
 - 2026-12-04: P1-cy passes: under the strict blind contact rule P1-ct's single try touches more often than the tuned joint single try (557 against 538, p 0.038; control accuracy 0.95). Contact against the tuned rival: +19 blind, +31 pixel.
 
 - 2026-12-04: the owner chose a stricter blind contact read; P1-cy registered (8x enlarged pictures, a visible grey gap means not touching, renderer-known calibration control, McNemar p < 0.05).
