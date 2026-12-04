@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: the owner asked for new angles on CT1, CT5 and CT6; P1-cn (remove, look ahead, undo), P1-co (amplified per-expert count) and P1-cp (expert-map steer at steps 6 to 14) registered with bars and run unattended.
+
 - 2026-12-04: P1-cj (fair Method C push) fails on every condition and is closed; P1-ci and CT2 to CT4 moved to the batch partition to escape a two-day bigbatch queue.
 
 - 2026-12-04: P1-cl's rule selected no threshold; CT6 closed after two revisions; step-18 removal reported as a trade (+45 counts, +10 too few).

@@ -2172,6 +2172,45 @@
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-04T05:47:49+00:00"
+    },
+    {
+      "id": "CT6d",
+      "label": "CT6d Remove, look ahead, undo (P1-cn)",
+      "owner": "s18",
+      "proof": "384 screen judged against its registered bar",
+      "needs": [
+        "CT6c"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T06:52:39+00:00"
+    },
+    {
+      "id": "CT5c",
+      "label": "CT5c Amplified per-expert count inside its colour (P1-co)",
+      "owner": "s18",
+      "proof": "384 screen judged against its registered bar",
+      "needs": [
+        "CT5b"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T06:52:39+00:00"
+    },
+    {
+      "id": "CT1b",
+      "label": "CT1b Expert-map steer at steps 6 to 14 (P1-cp)",
+      "owner": "s18",
+      "proof": "384 screen judged against its registered bar",
+      "needs": [
+        "CT1"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T06:52:39+00:00"
     }
   ],
   "blocks": [
@@ -2735,7 +2774,10 @@
         "QI8",
         "QI9",
         "CT6c",
-        "QI10"
+        "QI10",
+        "CT6d",
+        "CT5c",
+        "CT1b"
       ],
       "joiner": "~~~"
     }
