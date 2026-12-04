@@ -2356,10 +2356,11 @@
       "owner": "s18",
       "proof": "screen or blind read against its registered bar",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T14:05:28+00:00"
+      "updated": "2026-12-04T14:16:51+00:00",
+      "note": "equal network calls: P1-ct contact 555 against joint best-of-5 507 (p 2e-5); joint counts 607 against 505"
     }
   ],
   "blocks": [
