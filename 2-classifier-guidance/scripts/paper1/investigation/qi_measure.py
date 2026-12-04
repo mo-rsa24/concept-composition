@@ -60,6 +60,27 @@ QI6  CHOICE: per count k, min(real at k, 626-case set at k) pictures of each cla
      batch 64, horizontal flips; no early stopping. Gradient maps: SmoothGrad (16 copies, noise 0.03 on 0 to 1) of the 'generated'
      logit, absolute value, maximum over channels, on 16 held-out generated pictures the classifier calls generated, drawn with a
      fixed seed. Region labels are given by eye afterwards (subcommand qi6-labels) from the saved sheets.
+QI7  (registered on supervisor.md, 2026-12-04 04:02 UTC; the coordinator's message fixed the reads; no thresholds, numbers only).
+     Where the colour and material gap comes from. Sets:
+       lone_expert_red, lone_expert_blue   the lone experts' own pictures at the 626 evaluation cases (paper1-first-lone-red and
+                                           paper1-first-lone-blue, count-<k>/<seed>.png)
+       lone_train_red, lone_train_blue     the experts' training pictures: loop-6/m10/data/r-full.zip and b-full.zip, the exact 64-pixel
+                                           pictures the experts were trained on (zip picture i is render r<i // 5000 + 1> index
+                                           i mod 5000 of loop-6/m7/s2/renders, squashed by clevr_data.to_64; checked on 12 pictures).
+                                           CHOICE: one fixed draw of 626 per colour with the evaluation's count mix (134, 236, 256 from
+                                           sets 1, 2, 3), seed SEED + 7 (red), SEED + 8 (blue), so the expert pictures and their training pictures have the
+                                           same count mix and size.
+       real                                the 728 held-out joint renders, weighted to the evaluation's count mix as in QI3 to QI5.
+     (a) QI4's colour read on each colour's own solid pixels (the lone sets hold one colour), Wasserstein-1 per channel of the
+     expert pictures against their training pictures and against the real joint renders; references: training pictures against the
+     real joint renders, and ours seed 0 single try against the training pictures. KID with QI5's features and bootstrap for the
+     same pairs. QI6's classifier (group norm, same training, 5 folds, per-count balance by the smaller side) for: real joint
+     against lone expert (each colour), lone training against lone expert (each colour); references: real joint against lone
+     training (each colour).
+     (b) Audit, from the scene files and the renderer's settings records: per set, objects, material shares, size shares, shape
+     shares, scenes with at least one metal object; the colour values and settings from the generator's properties.json and the
+     settings-joint.txt records; sheets of 16 pictures per set at 64 pixels (with the scene file's metal count under each) to be
+     looked at by eye; one side-by-side sheet of 8 cases.
 
 Usage (co3 python; a small GPU helps QI5 and QI6, CPU works):
   python qi_measure.py all            # QI1 to QI6 and the summary
@@ -800,6 +821,291 @@ def qi6_labels(path):
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
+# QI7: where the colour and material gap comes from
+
+
+LOOP6 = Path("/datasets/mmolefe/poe_repair_min/loop-6")
+LONE_ZIP = {"red": LOOP6 / "m10/data/r-full.zip", "blue": LOOP6 / "m10/data/b-full.zip"}
+LONE_RENDERS = LOOP6 / "m7/s2/renders"
+LONE_EXPERT = {"red": ROOT / "paper1-first-lone-red", "blue": ROOT / "paper1-first-lone-blue"}
+GEN_DIR = Path("/datasets/mmolefe/poe_repair_min/loop-5/third_party/clevr-dataset-gen/image_generation")
+JOINT_SOURCES = [(0, 99999, "paper1-render-joint2", 0), (100000, 199999, "paper1-first-render-joint", 100000),
+                 (200000, 299999, "paper1-render-joint3", 200000), (400000, 499999, "paper1-render-joint4", 400000)]
+
+
+def lone_train_draw(colour):
+    """Zip indices of the fixed 626-picture draw with the evaluation's count mix, and their counts."""
+    rng = np.random.default_rng(SEED + 7 + (0 if colour == "red" else 1))
+    ek = counts_of("ours_s0")
+    idx, ks = [], []
+    for k in (1, 2, 3):
+        n = int((ek == k).sum())
+        pick = sorted(rng.choice(5000, n, replace=False).tolist())
+        idx += [(k - 1) * 5000 + i for i in pick]
+        ks += [k] * n
+    return np.array(idx), np.array(ks)
+
+
+def qi7_pictures(name):
+    if name in _cache:
+        return _cache[name]
+    import io
+    import zipfile
+    kind, colour = name.rsplit("_", 1)
+    if kind == "lone_expert":
+        paths = [LONE_EXPERT[colour] / f"count-{k}" / f"{s:06d}.png" for k, s in cases()]
+        _cache[name] = pcr.load_paths(paths)
+    else:
+        idx, _ = lone_train_draw(colour)
+        z = zipfile.ZipFile(LONE_ZIP[colour])
+        arr = [np.asarray(Image.open(io.BytesIO(z.read(f"{i // 1000:05d}/img{i:08d}.png"))).convert("RGB")) for i in idx]
+        _cache[name] = torch.from_numpy(np.stack(arr)).float() / 255.0
+    return _cache[name]
+
+
+def qi7_counts(name):
+    if name.startswith("lone_train"):
+        return lone_train_draw(name.rsplit("_", 1)[1])[1]
+    return counts_of("real" if name == "real" else "ours_s0")
+
+
+def check_zip_mapping(n=12):
+    """Zip picture i equals to_64 of render <c><i // 5000 + 1>_<i mod 5000>, on n pictures per colour."""
+    import io
+    import zipfile
+    sys.path.insert(0, str(HERE.parent.parent / "method_search"))
+    from clevr_data import to_64
+    rng = np.random.default_rng(SEED)
+    out = {}
+    for colour, c in (("red", "r"), ("blue", "b")):
+        z = zipfile.ZipFile(LONE_ZIP[colour])
+        same = 0
+        for i in rng.choice(15000, n, replace=False):
+            a = np.asarray(Image.open(io.BytesIO(z.read(f"{i // 1000:05d}/img{i:08d}.png"))).convert("RGB"))
+            p = LONE_RENDERS / f"{c}{i // 5000 + 1}" / "images" / f"{c}{i // 5000 + 1}_{i % 5000:06d}.png"
+            same += int(np.array_equal(a, np.uint8(np.rint(to_64(p) * 255))))
+        out[colour] = f"{same} of {n} identical"
+    return out
+
+
+def pics_any(name):
+    return qi7_pictures(name) if name.startswith("lone_") else pictures(name)
+
+
+def weights_any(name):
+    return real_weights() if name == "real" else np.ones(len(pics_any(name)))
+
+
+def hsv_of(name, colour):
+    from matplotlib.colors import rgb_to_hsv
+    imgs = pics_any(name)
+    red, blue = (m.numpy() for m in ps.colour_masks(imgs, empty()))
+    mask = red if colour == "red" else blue
+    idx = np.nonzero(mask)
+    hsv = rgb_to_hsv(imgs.numpy()[idx])
+    if colour == "red":
+        hsv[:, 0] = (hsv[:, 0] + 0.5) % 1.0
+    return hsv, weights_any(name)[idx[0]]
+
+
+def features_any(name):
+    key = ("feat", name)
+    if key not in _cache and name.startswith("lone_"):
+        x = qi7_pictures(name)
+        m = dino()
+        mean = torch.tensor([0.485, 0.456, 0.406], device=ps.DEV).view(1, 3, 1, 1)
+        std = torch.tensor([0.229, 0.224, 0.225], device=ps.DEV).view(1, 3, 1, 1)
+        xx = x.permute(0, 3, 1, 2)
+        fs = []
+        with torch.no_grad():
+            for i in range(0, len(xx), 128):
+                b = F.interpolate(xx[i:i + 128].to(ps.DEV), size=224, mode="bicubic", align_corners=False).clamp(0, 1)
+                fs.append(m((b - mean) / std).float().cpu())
+        _cache[key] = torch.cat(fs).double()
+    return _cache[key] if name.startswith("lone_") else features(name)
+
+
+def kid_pair(a, b, boot=2000):
+    """KID x1000 of set a against set b (b may be 'real', weighted) with QI5's bootstrap."""
+    fx, fy = features_any(a).to(ps.DEV), features_any(b).to(ps.DEV)
+    d = fx.shape[1]
+    kern = lambda u, v: (u @ v.T / d + 1) ** 3
+    Kxx, Kyy, Kxy = kern(fx, fx), kern(fy, fy), kern(fx, fy)
+    nx, ny = len(fx), len(fy)
+    w = torch.tensor(weights_any(b), dtype=torch.float64, device=ps.DEV)
+    ax, ay = torch.arange(nx, device=ps.DEV), torch.arange(ny, device=ps.DEV)
+    kid = kid_from(Kxx, Kyy, Kxy, ax, ay, w)
+    g = torch.Generator(device=ps.DEV).manual_seed(SEED)
+    p = w / w.sum()
+    bs = []
+    for _ in range(boot):
+        ix = torch.randint(0, nx, (nx,), generator=g, device=ps.DEV)
+        iy = torch.multinomial(p, ny, replacement=True, generator=g)
+        bs.append(kid_from(Kxx, Kyy, Kxy, ix, iy))
+    return {"kid_x1000": round(kid * 1000, 4), "ci95_x1000": [round(float(np.percentile(bs, q)) * 1000, 4) for q in (2.5, 97.5)]}
+
+
+def classify(a, b):
+    """QI6's classifier: set a is class 0, set b class 1; per count the smaller side's number from each, 5 folds."""
+    rng = np.random.default_rng(SEED)
+    ka, kb = qi7_counts(a), qi7_counts(b)
+    ia, ib = [], []
+    for k in (1, 2, 3):
+        n = min((ka == k).sum(), (kb == k).sum())
+        ia += sorted(rng.choice(np.nonzero(ka == k)[0], n, replace=False).tolist())
+        ib += sorted(rng.choice(np.nonzero(kb == k)[0], n, replace=False).tolist())
+    ia, ib = np.array(ia), np.array(ib)
+    fa, fb = np.zeros(len(ia), int), np.zeros(len(ib), int)
+    for k in (1, 2, 3):
+        for idx, fold, kk in ((ia, fa, ka), (ib, fb, kb)):
+            sel = np.nonzero(kk[idx] == k)[0]
+            fold[rng.permutation(sel)] = np.arange(len(sel)) % 5
+    x = torch.cat([pics_any(a).permute(0, 3, 1, 2)[ia], pics_any(b).permute(0, 3, 1, 2)[ib]])
+    y = torch.cat([torch.zeros(len(ia)), torch.ones(len(ib))])
+    fold = np.concatenate([fa, fb])
+    prob = np.zeros(len(x))
+    for f in range(5):
+        tr, te = np.nonzero(fold != f)[0], np.nonzero(fold == f)[0]
+        net = train_cnn(x[tr].clone(), y[tr], SEED + f)
+        with torch.no_grad():
+            prob[te] = torch.sigmoid(torch.cat([net(x[te][i:i + 256].to(ps.DEV)) for i in range(0, len(te), 256)])).cpu().numpy()
+    pred, yy = prob > 0.5, y.numpy().astype(bool)
+    per_fold = [round(float(0.5 * (pred[(fold == f) & yy].mean() + (~pred[(fold == f) & ~yy]).mean())), 4) for f in range(5)]
+    return {"per_class": int(len(ia)), "balanced_accuracy": round(float(0.5 * (pred[yy].mean() + (~pred[~yy]).mean())), 4),
+            "per_fold": per_fold}
+
+
+def scene_stats(scenes):
+    objs = [o for s in scenes for o in s["objects"]]
+    n = len(objs)
+    share = lambda key, val: round(sum(o[key] == val for o in objs) / n, 4)
+    return {"scenes": len(scenes), "objects": n, "metal_share": share("material", "metal"),
+            "rubber_share": share("material", "rubber"), "large_share": share("size", "large"),
+            "shapes": {sh: share("shape", sh) for sh in ("cube", "sphere", "cylinder")},
+            "colours": {c: share("color", c) for c in sorted({o["color"] for o in objs})},
+            "scenes_with_metal": round(sum(any(o["material"] == "metal" for o in s["objects"]) for s in scenes) / len(scenes), 4),
+            "metal_share_by_colour": {c: round(sum(o["material"] == "metal" for o in objs if o["color"] == c) /
+                                             max(1, sum(o["color"] == c for o in objs)), 4) for c in ("red", "blue")}}
+
+
+def joint_scene(number):
+    for lo, hi, folder, off in JOINT_SOURCES:
+        if lo <= number <= hi:
+            return json.loads((ROOT / folder / "renders/joint/scenes" / f"joint_{number - off:06d}.json").read_text())
+    raise KeyError(number)
+
+
+def lone_scene(colour, i):
+    c = colour[0]
+    return json.loads((LONE_RENDERS / f"{c}{i // 5000 + 1}" / "scenes" / f"{c}{i // 5000 + 1}_{i % 5000:06d}.json").read_text())
+
+
+def audit_sheet(imgs, labels, path):
+    tiles = [Image.fromarray((im.numpy() * 255).round().astype(np.uint8)).resize((256, 256), Image.NEAREST) for im in imgs]
+    tile_sheet(tiles, labels, 4).save(path)
+
+
+def qi7():
+    out = {"rule": "see the module docstring, QI7", "zip_mapping_check": check_zip_mapping(), "colour": {}, "kid": {},
+           "classifier": {}, "audit": {}}
+    # (a) colour
+    pairs = []
+    for c in ("red", "blue"):
+        pairs += [(f"lone_expert_{c}", f"lone_train_{c}", c), (f"lone_expert_{c}", "real", c),
+                  (f"lone_train_{c}", "real", c), ("ours_s0", f"lone_train_{c}", c)]
+    medians = {}
+    for a, b, c in pairs:
+        ha, wa = hsv_of(a, c)
+        hb, wb = hsv_of(b, c)
+        out["colour"][f"{a} vs {b} ({c} pixels)"] = {ch: round(float(stats.wasserstein_distance(ha[:, i], hb[:, i], wa, wb)), 5)
+                                                      for i, ch in enumerate(("hue", "saturation", "value"))}
+        for nm, h in ((a, ha), (b, hb)):
+            medians[f"{nm} {c}"] = [round(float(x), 4) for x in np.median(h, 0)]
+    out["colour_median_hsv"] = medians
+    # KID
+    for c in ("red", "blue"):
+        for a, b in ((f"lone_expert_{c}", f"lone_train_{c}"), (f"lone_expert_{c}", "real"), (f"lone_train_{c}", "real")):
+            out["kid"][f"{a} vs {b}"] = kid_pair(a, b)
+            print("kid", a, b, out["kid"][f"{a} vs {b}"], flush=True)
+    # classifier
+    for c in ("red", "blue"):
+        for a, b in (("real", f"lone_expert_{c}"), (f"lone_train_{c}", f"lone_expert_{c}"), ("real", f"lone_train_{c}")):
+            out["classifier"][f"{a} (0) vs {b} (1)"] = classify(a, b)
+            print("clf", a, b, out["classifier"][f"{a} (0) vs {b} (1)"], flush=True)
+    # (b) audit
+    props = json.loads((GEN_DIR / "data/properties.json").read_text())
+    out["audit"]["generator_properties"] = {"colours_rgb_0_255": {c: props["colors"][c] for c in ("red", "blue")},
+                                            "materials": props["materials"], "sizes": props["sizes"], "shapes": props["shapes"]}
+    settings = {}
+    for f in sorted(ROOT.glob("paper1-*render-joint*/settings-joint.txt")):
+        rows = [l.split(" | ") for l in f.read_text().splitlines()[1:]]
+        settings[f.parent.name] = {"rows": len(rows), "differ_from_expert_job": [r[0] for r in rows if r[-1].strip() != "yes"]}
+    out["audit"]["settings_records"] = settings
+    out["audit"]["settings_values"] = {l.split(" | ")[0]: l.split(" | ")[1] for l in
+                                       (ROOT / "paper1-first-render-joint/settings-joint.txt").read_text().splitlines()[1:]
+                                       if l.split(" | ")[0] in ("camera_jitter", "key_light_jitter", "fill_light_jitter",
+                                                                "back_light_jitter", "render_num_samples", "render_min_bounces",
+                                                                "render_max_bounces", "width", "height", "use_gpu", "blender",
+                                                                "base_scene_blendfile", "min_pixels_per_object")}
+    sets = {}
+    for c in ("red", "blue"):
+        sets[f"lone_train_{c} (all 15,000 training renders)"] = scene_stats([lone_scene(c, i) for i in range(15000)])
+        sets[f"lone_train_{c} (the 626 drawn)"] = scene_stats([lone_scene(c, i) for i in lone_train_draw(c)[0]])
+    pack = sorted(p for p in (REAL_PACK).glob("count-*/*.png"))
+    pack_scenes = [joint_scene(int(p.stem)) for p in pack]
+    sets["joint pack s1 (all 7,274)"] = scene_stats(pack_scenes)
+    sets["joint pack s1 held out (the 728 real renders)"] = scene_stats([joint_scene(int(n.split("/")[1][:-4])) for n in real_names()])
+    out["audit"]["sets"] = sets
+    # sheets: 16 of each, metal count from the scene file under each
+    rng = np.random.default_rng(SEED + 70)
+    for c in ("red", "blue"):
+        pick = sorted(rng.choice(626, 16, replace=False).tolist())
+        idx = lone_train_draw(c)[0]
+        lab = [f"{c[0]}{idx[i] // 5000 + 1}_{idx[i] % 5000} metal {sum(o['material'] == 'metal' for o in lone_scene(c, idx[i])['objects'])}"
+               for i in pick]
+        audit_sheet(qi7_pictures(f"lone_train_{c}")[pick], lab, OUT / f"qi7-sheet-lone-train-{c}.png")
+        audit_sheet(qi7_pictures(f"lone_expert_{c}")[pick], [f"c{cases()[i][0]} {cases()[i][1]}" for i in pick],
+                    OUT / f"qi7-sheet-lone-expert-{c}.png")
+    pick = sorted(rng.choice(728, 16, replace=False).tolist())
+    names = real_names()
+    lab = [f"{names[i]} metal {sum(o['material'] == 'metal' for o in joint_scene(int(names[i].split('/')[1][:-4]))['objects'])}"
+           for i in pick]
+    audit_sheet(pictures("real")[pick], lab, OUT / "qi7-sheet-joint-real.png")
+    # side by side: 8 cases; per case the lone training render of the same count (red, blue), the lone experts' pictures at the
+    # case's seed, a real joint render of the same count, ours seed 0 single try at the case's seed
+    rk = counts_of("real")
+    cols = []
+    labels = []
+    cpick = sorted(rng.choice(626, 8, replace=False).tolist())
+    for i in cpick:
+        k, s = cases()[i]
+        row = []
+        for c in ("red", "blue"):
+            ti = int(np.nonzero(lone_train_draw(c)[1] == k)[0][i % 50])
+            row += [qi7_pictures(f"lone_train_{c}")[ti], qi7_pictures(f"lone_expert_{c}")[i]]
+        ri = int(np.nonzero(rk == k)[0][i % int((rk == k).sum())])
+        row += [pictures("real")[ri], pictures("ours_s0")[i]]
+        cols.append(row)
+        labels.append(f"count {k}, seed {s}")
+    head = ["red training render", "red expert picture", "blue training render", "blue expert picture", "joint render", "ours"]
+    W = 6 * (256 + 6)
+    sheet = Image.new("RGB", (W, 18 + len(cols) * (256 + 20)), "white")
+    d = ImageDraw.Draw(sheet)
+    for j, h in enumerate(head):
+        d.text((j * 262 + 4, 3), h, fill="black")
+    for r, row in enumerate(cols):
+        y = 18 + r * 276
+        for j, im in enumerate(row):
+            sheet.paste(Image.fromarray((im.numpy() * 255).round().astype(np.uint8)).resize((256, 256), Image.NEAREST), (j * 262, y))
+        d.text((4, y + 258), labels[r] + " (training and joint renders: same count, not the same scene)", fill="black")
+    sheet.save(OUT / "qi7-side-by-side.png")
+    out["sheets"] = [str(OUT / f) for f in ("qi7-sheet-lone-train-red.png", "qi7-sheet-lone-expert-red.png",
+                                            "qi7-sheet-lone-train-blue.png", "qi7-sheet-lone-expert-blue.png",
+                                            "qi7-sheet-joint-real.png", "qi7-side-by-side.png")]
+    return fc.write_json(OUT / "qi7.json", out), out
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
 # Summary
 
 
@@ -841,6 +1147,23 @@ def summary():
         for s, v in q[6]["sets"].items():
             L.append(f"| {s} | {v['balanced_accuracy']} | {v['per_fold']} | {v.get('label_counts') or 'not yet labelled'} |")
         L.append("")
+    q7 = OUT / "qi7.json"
+    if q7.exists():
+        r = json.loads(q7.read_text())
+        L += ["QI7: where the colour and material gap comes from (numbers only, no thresholds registered)", "",
+              "| colour read: Wasserstein-1 | hue | saturation | value |", "|---|---|---|---|"]
+        L += [f"| {k} | {v['hue']} | {v['saturation']} | {v['value']} |" for k, v in r["colour"].items()]
+        L += ["", "| KID x1000 | value | 95% CI |", "|---|---|---|"]
+        L += [f"| {k} | {v['kid_x1000']} | {v['ci95_x1000']} |" for k, v in r["kid"].items()]
+        L += ["", "| classifier | per class | balanced accuracy | per fold |", "|---|---|---|---|"]
+        L += [f"| {k} | {v['per_class']} | {v['balanced_accuracy']} | {v['per_fold']} |" for k, v in r["classifier"].items()]
+        L += ["", "| audit set | scenes | objects | metal share | scenes with metal | large share | cube / sphere / cylinder |",
+              "|---|---|---|---|---|---|---|"]
+        for k, v in r["audit"]["sets"].items():
+            sh = v["shapes"]
+            L.append(f"| {k} | {v['scenes']} | {v['objects']} | {v['metal_share']} | {v['scenes_with_metal']} | "
+                     f"{v['large_share']} | {sh['cube']} / {sh['sphere']} / {sh['cylinder']} |")
+        L.append("")
     L += ["Notes", ""]
     if 2 in q:
         L.append("- QI2, post hoc and not registered: pictures with a floating faint patch (more than 2 pixels from any solid "
@@ -859,7 +1182,7 @@ def summary():
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["all", "qi1", "qi2", "qi3", "qi4", "qi5", "qi6", "qi6-labels", "summary"])
+    ap.add_argument("what", choices=["all", "qi1", "qi2", "qi3", "qi4", "qi5", "qi6", "qi6-labels", "qi7", "summary"])
     ap.add_argument("--labels")
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
