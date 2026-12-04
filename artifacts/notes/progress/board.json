@@ -1407,11 +1407,11 @@
       "owner": "s18",
       "proof": "384 screen and blind round judged against the P1-cc bar",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "note": "running, commit 3bd011bf",
-      "updated": "2026-12-04T03:53:09+00:00"
+      "note": "failed its gate: 272 with repair, 268 without, against 275 (bar +40)",
+      "updated": "2026-12-04T03:59:54+00:00"
     },
     {
       "id": "CT6",
@@ -1419,11 +1419,11 @@
       "owner": "s18",
       "proof": "384 screen judged against the P1-cd bar",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "note": "running, commit 3bd011bf",
-      "updated": "2026-12-04T03:53:09+00:00"
+      "note": "failed on too-few: 318 counts right (+43) but too few 29 against 19 (bar at most +5); no better than P1-bs",
+      "updated": "2026-12-04T03:59:54+00:00"
     },
     {
       "id": "CT7",
