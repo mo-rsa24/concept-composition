@@ -1448,7 +1448,6 @@
         "CT3",
         "CT4",
         "CT6",
-        "CT6c",
         "CT7",
         "CT9"
       ],
@@ -2154,10 +2153,11 @@
       "owner": "s18",
       "proof": "384 screen judged against its bar",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T05:33:43+00:00"
+      "updated": "2026-12-04T06:07:49+00:00",
+      "note": "rule selected no threshold (too few 6 at every t against 4); confidence does not separate true extras; CT6 closed"
     },
     {
       "id": "QI10",
