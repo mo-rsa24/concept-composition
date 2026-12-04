@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-cq fails on contact (555 against 566 on the 626, best of 4); P1-cr not run; the pass-schedule quality idea is closed and reported as a trade.
+
 - 2026-12-04: P1-cs's extra blind too-few cases come mostly from the inherited step-14 skip rule (10 of 20), not the step-18 removal (about 6); P1-ct registered: B442's step 14 unchanged plus step-18 removal with the both-colour undo.
 
 - 2026-12-04: P1-cs blind: counts right 317 against 286 (p 0.0002), too few 39 against 25 (limit +5): fails as written; the counter under-reads too few after removal; diagnosis requested.
