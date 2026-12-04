@@ -1452,9 +1452,11 @@
         "CT7",
         "CT9"
       ],
-      "state": "todo",
+      "state": "done",
       "serves": "Paper 1",
-      "objective": "Count in one try"
+      "objective": "Count in one try",
+      "note": "one-try method P1-ct passes blind on the 626 (P1-cu)",
+      "updated": "2026-12-04T09:50:23+00:00"
     },
     {
       "id": "U1",
@@ -2250,11 +2252,24 @@
       "needs": [
         "CT6d"
       ],
+      "state": "done",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T09:50:23+00:00",
+      "note": "PASSES blind on the 626: counts right 500 against 431 (p 2.5e-12), too few 72 against 74, contact 557 against 565"
+    },
+    {
+      "id": "CT8b",
+      "label": "CT8b P1-ct inside best of 4 on the 626, blind (P1-cv)",
+      "owner": "s18",
+      "proof": "blind read against P1-bt on the 626",
+      "needs": [
+        "CT6e"
+      ],
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T09:44:30+00:00",
-      "note": "sampled; learned 494 against 426, too few +1, pixel contact −17; 13 blind reviewers counting"
+      "updated": "2026-12-04T09:50:23+00:00"
     }
   ],
   "blocks": [
@@ -2824,7 +2839,8 @@
         "CT1b",
         "QI11",
         "QI12",
-        "CT6e"
+        "CT6e",
+        "CT8b"
       ],
       "joiner": "~~~"
     }

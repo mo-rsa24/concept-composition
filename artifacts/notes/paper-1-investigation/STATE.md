@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-cu passes: P1-ct single try beats B442 blind on the 626 (counts right 500 against 431, p 2.5e-12; too few −2; contact −8). P1-ct is the new single-try sampler. P1-cv (P1-ct inside best of 4, blind against P1-bt) registered.
+
 - 2026-12-04: P1-cu registered unattended: P1-ct's single try on the 626 evaluation cases, read blind against B442 (McNemar p < 0.05, too few at most +8, contact at most −16).
 
 - 2026-12-04: QI12: the learned counter catches 0.54 of blind too-few cases on P1-cs (0.72 to 0.82 on B442); a removal method's too-few is provisional until read blind.
