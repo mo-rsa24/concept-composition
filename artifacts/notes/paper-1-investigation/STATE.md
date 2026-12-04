@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: halved late pass fails its blind single-try round by one (275 against 286, limit −10; all extra objects); P1-cr registered: halved schedule only inside best of 4, judged blind on the 626 against P1-bt's 585.
+
 - 2026-12-04: P1-cm passes (both arms); halved late second pass goes forward (KID 888 to 628, ghosts 0.091 to 0.010, contact 357 against 356). P1-cq (626 best of 4) and a blind round registered.
 
 - 2026-12-04: the owner asked for new angles on CT1, CT5 and CT6; P1-cn (remove, look ahead, undo), P1-co (amplified per-expert count) and P1-cp (expert-map steer at steps 6 to 14) registered with bars and run unattended.
