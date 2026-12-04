@@ -2196,10 +2196,11 @@
       "needs": [
         "CT5b"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T06:52:39+00:00"
+      "updated": "2026-12-04T07:39:49+00:00",
+      "note": "fails (280, too few 28); labels stop at 3 so count 3 untouched; closed"
     },
     {
       "id": "CT1b",
@@ -2209,10 +2210,11 @@
       "needs": [
         "CT1"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T06:52:39+00:00"
+      "updated": "2026-12-04T07:39:49+00:00",
+      "note": "fails (280 against 295); +5 on the 256 cases it reaches; closed"
     },
     {
       "id": "QI11",

@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-co and P1-cp (the experts' own count push) fail at 280 against 295 and are closed: the count labels stop at 3, so count-3 cases cannot be pushed, and the gain elsewhere is +5.
+
 - 2026-12-04: P1-cs (remove at step 18, look ahead, undo unless both colours read right) passes its screen: counts right 275 to 322, too few 19 to 23, contact 356 to 359. Blind round registered (McNemar p < 0.05, too few at most +5, contact at most −10).
 
 - 2026-12-04: halved late pass fails its blind single-try round by one (275 against 286, limit −10; all extra objects); P1-cr registered: halved schedule only inside best of 4, judged blind on the 626 against P1-bt's 585.
