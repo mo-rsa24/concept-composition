@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: QI12: the learned counter catches 0.54 of blind too-few cases on P1-cs (0.72 to 0.82 on B442); a removal method's too-few is provisional until read blind.
+
 - 2026-12-04: P1-ct fails its screen (308 against 315; too few +1); CT6d closed. QI12 (counter against blind calls) registered as a CPU read.
 
 - 2026-12-04: P1-cq fails on contact (555 against 566 on the 626, best of 4); P1-cr not run; the pass-schedule quality idea is closed and reported as a trade.

@@ -2236,10 +2236,11 @@
       "owner": "s18",
       "proof": "agreement table per set and failure type",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-04T08:07:28+00:00"
+      "updated": "2026-12-04T08:13:02+00:00",
+      "note": "counter catches 0.54 of blind too-few on P1-cs (0.72 to 0.82 on B442); removal screens need blind too-few reads"
     }
   ],
   "blocks": [
