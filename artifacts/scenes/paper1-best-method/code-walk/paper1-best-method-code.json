@@ -16,7 +16,7 @@
       "deltanet",
       "cond"
      ],
-     "why": "Builds the correction δ as a small U-Net. load_interaction builds it at the checkpoint's width, 192, which gives 9,935,939 weights (the class default WIDTH is only a fallback). conv_in reads 12 channels at 64 × 64; enc keeps 192 channels there; mid holds 384 channels at 32 × 32; dec reads the upsampled 384 joined to the 192-channel skip, 576 channels, and conv_out returns 3. conv_out starts at zero, so an untrained δ is exactly 0 and the denoiser is the plain sum. The checkpoint sets neither attention16 nor two_count, so those branches are off.",
+     "why": "Builds the correction δ as a small U-Net of base width w. At the width the checkpoint carries, 192 (loaded in 3.1), conv_in reads 12 channels at 64 × 64; enc keeps 192 channels there; mid holds 384 channels at 32 × 32; dec reads the upsampled 384 joined to the 192-channel skip, 576 channels, and conv_out returns 3. conv_out starts at zero, so a newly built δ is exactly 0 and the denoiser is the plain sum.",
      "docs": "none",
      "math": [
       "\\textcolor{#c86a0a}{\\delta}(x,\\sigma,k,\\textcolor{#6b7a88}{D_{\\text{red}}},\\textcolor{#6b7a88}{D_{\\text{blue}}},\\textcolor{#6b7a88}{D_{\\text{empty}}}) = c_{\\text{out}}(\\sigma)\\,\\textcolor{#c86a0a}{F}\\big(c_{\\text{in}}(\\sigma)\\,\\textcolor{#1f5fd0}{x},\\ \\textcolor{#6b7a88}{D_{\\text{red}}},\\ \\textcolor{#6b7a88}{D_{\\text{blue}}},\\ \\textcolor{#6b7a88}{D_{\\text{empty}}};\\ \\sigma,\\ k\\big)",
@@ -180,11 +180,12 @@
      "boxes": [
       "cond"
      ],
-     "why": "The noise level enters as c = log(σ) / 4, at 16 frequencies spaced evenly in octaves from π to 2^7 π, the sine and cosine of each: 32 values. Joined to the 3-value one-hot of k they are the input of the conditioning MLP, which ends at 256 values. At the first step, σ = 80 and c = 1.10.",
+     "why": "The noise level enters as c = log(σ) / 4, at 16 frequencies spaced evenly in octaves from π to 2^7 π, the sine and cosine of each: 32 values. Joined to the 3-value one-hot of k they are the input of the conditioning MLP, which ends at 256 values.",
      "docs": "none",
      "math": [
       "c = \\tfrac14 \\log\\sigma,\\qquad f_i = \\pi\\, 2^{7i/15},\\quad i = 0, \\dots, 15",
-      "\\text{fourier}(\\sigma) = [\\,\\sin(c f_0), \\dots, \\sin(c f_{15}),\\ \\cos(c f_0), \\dots, \\cos(c f_{15})\\,] \\in \\mathbb{R}^{32}"
+      "\\text{fourier}(\\sigma) = [\\,\\sin(c f_0), \\dots, \\sin(c f_{15}),\\ \\cos(c f_0), \\dots, \\cos(c f_{15})\\,] \\in \\mathbb{R}^{32}",
+      "\\sigma = 80:\\quad c = \\tfrac14 \\log 80 = 1.10"
      ],
      "terms": [
       {
@@ -204,10 +205,11 @@
       "x",
       "deltanet"
      ],
-     "why": "x is a clean picture plus σ times unit noise, so its variance is σ_data² + σ², with σ_data = 0.5 (SIGMA_DATA). c_in divides that out before F reads x: c_in = 0.0125 at σ = 80, 0.259 at step 14 (σ = 3.83).",
+     "why": "x is a clean picture plus σ times unit noise, so its variance is σ_data² + σ², with σ_data = 0.5 (SIGMA_DATA). c_in divides that out before F reads x.",
      "docs": "none",
      "math": [
-      "c_{\\text{in}}(\\sigma) = \\frac{1}{\\sqrt{\\sigma_{\\text{data}}^2 + \\sigma^2}}"
+      "c_{\\text{in}}(\\sigma) = \\frac{1}{\\sqrt{\\sigma_{\\text{data}}^2 + \\sigma^2}}",
+      "c_{\\text{in}}(80) = 0.0125,\\qquad c_{\\text{in}}(3.83) = 0.259\\ \\ (\\text{step } 14)"
      ],
      "terms": [
       {
@@ -231,10 +233,11 @@
      "boxes": [
       "deltanet"
      ],
-     "why": "c_out is close to σ_data = 0.5 when σ is large and close to σ when σ is small, so the same F moves the picture most while it is least known: c_out = 0.5000 at σ = 80 and 0.496 at step 14.",
+     "why": "c_out puts F on the scale of a clean picture. It is close to σ_data = 0.5 when σ is large and shrinks with σ near the end, so the same F moves the picture most while it is least known.",
      "docs": "none",
      "math": [
-      "c_{\\text{out}}(\\sigma) = \\frac{\\sigma\\,\\sigma_{\\text{data}}}{\\sqrt{\\sigma^2 + \\sigma_{\\text{data}}^2}}"
+      "c_{\\text{out}}(\\sigma) = \\frac{\\sigma\\,\\sigma_{\\text{data}}}{\\sqrt{\\sigma^2 + \\sigma_{\\text{data}}^2}}",
+      "c_{\\text{out}}(80) = 0.5000,\\qquad c_{\\text{out}}(3.83) = 0.496\\ \\ (\\text{step } 14)"
      ],
      "terms": [
       {
@@ -289,7 +292,7 @@
       "experts",
       "combine"
      ],
-     "why": "Fixes what every evaluation sees: both experts are told the one-hot of k, δ is told k, and scale is 1. The best method calls it as interaction_denoiser(nets, model, k, n, applications=2) (section 3.1); blue_k, delta_k, schedule and guidance keep their defaults and change nothing.",
+     "why": "Sets what every evaluation sees: both experts are told the one-hot of k, δ is told k, and with the default scale δ is added at full strength. blue_k, delta_k, schedule and guidance keep their defaults and change nothing. Section 3.1 shows the best method asking for two applications.",
      "docs": "none",
      "terms": [
       {
@@ -333,7 +336,7 @@
       "deltanet",
       "combine"
      ],
-     "why": "One evaluation. The three experts are called once and the plain sum gets δ. With applications = 2, δ is called a second time on the red and blue guesses each shifted by half the correction so far, so the plain sum of what δ reads is the corrected guess. That is 3 expert calls and 2 δ calls, 5 calls per evaluation.",
+     "why": "One evaluation calls the three frozen experts once, and the first δ is added to their plain sum. The second δ call does not repeat the first: it reads red and blue guesses shifted by half the first correction, so the plain sum it sees is D_1. One evaluation makes 3 expert calls and 2 δ calls in sequence, 5 calls in all.",
      "docs": "none",
      "math": [
       "D_1 = \\textcolor{#6b7a88}{D_{\\text{red}}} + \\textcolor{#6b7a88}{D_{\\text{blue}}} - \\textcolor{#6b7a88}{D_{\\text{empty}}} + \\textcolor{#c86a0a}{\\delta}(x, \\sigma, k, \\textcolor{#6b7a88}{D_{\\text{red}}}, \\textcolor{#6b7a88}{D_{\\text{blue}}}, \\textcolor{#6b7a88}{D_{\\text{empty}}})",
@@ -455,8 +458,11 @@
       "plan",
       "hold"
      ],
-     "why": "The correction twice per step, repair at step 14, a 4-step preview, gap 2 pixels, allowed centres grown by 3, copies grown by 1, removals grown by 2. Without a repair a picture costs 2 × 32 − 1 = 63 evaluations.",
-     "docs": "none"
+     "why": "The repair's settings sit in the source as constants, each with its reason in the comment beside it. HOLD is the one the best sampler overrides (3.2).",
+     "docs": "none",
+     "math": [
+      "\\text{evaluations without a repair} = 2 \\times 32 - 1 = 63"
+     ]
     },
     {
      "id": "objects",
@@ -497,11 +503,12 @@
      "boxes": [
       "plan"
      ],
-     "why": "A convolution of the occupied map with the copy's shape finds every shift where the copy touches nothing; of those whose centre lies on the allowed map, the one nearest the mean centre of the objects already there wins.",
+     "why": "Sliding the copy's shape over the occupied map (F.conv2d, which does not flip the copy) finds every shift where the copy touches nothing. Of those whose centre lies on the allowed map, the one nearest the mean centre of the objects already there wins.",
      "docs": "none",
      "math": [
       "(dy, dx)^{*} = \\arg\\min_{\\text{free},\\ \\text{centre allowed}} \\big\\| \\,\\text{centre} + (dy, dx) - \\bar c\\, \\big\\|^2",
-      "\\text{free} \\iff (\\text{occupied} \\star \\text{copy})(dy, dx) < 0.5"
+      "\\text{hit}(y, x) = \\sum_{u, v} \\text{occupied}(y + u, x + v)\\,\\text{copy}(u, v)",
+      "\\text{free}(y, x) \\iff \\text{hit}(y, x) < 0.5"
      ],
      "terms": [
       {
@@ -659,7 +666,7 @@
       "deltanet",
       "combine"
      ],
-     "why": "The centre-head checkpoint (paper1-methodA-joint4-w192-u48k-centre/interaction.pt, the --checkpoint default) through interaction_denoiser with applications = lr.APPLICATIONS = 2.",
+     "why": "The centre-head checkpoint (paper1-methodA-joint4-w192-u48k-centre/interaction.pt, the --checkpoint default) is loaded by pi.load_interaction, which builds InteractionNet at the checkpoint's width, 192: 9,935,939 weights. The checkpoint sets neither attention16 nor two_count, so those branches of 1.1 and 1.2 stay off. It is called through interaction_denoiser with applications = lr.APPLICATIONS = 2.",
      "docs": "none"
     },
     {
@@ -719,7 +726,7 @@
       "preview",
       "plan"
      ],
-     "why": "At step 14 the preview starts from the held D, and the plan is lr.plan_repair (2.9): the 626-case run used --counter blob, so the else branch runs and plan_repair_learned is not called. Pictures with nothing to fix are left alone.",
+     "why": "At step 14 the code passes D through held before the preview. With one repair step no hold is active yet, so this is still D. The plan is lr.plan_repair (2.9): the 626-case run used --counter blob, so the else branch runs and plan_repair_learned is not called. Pictures with nothing to fix carry on unchanged.",
      "docs": "none",
      "pictures": [
       {
@@ -780,12 +787,13 @@
      "boxes": [
       "heun"
      ],
-     "why": "An Euler step to σ_(i+1), then a second evaluation there and the average of the two slopes, except at the last step. That is 2 evaluations per step, 63 for 32 steps without a repair. The σ_i come from paper1_sample.sigmas: 80 at step 0, 3.83 at step 14, 0.002 at step 31, then 0.",
+     "why": "The sampler takes an Euler step to the next noise level. Except on the last step it evaluates the denoiser again there and averages the two slopes, which gives 63 evaluations over 32 steps when no repair adds work.",
      "docs": "none",
      "math": [
       "d_i = \\frac{\\textcolor{#1f5fd0}{x}_i - D(\\textcolor{#1f5fd0}{x}_i, \\sigma_i)}{\\sigma_i},\\qquad \\tilde x = \\textcolor{#1f5fd0}{x}_i + (\\sigma_{i+1} - \\sigma_i)\\, d_i",
       "\\textcolor{#1f5fd0}{x}_{i+1} = \\textcolor{#1f5fd0}{x}_i + (\\sigma_{i+1} - \\sigma_i)\\,\\tfrac12\\Big(d_i + \\frac{\\tilde x - D(\\tilde x, \\sigma_{i+1})}{\\sigma_{i+1}}\\Big)\\quad (i < 31)",
-      "\\sigma_i = \\Big(80^{1/7} + \\tfrac{i}{31}\\big(0.002^{1/7} - 80^{1/7}\\big)\\Big)^{7}"
+      "\\sigma_i = \\Big(80^{1/7} + \\tfrac{i}{31}\\big(0.002^{1/7} - 80^{1/7}\\big)\\Big)^{7}",
+      "\\sigma_0 = 80,\\quad \\sigma_{14} = 3.83,\\quad \\sigma_{31} = 0.002,\\quad \\sigma_{32} = 0"
      ],
      "terms": [
       {
@@ -873,7 +881,7 @@
      "boxes": [
       "counter"
      ],
-     "why": "A second small U-Net, trained apart from the sampler on rendered scenes whose object centres are known. It reads the picture and its difference from the mean empty scene (6 channels) and returns two 64 × 64 maps, red centres and blue centres. Two touching objects of one colour give two peaks, where the blob counter sees one component.",
+     "why": "A second small U-Net, trained apart from the sampler on rendered scenes whose object centres are known. It reads the picture and its difference from the mean empty scene (6 channels) and returns two 64 × 64 maps, red centres and blue centres. It is trained to put one peak on each visible object, so it can separate two touching objects of one colour when it draws two peaks; the blob counter always joins their connected pixels into one.",
      "docs": "none",
      "math": [
       "H = \\text{sigmoid}\\big(\\text{U-Net}([\\,2p - 1,\\ 4(p - \\bar E)\\,])\\big) \\in [0, 1]^{2 \\times 64 \\times 64}"
@@ -899,7 +907,7 @@
     },
     {
      "id": "peaks",
-     "title": "3.10 peaks: one object per local maximum",
+     "title": "3.10 peaks: count the local maxima above the threshold",
      "lines": [
       129,
       136
@@ -907,7 +915,7 @@
      "boxes": [
       "counter"
      ],
-     "why": "A pixel is a peak when it is the largest in its 3 × 3 neighbourhood and above the threshold the counter's checkpoint carries (chosen on validation renders).",
+     "why": "A pixel is a peak when it equals the largest value in its 3 × 3 neighbourhood and exceeds the threshold the counter's checkpoint carries (chosen on validation renders). Every such pixel counts; there is no separate step that merges a flat top into one peak.",
      "docs": "none",
      "math": [
       "(y, x) \\text{ is a peak of colour } c \\iff H_c(y, x) = \\max_{3 \\times 3} H_c \\ \\text{ and } \\ H_c(y, x) > \\tau"

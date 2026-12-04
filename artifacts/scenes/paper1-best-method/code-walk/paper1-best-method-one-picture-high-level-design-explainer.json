@@ -2,7 +2,7 @@
  "title": "Paper 1's best method: the code path that makes one picture",
  "page_title": "Paper 1 Best Method Code",
  "subtitle": "paper1_interaction.py, paper1_layout_repair.py, paper1_best_sampler.py, paper1_improved_sampler.py",
- "lede": "The top lane runs at every evaluation: three frozen experts, their plain sum, and the trained correction δ added twice. The middle lane is one try of the sampler with the repair at step 14. The bottom lane runs the try 4 times and keeps the first picture the learned counter reads as (k, k).",
+ "lede": "The top lane runs at every evaluation: three frozen experts form the plain sum, then the trained correction runs twice in sequence, its second call reading guesses whose plain sum is the first corrected guess. The middle lane is one try of the sampler with the repair at step 14. The bottom lane runs the try 4 times and keeps the first picture the learned counter reads as (k, k).",
  "look": "deep-learning",
  "flow": "computation",
  "row_h": 128,
@@ -32,7 +32,7 @@
    "kind": "op",
    "eyebrow": "hidden",
    "label": "conditioning e",
-   "sub": "log σ / 4: 32 sin, cos + k → 256",
+   "sub": "16 sin + 16 cos, one-hot k → 256",
    "col": 1.35,
    "row": 1.1
   },
@@ -40,7 +40,7 @@
    "id": "deltanet",
    "kind": "block",
    "eyebrow": "trained correction",
-   "label": "δ = c_out · F(...)",
+   "label": "δ₁, then δ₂",
    "sub": "9,935,939 weights, width 192",
    "col": 2.7,
    "row": 0.55
@@ -50,7 +50,7 @@
    "kind": "op",
    "eyebrow": "corrected guess",
    "label": "D_new",
-   "sub": "plain sum + δ, δ 2 times",
+   "sub": "sum + δ₁, then + δ₂",
    "col": 4.05,
    "row": 0
   },
@@ -96,7 +96,7 @@
    "cells": "4x1",
    "eyebrow": "best of 4",
    "label": "4 finished tries",
-   "sub": "seed s + 1,000,000 j",
+   "sub": "try j starts at seed s + 1,000,000 j",
    "col": 4.05,
    "row": 3.65
   },
@@ -164,7 +164,8 @@
    "from": "deltanet",
    "to": "combine",
    "style": "sync",
-   "label": "δ"
+   "label": "δ₁; D₁ back for δ₂",
+   "both": true
   },
   {
    "from": "combine",
@@ -202,7 +203,7 @@
    "to": "tries",
    "style": "sync",
    "sides": "bt",
-   "label": "finished x, ×4"
+   "label": "run the whole try ×4"
   },
   {
    "from": "tries",

@@ -134,12 +134,11 @@ def sec(f, sid, title, lines, boxes, why, math_=None, terms=None, pictures=None)
 # 1. paper1_interaction.py: the correction and the corrected denoiser -----------------------------------------------------
 sec("inter", "net-init", "1.1 InteractionNet.__init__: the correction's layers",
     L("inter", "class InteractionNet(nn.Module):", "self.attn = Attention16(2 * w, groups=groups)"), ["deltanet", "cond"],
-    f"Builds the correction δ as a small U-Net. load_interaction builds it at the checkpoint's width, {w}, which gives "
-    f"{fmt(D['weights'])} weights (the class default WIDTH is only a fallback). conv_in reads {cin} channels at "
+    f"Builds the correction δ as a small U-Net of base width w. At the width the checkpoint carries, {w} (loaded in 3.1), "
+    f"conv_in reads {cin} channels at "
     f"{lev[0][1]} × {lev[0][1]}; enc keeps {lev[0][0]} channels there; mid holds {lev[1][0]} channels at {lev[1][1]} × {lev[1][1]}; "
     f"dec reads the upsampled {lev[1][0]} joined to the {lev[0][0]}-channel skip, {skip} channels, and conv_out returns {out_ch}. "
-    "conv_out starts at zero, so an untrained δ is exactly 0 and the denoiser is the plain sum. The checkpoint sets neither "
-    "attention16 nor two_count, so those branches are off.",
+    "conv_out starts at zero, so a newly built δ is exactly 0 and the denoiser is the plain sum.",
     [rf"{dl}(x,\sigma,k,{Dr},{Db},{De}) = c_{{\text{{out}}}}(\sigma)\,{Fm}\big(c_{{\text{{in}}}}(\sigma)\,{x},\ {Dr},\ {Db},\ {De};\ \sigma,\ k\big)",
      rf"\text{{conv\_in}}: {cin} \to {lev[0][0]}\ ({lev[0][1]}\times{lev[0][1]}),\quad \text{{enc}}: {lev[0][0]} \to {lev[0][0]}",
      rf"\text{{mid}}: {lev[0][0]} \to {lev[1][0]}\ ({lev[1][1]}\times{lev[1][1]}),\quad \text{{dec}}: {lev[1][0]} + {lev[0][0]} = {skip} \to {lev[0][0]},\quad \text{{conv\_out}}: {lev[0][0]} \to {out_ch}",
@@ -183,24 +182,27 @@ sec("inter", "fourier", "1.5 fourier: σ as 32 sines and cosines",
     L("inter", "def fourier(sigma):", "return torch.cat([(c_noise * freqs).sin()"), ["cond"],
     f"The noise level enters as c = log(σ) / 4, at {D['fourier'] // 2} frequencies spaced evenly in octaves from π to 2^7 π, "
     f"the sine and cosine of each: {D['fourier']} values. Joined to the {D['count_onehot']}-value one-hot of k they are the "
-    f"input of the conditioning MLP, which ends at {D['cond_values']} values. At the first step, σ = {SIG[0]:g} and "
-    f"c = {f2(c_noise0)}.",
+    f"input of the conditioning MLP, which ends at {D['cond_values']} values.",
     [r"c = \tfrac14 \log\sigma,\qquad f_i = \pi\, 2^{7i/15},\quad i = 0, \dots, 15",
-     rf"\text{{fourier}}(\sigma) = [\,\sin(c f_0), \dots, \sin(c f_{{15}}),\ \cos(c f_0), \dots, \cos(c f_{{15}})\,] \in \mathbb{{R}}^{{{D['fourier']}}}"],
+     rf"\text{{fourier}}(\sigma) = [\,\sin(c f_0), \dots, \sin(c f_{{15}}),\ \cos(c f_0), \dots, \cos(c f_{{15}})\,] \in \mathbb{{R}}^{{{D['fourier']}}}",
+     rf"\sigma = {SIG[0]:g}:\quad c = \tfrac14 \log {SIG[0]:g} = {f2(c_noise0)}"],
     [t_sig])
 
 sec("inter", "c-in", "1.6 c_in: the noisy picture scaled to unit variance",
     L("inter", "def c_in(sigma):", "return 1 /"), ["x", "deltanet"],
     f"x is a clean picture plus σ times unit noise, so its variance is σ_data² + σ², with σ_data = {SD:g} (SIGMA_DATA). "
-    f"c_in divides that out before F reads x: c_in = {c_in(SIG[0]):.4f} at σ = {SIG[0]:g}, {c_in(sig_r):.3f} at step {r} "
-    f"(σ = {f2(sig_r)}).",
-    [r"c_{\text{in}}(\sigma) = \frac{1}{\sqrt{\sigma_{\text{data}}^2 + \sigma^2}}"], [t_x, t_sig])
+    "c_in divides that out before F reads x.",
+    [r"c_{\text{in}}(\sigma) = \frac{1}{\sqrt{\sigma_{\text{data}}^2 + \sigma^2}}",
+     rf"c_{{\text{{in}}}}({SIG[0]:g}) = {c_in(SIG[0]):.4f},\qquad c_{{\text{{in}}}}({f2(sig_r)}) = {c_in(sig_r):.3f}\ \ (\text{{step }} {r})"],
+    [t_x, t_sig])
 
 sec("inter", "c-out", "1.7 c_out: how far δ may move the picture",
     L("inter", "def c_out(sigma):", "return sigma * SIGMA_DATA"), ["deltanet"],
-    f"c_out is close to σ_data = {SD:g} when σ is large and close to σ when σ is small, so the same F moves the picture most "
-    f"while it is least known: c_out = {c_out(SIG[0]):.4f} at σ = {SIG[0]:g} and {c_out(sig_r):.3f} at step {r}.",
-    [r"c_{\text{out}}(\sigma) = \frac{\sigma\,\sigma_{\text{data}}}{\sqrt{\sigma^2 + \sigma_{\text{data}}^2}}"], [t_sig])
+    f"c_out puts F on the scale of a clean picture. It is close to σ_data = {SD:g} when σ is large and shrinks with σ "
+    "near the end, so the same F moves the picture most while it is least known.",
+    [r"c_{\text{out}}(\sigma) = \frac{\sigma\,\sigma_{\text{data}}}{\sqrt{\sigma^2 + \sigma_{\text{data}}^2}}",
+     rf"c_{{\text{{out}}}}({SIG[0]:g}) = {c_out(SIG[0]):.4f},\qquad c_{{\text{{out}}}}({f2(sig_r)}) = {c_out(sig_r):.3f}\ \ (\text{{step }} {r})"],
+    [t_sig])
 
 sec("inter", "combined", "1.8 combined: the plain sum plus δ",
     L("inter", "def combined(d_r, d_b, d_e, delta=None, scale=1.0):", "return plain if delta is None"), ["experts", "combine"],
@@ -210,9 +212,9 @@ sec("inter", "combined", "1.8 combined: the plain sum plus δ",
 
 sec("inter", "denoiser", "1.9 interaction_denoiser: what every call is told",
     L("inter", "def interaction_denoiser(", "steps_guided = set(guidance_steps or ())"), ["x", "experts", "combine"],
-    "Fixes what every evaluation sees: both experts are told the one-hot of k, δ is told k, and scale is 1. The best method "
-    "calls it as interaction_denoiser(nets, model, k, n, applications=2) (section 3.1); blue_k, delta_k, schedule and guidance "
-    "keep their defaults and change nothing.",
+    "Sets what every evaluation sees: both experts are told the one-hot of k, δ is told k, and with the default scale δ is "
+    "added at full strength. blue_k, delta_k, schedule and guidance keep their defaults and change nothing. Section 3.1 shows "
+    "the best method asking for two applications.",
     None, [t_k])
 
 sec("inter", "delta-call", "1.10 delta: one call of the correction",
@@ -223,10 +225,10 @@ sec("inter", "delta-call", "1.10 delta: one call of the correction",
 
 sec("inter", "denoise", "1.11 denoise: the experts once, δ twice",
     L("inter", "def denoise(x, s, step, second=False):", "return denoise", after=515), ["experts", "deltanet", "combine"],
-    f"One evaluation. The three experts are called once and the plain sum gets δ. With applications = {S['applications']}, δ is "
-    "called a second time on the red and blue guesses each shifted by half the correction so far, so the plain sum of what δ "
-    f"reads is the corrected guess. That is {n_expert} expert calls and {S['applications']} δ calls, "
-    f"{S['calls_per_evaluation']} calls per evaluation.",
+    "One evaluation calls the three frozen experts once, and the first δ is added to their plain sum. The second δ call "
+    "does not repeat the first: it reads red and blue guesses shifted by half the first correction, so the plain sum it sees "
+    f"is D_1. One evaluation makes {n_expert} expert calls and {S['applications']} δ calls in sequence, "
+    f"{S['calls_per_evaluation']} calls in all.",
     [rf"D_1 = {Dr} + {Db} - {De} + {dl}(x, \sigma, k, {Dr}, {Db}, {De})",
      rf"c = D_1 - ({Dr} + {Db} - {De})",
      rf"{Dn} = D_1 + {dl}\big(x, \sigma, k,\ {Dr} + \tfrac{{c}}{{2}},\ {Db} + \tfrac{{c}}{{2}},\ {De}\big)",
@@ -259,9 +261,9 @@ sec("repair", "doc-4", "2.4 The plan, step 4: shift x by the edit, then hold it"
 
 sec("repair", "settings", "2.5 The settings, in the source",
     L("repair", "APPLICATIONS = 2", "EVALS_BASE = 2 * ps.STEPS - 1"), ["combine", "preview", "plan", "hold"],
-    f"The correction twice per step, repair at step {lr.REPAIR_STEP}, a {lr.PREVIEW_STEPS}-step preview, gap "
-    f"{lr.GAP} pixels, allowed centres grown by {lr.PRIOR_RADIUS}, copies grown by {lr.TEMPLATE_GROW}, removals grown by "
-    f"{lr.REMOVE_GROW}. Without a repair a picture costs 2 × {ps.STEPS} − 1 = {EVALS} evaluations.")
+    "The repair's settings sit in the source as constants, each with its reason in the comment beside it. HOLD is the "
+    f"one the best sampler overrides (3.2).",
+    [rf"\text{{evaluations without a repair}} = 2 \times {ps.STEPS} - 1 = {EVALS}"])
 
 sec("repair", "objects", "2.6 objects and centre_of: the blob counter",
     L("repair", "def objects(mask):", "return float(ys.mean()), float(xs.mean())"), ["plan"],
@@ -279,10 +281,12 @@ sec("repair", "prior", "2.7 centre_prior: where a copy may land",
 sec("repair", "place", "2.8 place: the free allowed spot nearest the middle",
     L("repair", "def place(template, occupied, prior, target):", "return int(tops[best] - y0), int(lefts[best] - x0)"),
     ["plan"],
-    "A convolution of the occupied map with the copy's shape finds every shift where the copy touches nothing; of those whose "
-    "centre lies on the allowed map, the one nearest the mean centre of the objects already there wins.",
+    "Sliding the copy's shape over the occupied map (F.conv2d, which does not flip the copy) finds every shift where the "
+    "copy touches nothing. Of those whose centre lies on the allowed map, the one nearest the mean centre of the objects "
+    "already there wins.",
     [r"(dy, dx)^{*} = \arg\min_{\text{free},\ \text{centre allowed}} \big\| \,\text{centre} + (dy, dx) - \bar c\, \big\|^2",
-     r"\text{free} \iff (\text{occupied} \star \text{copy})(dy, dx) < 0.5"],
+     r"\text{hit}(y, x) = \sum_{u, v} \text{occupied}(y + u, x + v)\,\text{copy}(u, v)",
+     r"\text{free}(y, x) \iff \text{hit}(y, x) < 0.5"],
     [T(r"\bar c", "the mean centre of the objects already in the preview")])
 
 sec("repair", "plan-repair", "2.9 plan_repair: count, then paste or blank",
@@ -324,7 +328,9 @@ sec("repair", "held-first", "2.12 held, as first written: pull D onto D' inside 
 sec("best", "load-correction", "3.1 load_correction: the denoiser the best method uses",
     L("best", "def load_correction(args, nets):", '{"correction": "centre", "checkpoint": str(args.checkpoint)'),
     ["deltanet", "combine"],
-    "The centre-head checkpoint (paper1-methodA-joint4-w192-u48k-centre/interaction.pt, the --checkpoint default) through "
+    "The centre-head checkpoint (paper1-methodA-joint4-w192-u48k-centre/interaction.pt, the --checkpoint default) is "
+    f"loaded by pi.load_interaction, which builds InteractionNet at the checkpoint's width, {w}: {fmt(D['weights'])} weights. "
+    "The checkpoint sets neither attention16 nor two_count, so those branches of 1.1 and 1.2 stay off. It is called through "
     f"interaction_denoiser with applications = lr.APPLICATIONS = {lr.APPLICATIONS}.")
 
 sec("best", "bh-held", "3.2 best_heun opens: each picture's own hold",
@@ -343,8 +349,9 @@ sec("best", "bh-eval", "3.3 The step loop: one call of the corrected denoiser",
 
 sec("best", "bh-repair", "3.4 At step 14: the preview and the plan",
     L("best", "if i in steps:", "chosen.append(j)", after=247), ["preview", "plan"],
-    f"At step {r} the preview starts from the held D, and the plan is lr.plan_repair (2.9): the 626-case run used --counter "
-    "blob, so the else branch runs and plan_repair_learned is not called. Pictures with nothing to fix are left alone.",
+    f"At step {r} the code passes D through held before the preview. With one repair step no hold is active yet, so this "
+    "is still D. The plan is lr.plan_repair (2.9): the 626-case run used --counter blob, so the else branch runs and "
+    "plan_repair_learned is not called. Pictures with nothing to fix carry on unchanged.",
     None, None, preview_pics)
 
 sec("best", "bh-shift", "3.5 The shift: move x by the edit and re-evaluate",
@@ -355,12 +362,12 @@ sec("best", "bh-shift", "3.5 The shift: move x by the edit and re-evaluate",
 
 sec("best", "bh-heun", "3.6 The Heun step",
     L("best", "d = held(d, i)", "return x, records, read", after=247), ["heun"],
-    f"An Euler step to σ_(i+1), then a second evaluation there and the average of the two slopes, except at the last step. "
-    f"That is 2 evaluations per step, {EVALS} for {ps.STEPS} steps without a repair. The σ_i come from paper1_sample.sigmas: "
-    f"{S['sigma_max']} at step 0, {f2(sig_r)} at step {r}, {SIG[ps.STEPS - 1]:g} at step {ps.STEPS - 1}, then 0.",
+    "The sampler takes an Euler step to the next noise level. Except on the last step it evaluates the denoiser again "
+    f"there and averages the two slopes, which gives {EVALS} evaluations over {ps.STEPS} steps when no repair adds work.",
     [rf"d_i = \frac{{{x}_i - D({x}_i, \sigma_i)}}{{\sigma_i}},\qquad \tilde x = {x}_i + (\sigma_{{i+1}} - \sigma_i)\, d_i",
      rf"{x}_{{i+1}} = {x}_i + (\sigma_{{i+1}} - \sigma_i)\,\tfrac12\Big(d_i + \frac{{\tilde x - D(\tilde x, \sigma_{{i+1}})}}{{\sigma_{{i+1}}}}\Big)\quad (i < {ps.STEPS - 1})",
-     rf"\sigma_i = \Big({ps.SIGMA_MAX:g}^{{1/{ps.RHO:g}}} + \tfrac{{i}}{{{ps.STEPS - 1}}}\big({ps.SIGMA_MIN:g}^{{1/{ps.RHO:g}}} - {ps.SIGMA_MAX:g}^{{1/{ps.RHO:g}}}\big)\Big)^{{{ps.RHO:g}}}"],
+     rf"\sigma_i = \Big({ps.SIGMA_MAX:g}^{{1/{ps.RHO:g}}} + \tfrac{{i}}{{{ps.STEPS - 1}}}\big({ps.SIGMA_MIN:g}^{{1/{ps.RHO:g}}} - {ps.SIGMA_MAX:g}^{{1/{ps.RHO:g}}}\big)\Big)^{{{ps.RHO:g}}}",
+     rf"\sigma_0 = {S['sigma_max']},\quad \sigma_{{{r}}} = {f2(sig_r)},\quad \sigma_{{{ps.STEPS - 1}}} = {SIG[ps.STEPS - 1]:g},\quad \sigma_{{{ps.STEPS}}} = 0"],
     [t_x, t_sig])
 
 sec("best", "try-offset", "3.7 TRY_OFFSET: where each try's noise comes from",
@@ -379,16 +386,18 @@ sec("best", "centre-counter", "3.9 CentreCounter: a picture in, two maps of obje
     L("best", "class CentreCounter(nn.Module):", "return self.out(a)"), ["counter"],
     "A second small U-Net, trained apart from the sampler on rendered scenes whose object centres are known. It reads the "
     "picture and its difference from the mean empty scene (6 channels) and returns two 64 × 64 maps, red centres and blue "
-    "centres. Two touching objects of one colour give two peaks, where the blob counter sees one component.",
+    "centres. It is trained to put one peak on each visible object, so it can separate two touching objects of one colour "
+    "when it draws two peaks; the blob counter always joins their connected pixels into one.",
     [r"H = \text{sigmoid}\big(\text{U-Net}([\,2p - 1,\ 4(p - \bar E)\,])\big) \in [0, 1]^{2 \times 64 \times 64}"],
     [T("p", "the picture on 0 to 1"), T(r"\bar E", "the mean empty scene")],
     [pic("../network-view/03-counter.png", f"Rung 0.5: the counter's layers, and its real centre maps on the four tries "
          f"of seed {C['seed']}", wide=True)])
 
-sec("best", "peaks", "3.10 peaks: one object per local maximum",
+sec("best", "peaks", "3.10 peaks: count the local maxima above the threshold",
     L("best", "def peaks(heat, thr):", "return out"), ["counter"],
-    "A pixel is a peak when it is the largest in its 3 × 3 neighbourhood and above the threshold the counter's checkpoint "
-    "carries (chosen on validation renders).",
+    "A pixel is a peak when it equals the largest value in its 3 × 3 neighbourhood and exceeds the threshold the counter's "
+    "checkpoint carries (chosen on validation renders). Every such pixel counts; there is no separate step that merges a "
+    "flat top into one peak.",
     [r"(y, x) \text{ is a peak of colour } c \iff H_c(y, x) = \max_{3 \times 3} H_c \ \text{ and } \ H_c(y, x) > \tau"],
     [T(r"\tau", "the peak threshold stored in counter.pt")])
 
@@ -431,11 +440,11 @@ nodes = [
     {"id": "experts", "kind": "block", "eyebrow": "frozen", "label": "three experts",
      "sub": "D_red, D_blue, D_empty", "col": 1.35, "row": 0},
     {"id": "cond", "kind": "op", "eyebrow": "hidden", "label": "conditioning e",
-     "sub": f"log σ / 4: {D['fourier']} sin, cos + k → {D['cond_values']}", "col": 1.35, "row": 1.1},
-    {"id": "deltanet", "kind": "block", "eyebrow": "trained correction", "label": "δ = c_out · F(...)",
+     "sub": f"{D['fourier'] // 2} sin + {D['fourier'] // 2} cos, one-hot k → {D['cond_values']}", "col": 1.35, "row": 1.1},
+    {"id": "deltanet", "kind": "block", "eyebrow": "trained correction", "label": "δ₁, then δ₂",
      "sub": f"{fmt(D['weights'])} weights, width {w}", "col": 2.7, "row": 0.55},
     {"id": "combine", "kind": "op", "eyebrow": "corrected guess", "label": "D_new",
-     "sub": f"plain sum + δ, δ {S['applications']} times", "col": 4.05, "row": 0},
+     "sub": "sum + δ₁, then + δ₂", "col": 4.05, "row": 0},
     {"id": "heun", "kind": "block", "eyebrow": "sampler", "label": "Heun step",
      "sub": f"{S['steps']} steps from σ = {S['sigma_max']}", "col": 4.05, "row": 2.25},
     {"id": "preview", "kind": "op", "eyebrow": f"at step {r}", "label": "look-ahead",
@@ -445,7 +454,7 @@ nodes = [
     {"id": "hold", "kind": "op", "eyebrow": "steering", "label": "shift x, hold D'",
      "sub": f"held for {S['hold']} steps", "col": 0, "row": 2.25},
     {"id": "tries", "kind": "tensor", "cells": "4x1", "eyebrow": "best of 4", "label": f"{S['tries']} finished tries",
-     "sub": f"seed s + {fmt(TRY_OFFSET)} j", "col": 4.05, "row": 3.65},
+     "sub": f"try j starts at seed s + {fmt(TRY_OFFSET)} j", "col": 4.05, "row": 3.65},
     {"id": "counter", "kind": "block", "eyebrow": "accurate counter", "label": "learned counter",
      "sub": "peaks of two centre maps", "col": 2.7, "row": 3.65},
     {"id": "pick", "kind": "tensor", "cells": "4x4", "eyebrow": "output", "label": "the picked picture",
@@ -458,13 +467,13 @@ edges = [
     {"from": "experts", "to": "deltanet", "style": "sync", "label": "3 guesses"},
     {"from": "cond", "to": "deltanet", "style": "sync", "label": "e, every Block"},
     {"from": "experts", "to": "combine", "style": "sync", "label": "plain sum"},
-    {"from": "deltanet", "to": "combine", "style": "sync", "label": "δ"},
+    {"from": "deltanet", "to": "combine", "style": "sync", "label": "δ₁; D₁ back for δ₂", "both": True},
     {"from": "combine", "to": "heun", "style": "sync", "label": "D_new, every evaluation"},
     {"from": "heun", "to": "preview", "style": "sync", "label": f"x at step {r}"},
     {"from": "preview", "to": "plan", "style": "sync", "label": "preview"},
     {"from": "plan", "to": "hold", "style": "sync", "label": "D', pixels"},
     {"from": "hold", "to": "x", "style": "async", "sides": "tb", "label": "x + (D' − D),\nD held"},
-    {"from": "heun", "to": "tries", "style": "sync", "sides": "bt", "label": "finished x, ×4"},
+    {"from": "heun", "to": "tries", "style": "sync", "sides": "bt", "label": "run the whole try ×4"},
     {"from": "tries", "to": "counter", "style": "sync", "label": "4 pictures"},
     {"from": "counter", "to": "pick", "style": "sync", "label": "first (k, k)"},
 ]
@@ -472,8 +481,8 @@ spec = {
     "title": "Paper 1's best method: the code path that makes one picture",
     "page_title": "Paper 1 Best Method Code",
     "subtitle": "paper1_interaction.py, paper1_layout_repair.py, paper1_best_sampler.py, paper1_improved_sampler.py",
-    "lede": "The top lane runs at every evaluation: three frozen experts, their plain sum, and the trained correction δ added "
-            "twice. The middle lane is one try of the sampler with the repair at step "
+    "lede": "The top lane runs at every evaluation: three frozen experts form the plain sum, then the trained correction "
+            "runs twice in sequence, its second call reading guesses whose plain sum is the first corrected guess. The middle lane is one try of the sampler with the repair at step "
             f"{r}. The bottom lane runs the try {S['tries']} times and keeps the first picture the learned counter reads as (k, k).",
     "look": "deep-learning",
     "flow": "computation",
@@ -564,7 +573,8 @@ md = [
     "**What the diagram shows**",
     "",
     f"The top lane runs at every evaluation: three frozen experts, the conditioning made from σ and k, and the trained "
-    f"correction δ ({fmt(D['weights'])} weights, width {w}), joined into D_new with δ applied {S['applications']} times. The "
+    f"correction δ ({fmt(D['weights'])} weights, width {w}), called twice in sequence, the second call reading the first "
+    "corrected guess. The "
     f"middle lane is one try of the sampler: {S['steps']} Heun steps from σ = {S['sigma_max']}, with the look-ahead, the "
     f"repair plan and the shift and hold at step {r}. The bottom lane runs the try {S['tries']} times and keeps the first "
     "picture the learned counter reads as (k, k).",
@@ -601,6 +611,13 @@ md = [
 heads = {"inter": "The correction and the corrected denoiser", "repair": "The layout repair",
          "best": "One try, then four, and the counter", "pick": "The pick"}
 shown = set()
+LOOK = {"plan-repair": f"**What to look for.** Read left to right: D at step {r}, the look-ahead the counter reads, then the "
+                       "edit written into D. The look-ahead joins the touching red shapes into one blob, so the plan pastes "
+                       "one red copy.",
+        "bh-shift": "**What to look for.** Compare the pasted red copy in D' with D re-evaluated at the moved x. Its faint "
+                    "return is why moving x once is not enough and the edited pixels are held.",
+        "tries-loop": "**What to look for.** " + " and ".join(f"try {j}" for j, c_ in enumerate(learned) if c_ == [k, k]).capitalize()
+                      + f" read ({k}, {k}). The rule keeps try {C['picked_try']} because it is the first that does."}
 for f in FILES:
     md += [f"### {heads[f]}: `{FILES[f]}`", ""]
     for s in sections[f]:
@@ -614,6 +631,8 @@ for f in FILES:
             shown.update(p_["file"] for p_ in new)
             thumbs = " ".join(f'<a href="{p_["file"]}"><img src="{p_["file"]}" width="120" alt="{p_["alt"]}"></a>' for p_ in new)
             md += [f"**{s['title']}**", "", thumbs, "", " ".join(p_["caption"] + "." for p_ in new), ""]
+            if s["id"] in LOOK:
+                md += [LOOK[s["id"]], ""]
 md += [
     "## What the walk leaves out",
     "",
