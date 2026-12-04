@@ -28,6 +28,11 @@
 #                            (3) after (1), the screen at the chosen eta, both counters' reads beside B442, the table, W&B, and
 #                            the blind sheet of P1-bx against B442 with the last round's anchors (no reviewers launched);
 #                            "bx screen" submits (3) alone on the existing choice
+#   bash launch_p1bm_p1bn.sh cc               P1-cc (paper1_expert_maps.py sample-swap) into paper1-p1cc-screen/: the swap off
+#                            against B442's screen rows; the swap with B442's repair (rows-repair) and without it (rows-norepair);
+#                            then both counters' reads beside B442, the table, McNemar against B442, and the blind sheet (no reviewers)
+#   bash launch_p1bm_p1bn.sh cd               P1-cd (paper1_expert_maps.py sample-maps) into paper1-p1cd-screen/: maps off against
+#                            P1-bs's screen rows; maps on; then the reads beside B442 and P1-bs, the table, McNemar, the blind sheet
 #   bash launch_p1bm_p1bn.sh bs               P1-bs, one batch job into paper1-p1bs-screen/: the rule off and a pixel comparison
 #                            against B442's screen rows, then removal at step 18 on the 384 tuning cases; both counters' reads of
 #                            B442, P1-bn and P1-bs; the table; W&B
@@ -229,12 +234,58 @@ scr=$(sbatch --parsable $BATCH --time=03:00:00 $AFTER --job-name=$R-screen $S $R
       --title "P1-bx: one try steered by the learned counter's gradient at steps 10 to 20 (learned read)" \
       --notes "P1-bx: B442 single try plus one gradient step on x per step 10 to 20 toward the asked count's centre maps, eta from the check-case grid; scored by the learned counter, which also steers (blind claim needed). Gate: +40 counts right over B442 (275), contact down at most 10, compute at most 2x." \
       --tags P1-bx,screen,learned-read \
-  + paper1_tuning_blind.py items --run $R/blind --sets b442=$B442,p1bx=$BX \
+  + paper1_tuning_blind.py items --run $R/blind --sets b442=$B442,steered=$BX \
   + paper1_sheets.py build --run $R/blind --items $P/$R/blind/items.json --rubric without-shadows --shuffle-seed 1204 \
   + paper1_sheets.py pages --run $R/blind --per-page 128 --overlap-percent 10 --overlap-seed 1205 \
   + paper1_sheets.py check --run $R/blind \
   + paper1_tuning_blind.py lists --run $R/blind)
 log "P1-bx screen, reads, table, W&B and blind sheet: $scr ($R) ${AFTER:-on the existing choice}"
+  ;;
+cc)
+R=paper1-p1cc-screen
+X=paper1_expert_maps.py
+CR=$P/$R/rows-repair; CN=$P/$R/rows-norepair
+a=$(sbatch --parsable $BATCH --time=01:30:00 --job-name=$R-identity $S $R \
+  $X sample-swap --run $R/identity-off --swap off --repair on $TUNE \
+  + paper1_best_sampler.py same --a $P/$R/identity-off --b $B442 --counts 1,2,3 --run $R/identity-same)
+b=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R-repair $S $R $X sample-swap --run $R/rows-repair --swap on --repair on $TUNE)
+c=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R-norepair $S $R $X sample-swap --run $R/rows-norepair --swap on --repair off $TUNE)
+r=$(sbatch --parsable $BATCH --time=01:00:00 --dependency=afterok:$b:$c --job-name=$R-read $S $R \
+  $F read-learned --run $R/read-learned --folders $B442,$CR,$CN $TUNE \
+  + paper1_count_read.py read --run $R/read-blob-extra --folders $B442,$CR,$CN $TUNE \
+  + $F table --run $R/table --blob-read $P/$R/read-blob-extra/count-read.json --learned-read $P/$R/read-learned/count-read.json \
+      --methods "B442=$B442;P1-cc label swap, with repair at step 14=$CR;P1-cc label swap, no repair=$CN" \
+  + $F paired --run $R/paired-counts --read $P/$R/read-learned/count-read.json --a $CR,$CN --b $B442 --field counts_right \
+  + $F paired --run $R/paired-contact --read $P/$R/read-learned/count-read.json --a $CR,$CN --b $B442 --field contact \
+  + paper1_tuning_blind.py items --run $R/blind --sets b442=$B442,swap_repair=$CR,swap_norepair=$CN \
+  + paper1_sheets.py build --run $R/blind --items $P/$R/blind/items.json --rubric without-shadows --shuffle-seed 1206 \
+  + paper1_sheets.py pages --run $R/blind --per-page 128 --overlap-percent 10 --overlap-seed 1207 \
+  + paper1_sheets.py check --run $R/blind \
+  + paper1_tuning_blind.py lists --run $R/blind)
+log "P1-cc identity $a, with repair $b, without repair $c, reads, table, McNemar and blind sheet $r ($R)"
+  ;;
+cd)
+R=paper1-p1cd-screen
+X=paper1_expert_maps.py
+BSR=$P/paper1-p1bs-screen/rows
+CD=$P/$R/rows
+a=$(sbatch --parsable $BATCH --time=01:30:00 --job-name=$R-identity $S $R \
+  $X sample-maps --run $R/identity-maps-off --maps off $TUNE \
+  + paper1_best_sampler.py same --a $P/$R/identity-maps-off --b $BSR --counts 1,2,3 --run $R/identity-same)
+b=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R-maps $S $R $X sample-maps --run $R/rows --maps on $TUNE)
+r=$(sbatch --parsable $BATCH --time=01:00:00 --dependency=afterok:$b --job-name=$R-read $S $R \
+  $F read-learned --run $R/read-learned --folders $B442,$BSR,$CD $TUNE \
+  + paper1_count_read.py read --run $R/read-blob-extra --folders $B442,$BSR,$CD $TUNE \
+  + $F table --run $R/table --blob-read $P/$R/read-blob-extra/count-read.json --learned-read $P/$R/read-learned/count-read.json \
+      --methods "B442=$B442;P1-bs (removal at step 18)=$BSR;P1-cd repair placed by the experts' maps=$CD" \
+  + $F paired --run $R/paired-counts --read $P/$R/read-learned/count-read.json --a $CD,$BSR --b $B442 --field counts_right \
+  + $F paired --run $R/paired-contact --read $P/$R/read-learned/count-read.json --a $CD,$BSR --b $B442 --field contact \
+  + paper1_tuning_blind.py items --run $R/blind --sets b442=$B442,mapped=$CD \
+  + paper1_sheets.py build --run $R/blind --items $P/$R/blind/items.json --rubric without-shadows --shuffle-seed 1208 \
+  + paper1_sheets.py pages --run $R/blind --per-page 128 --overlap-percent 10 --overlap-seed 1209 \
+  + paper1_sheets.py check --run $R/blind \
+  + paper1_tuning_blind.py lists --run $R/blind)
+log "P1-cd identity $a, maps on $b, reads, table, McNemar and blind sheet $r ($R)"
   ;;
 bs)
 R=paper1-p1bs-screen
@@ -260,5 +311,5 @@ bs=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R $S $R \
       --notes "The blob counter's read of P1-bs, a labelled extra ($NB); the blob counter is retired as a scorer." --tags P1-bs,screen,blob-read-extra)
 log "P1-bs identity, screen, reads, table and W&B: $bs ($R)"
   ;;
-*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id> | bt | bv | bw | bx | bs"; exit 2 ;;
+*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id> | bt | bv | bw | bx [screen] | cc | cd | bs"; exit 2 ;;
 esac

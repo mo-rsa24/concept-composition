@@ -111,9 +111,21 @@ def guide_step(denoise, x, t_cur, i, k):
     return new_x, recs
 
 
+def bx_hook(denoise, x, d, t_cur, i, k, records):
+    """P1-bx at a guided step: the gradient step on x (guide_step), then D evaluated again at the moved x."""
+    x, grecs = guide_step(denoise, x, t_cur, i, k)
+    d = denoise(x, t_cur, i, False)
+    for j in range(len(x)):
+        records[j]["guide"].append(grecs[j])
+        records[j]["guide_steps"] = records[j].get("guide_steps", 0) + 1
+        records[j]["evaluations"] += 1                    # the re-evaluation at the moved x
+    return x, d
+
+
 @torch.no_grad()
 def guided_heun(denoise, x, t, k, seeds, encoder, empty01, empty_model, prior, args, folder, counter=None, read_at=None, tag=""):
-    """paper1_best_sampler.best_heun line for line, with guide_step after each guided step's first evaluation (eta above 0)."""
+    """paper1_best_sampler.best_heun line for line, with GUIDE["hook"] (bx_hook for P1-bx with eta above 0; paper1_expert_maps.py
+    sets its own) called after the first evaluation of each step in GUIDE["steps"]; no hook runs B442's lines only."""
     n = len(x)
     steps = pbs.parse_steps(args.repair_steps)
     many = len(steps) > 1
@@ -123,7 +135,7 @@ def guided_heun(denoise, x, t, k, seeds, encoder, empty01, empty_model, prior, a
     hold_from, hold_to = [-1] * n, [-1] * n
     save_prev = pbs.parse_steps(args.save_previews)
     read = None
-    guided = GUIDE.get("eta", 0.0) > 0
+    hook = GUIDE.get("hook")
 
     def held(d, i):
         active = [j for j in range(n) if hold_from[j] <= i < hold_to[j]]
@@ -136,13 +148,8 @@ def guided_heun(denoise, x, t, k, seeds, encoder, empty01, empty_model, prior, a
     for i in range(ps.STEPS):
         t_cur, t_next = t[i], t[i + 1]
         d = denoise(x, t_cur, i, False)
-        if guided and i in GUIDE["steps"]:
-            x, grecs = guide_step(denoise, x, t_cur, i, k)
-            d = denoise(x, t_cur, i, False)
-            for j in range(n):
-                records[j]["guide"].append(grecs[j])
-                records[j]["guide_steps"] = records[j].get("guide_steps", 0) + 1
-                records[j]["evaluations"] += 1                    # the re-evaluation at the moved x
+        if hook is not None and i in GUIDE["steps"]:
+            x, d = hook(denoise, x, d, t_cur, i, k, records)
         if read_at is not None and i == read_at:
             read = lr.to01(encoder, d)
         if i in save_prev:
@@ -227,11 +234,12 @@ def cmd_sample(args, rest):
     GUIDE.update({"eta": float(eta), "steps": parse_range(args.guide_steps), "chunk": args.guide_chunk})
     if eta > 0:
         GUIDE["counter"] = pbs.LearnedCounter(args.counter_checkpoint)
+        GUIDE["hook"] = bx_hook
     original, original_load = pbs.best_heun, pbs.load_correction
 
     def load_correction(a, nets):                   # keeps the denoiser factory, so a chunk gets a denoiser of its own size
         make, loaded = original_load(a, nets)
-        GUIDE["make"] = make
+        GUIDE["make"], GUIDE["nets"] = make, nets
         return make, loaded
     pbs.best_heun = guided_heun                     # pbs.cmd_sample calls best_heun and load_correction through its module
     pbs.load_correction = load_correction
