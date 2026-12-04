@@ -2168,10 +2168,11 @@
       "needs": [
         "QI9"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-04T05:47:49+00:00"
+      "updated": "2026-12-04T06:53:41+00:00",
+      "note": "both arms pass; halved late pass forward (KID 888 to 628, ghosts 0.091 to 0.010, contact 357, counts 268)"
     },
     {
       "id": "CT6d",
@@ -2211,6 +2212,19 @@
       "serves": "Paper 1",
       "objective": "Counts right in one try",
       "updated": "2026-12-04T06:52:39+00:00"
+    },
+    {
+      "id": "QI11",
+      "label": "QI11 Halved late pass on the 626, best of 4, and blind round (P1-cq)",
+      "owner": "s18",
+      "proof": "626 read and blind sheet against registered bars",
+      "needs": [
+        "QI10"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T06:53:41+00:00"
     }
   ],
   "blocks": [
@@ -2777,7 +2791,8 @@
         "QI10",
         "CT6d",
         "CT5c",
-        "CT1b"
+        "CT1b",
+        "QI11"
       ],
       "joiner": "~~~"
     }
