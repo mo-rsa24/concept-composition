@@ -1359,7 +1359,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T03:02:33+00:00"
+      "updated": "2026-12-04T03:35:56+00:00",
+      "note": "eta 1e5 chosen on 33 check cases (27 against 21 right); the 384 screen failed on a chunk-label bug, fix and rerun sent"
     },
     {
       "id": "CT2",
