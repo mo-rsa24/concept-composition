@@ -1405,6 +1405,58 @@ def p1ck():
     return screen_reads(names, "p1ck-quality")
 
 
+def classify_guarded(a, b, repeat):
+    """QI6's classifier with a collapse guard, written after p1ck-quality.json showed a B442 fold at exactly 0.5 that two reruns
+    did not reproduce (GPU training is not deterministic): a fold whose held-out predictions all fall in one class is retrained
+    with the next seed (SEED + 1000 * attempt + f), at most 3 attempts; repeat r shifts every training seed by 100 * r. Folds
+    and case draws are classify()'s."""
+    rng = np.random.default_rng(SEED)
+    ka, kb = qi7_counts(a), qi7_counts(b)
+    ia, ib = [], []
+    for k in (1, 2, 3):
+        n = min((ka == k).sum(), (kb == k).sum())
+        ia += sorted(rng.choice(np.nonzero(ka == k)[0], n, replace=False).tolist())
+        ib += sorted(rng.choice(np.nonzero(kb == k)[0], n, replace=False).tolist())
+    ia, ib = np.array(ia), np.array(ib)
+    fa, fb = np.zeros(len(ia), int), np.zeros(len(ib), int)
+    for k in (1, 2, 3):
+        for idx, fold, kk in ((ia, fa, ka), (ib, fb, kb)):
+            sel = np.nonzero(kk[idx] == k)[0]
+            fold[rng.permutation(sel)] = np.arange(len(sel)) % 5
+    x = torch.cat([pics_any(a).permute(0, 3, 1, 2)[ia], pics_any(b).permute(0, 3, 1, 2)[ib]])
+    y = torch.cat([torch.zeros(len(ia)), torch.ones(len(ib))])
+    fold = np.concatenate([fa, fb])
+    prob, attempts = np.zeros(len(x)), []
+    for f in range(5):
+        tr, te = np.nonzero(fold != f)[0], np.nonzero(fold == f)[0]
+        for att in range(3):
+            net = train_cnn(x[tr].clone(), y[tr], SEED + 100 * repeat + 1000 * att + f)
+            with torch.no_grad():
+                p = torch.sigmoid(torch.cat([net(x[te][i:i + 256].to(ps.DEV)) for i in range(0, len(te), 256)])).cpu().numpy()
+            if 0 < (p > 0.5).mean() < 1:
+                break
+        attempts.append(att + 1)
+        prob[te] = p
+    pred, yy = prob > 0.5, y.numpy().astype(bool)
+    per_fold = [round(float(0.5 * (pred[(fold == f) & yy].mean() + (~pred[(fold == f) & ~yy]).mean())), 4) for f in range(5)]
+    return {"balanced_accuracy": round(float(0.5 * (pred[yy].mean() + (~pred[~yy]).mean())), 4), "per_fold": per_fold,
+            "attempts_per_fold": attempts}
+
+
+def p1ck_classifier():
+    CASE_SET.update({"set": "tuning", "limit": 128})
+    _cache.clear()
+    out = {"rule": "classify_guarded: QI6's classifier, a fold predicting one class for every held-out picture retrained (at most 3 "
+                   "attempts); the whole 5-fold read repeated 3 times with shifted seeds", "sets": {}}
+    for name in ["b442_screen", "p1ck_0_15", "p1ck_0_21"]:
+        reps = [classify_guarded("real", name, r) for r in range(3)]
+        out["sets"][name] = {"repeats": reps, "mean_balanced_accuracy": round(float(np.mean([r["balanced_accuracy"] for r in reps])), 4)}
+        print(name, json.dumps(out["sets"][name]), flush=True)
+    CASE_SET.update({"set": "evaluation", "limit": None})
+    _cache.clear()
+    return fc.write_json(OUT / "p1ck-classifier-guarded.json", out), out
+
+
 # ---------------------------------------------------------------------------------------------------------------------------------------
 # Summary
 
@@ -1497,7 +1549,7 @@ def summary():
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["all", "qi1", "qi2", "qi3", "qi4", "qi5", "qi6", "qi6-labels", "qi7", "qi8", "qi8b", "p1ck", "summary"])
+    ap.add_argument("what", choices=["all", "qi1", "qi2", "qi3", "qi4", "qi5", "qi6", "qi6-labels", "qi7", "qi8", "qi8b", "p1ck", "p1ck_classifier", "summary"])
     ap.add_argument("--labels")
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
