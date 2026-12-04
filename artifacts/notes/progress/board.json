@@ -2253,7 +2253,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T09:12:31+00:00"
+      "updated": "2026-12-04T09:44:30+00:00",
+      "note": "sampled; learned 494 against 426, too few +1, pixel contact −17; 13 blind reviewers counting"
     }
   ],
   "blocks": [
