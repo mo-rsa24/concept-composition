@@ -36,11 +36,19 @@
     "network-view/00-overview.svg",
     "network-view/draw_00_overview.py"
    ],
-   "what": "annotated overview: seed 20025, count 2, from noise to the picked picture"
+   "what": "annotated overview: seed 20025, count 2, from noise to the picked picture; each network drawn as a U-Net glyph"
   },
   "0.5": {
-   "state": "missing",
-   "what": "network views: inputs and join; inside delta; the three experts and the plain sum; the counter"
+   "state": "built",
+   "files": [
+    "network-view/01-experts-and-sum.png",
+    "network-view/02-inside-delta.png",
+    "network-view/03-counter.png",
+    "network-view/real_pass.py",
+    "network-view/real_pass.npz",
+    "network-view/ladder_draw.py"
+   ],
+   "what": "01 the three experts, the plain sum and the fix; 02 inside delta with its conditioning; 03 the accurate counter and its centre maps; all on real outputs of seed 20025"
   },
   "3": {
    "state": "missing",
