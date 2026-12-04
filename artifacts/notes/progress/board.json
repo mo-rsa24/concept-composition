@@ -2363,6 +2363,19 @@
       "objective": "Counts right in one try",
       "updated": "2026-12-04T14:16:51+00:00",
       "note": "equal network calls: P1-ct contact 555 against joint best-of-5 507 (p 2e-5); joint counts 607 against 505"
+    },
+    {
+      "id": "CT8f",
+      "label": "CT8f P1-cz against the joint model, equal tries and equal compute (P1-dd)",
+      "owner": "s18",
+      "proof": "blind read on the 626",
+      "needs": [
+        "QI15"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T15:24:05+00:00"
     }
   ],
   "blocks": [
@@ -2940,7 +2953,8 @@
         "QI14",
         "CT6f",
         "QI15",
-        "CT8e"
+        "CT8e",
+        "CT8f"
       ],
       "joiner": "~~~"
     }
