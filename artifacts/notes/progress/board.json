@@ -2266,11 +2266,24 @@
       "needs": [
         "CT6e"
       ],
+      "state": "done",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T10:51:29+00:00",
+      "note": "PASSES: blind 592 against 587 counts, 571 against 574 contact; best version now P1-ct tries"
+    },
+    {
+      "id": "CT8c",
+      "label": "CT8c P1-ct best of 3 against best of 4, blind (P1-cw)",
+      "owner": "s18",
+      "proof": "blind read on the 626 against its registered bar",
+      "needs": [
+        "CT8b"
+      ],
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T10:45:58+00:00",
-      "note": "sampled; learned 626 against 616 counts, contact 571 against 576; 13 blind reviewers counting"
+      "updated": "2026-12-04T10:51:29+00:00"
     }
   ],
   "blocks": [
@@ -2841,7 +2854,8 @@
         "QI11",
         "QI12",
         "CT6e",
-        "CT8b"
+        "CT8b",
+        "CT8c"
       ],
       "joiner": "~~~"
     }

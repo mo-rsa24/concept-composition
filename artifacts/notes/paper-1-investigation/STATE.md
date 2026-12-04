@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-cv passes (blind 592 against 587 counts, 571 against 574 contact); the best version is now P1-ct tries, best of 4. P1-cw (P1-ct best of 3 against P1-bt best of 4, blind) registered.
+
 - 2026-12-04: P1-cu passes: P1-ct single try beats B442 blind on the 626 (counts right 500 against 431, p 2.5e-12; too few −2; contact −8). P1-ct is the new single-try sampler. P1-cv (P1-ct inside best of 4, blind against P1-bt) registered.
 
 - 2026-12-04: P1-cu registered unattended: P1-ct's single try on the 626 evaluation cases, read blind against B442 (McNemar p < 0.05, too few at most +8, contact at most −16).
