@@ -28,6 +28,13 @@
 #                                             384 against B442's screen rows; (c) the grid w 0, 0.5, 1, 2, 4, 8 on the 33 check
 #                                             cases, its learned read and the choice; after (c) (d) the screen at the chosen w on the
 #                                             384; after (d) (e) the reads, table and quality reads of B442 and P1-cj, against B442
+#                                             (the first run of this mode, jobs 99815 to 99819: its classifier failed its held-out
+#                                             check, so 99816 to 99819 were cancelled a minute in; see paper1_methodc_push.py train)
+#   bash launch_p1ci_p1cj.sh cj-cls           two batch jobs, the repaired classifiers on the saved states: paper1-p1cj-cls-renoised
+#                                             and paper1-p1cj-cls-final (--fake-source renoised, final)
+#   bash launch_p1ci_p1cj.sh cj-push <cls run>
+#                                             (b) to (e) above with the chosen classifier, into paper1-p1cj2-identity, -grid, -screen
+#                                             and -read
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WT=$(cd "$HERE/../../.." && pwd)
@@ -153,5 +160,45 @@ rd=$(sbatch --parsable $BATCH --time=02:00:00 --dependency=afterok:$sc --job-nam
   + $Q quality --run $R/quality --sets "$M" --learned-read $P/$R/read-learned/count-read.json --reference B442)
 log "P1-cj reads: $rd ($R), after $sc"
   ;;
-*) echo "usage: bash launch_p1ci_p1cj.sh debug | ci <cb_prep> <cb_screen> | cj-states | cj <s1> <s2> <s3>"; exit 2 ;;
+cj-cls)
+ST=$P/paper1-p1cj-states
+for src in renoised final; do
+  R=paper1-p1cj-cls-$src
+  j=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R $S $R $C train --run $R --states $ST/c1,$ST/c2,$ST/c3 --fake-source $src)
+  log "P1-cj classifier ($src): $j ($R)"
+done
+  ;;
+cj-push)
+CLS=${2:?the chosen classifier run}
+[ -e $P/$CLS/cls.pt ] || { echo "ABORT: no $P/$CLS/cls.pt"; exit 3; }
+I=paper1-p1cj2-identity
+id=$(sbatch --parsable $BATCH --time=02:30:00 --job-name=$I $S $I \
+  $C sample --run $I/rows --classifier $P/$CLS/cls.pt --push-weight 0 $TUNE \
+  + paper1_best_sampler.py same --a $P/$I/rows --b $B442 --counts 1,2,3 --run $I/same)
+log "P1-cj identity (w 0 on the 384 against B442, classifier $CLS): $id ($I)"
+G=paper1-p1cj2-grid
+GRID="0 0.5 1 2 4 8"
+CHAIN=""; GF=""
+for w in $GRID; do
+  CHAIN="$CHAIN + $C sample --run $G/w-$w --classifier $P/$CLS/cls.pt --push-weight $w $CHECK"
+  GF="$GF,$P/$G/w-$w"
+done
+gr=$(sbatch --parsable $BATCH --time=03:00:00 --job-name=$G $S $G ${CHAIN# + } \
+  + $F read-learned --run $G/read-learned --folders ${GF#,} $CHECK \
+  + $C choose --run $G/choice --learned-read $P/$G/read-learned/count-read.json --grid ${GRID// /,} --grid-root $P/$G)
+log "P1-cj grid and choice: $gr ($G)"
+SC=paper1-p1cj2-screen
+sc=$(sbatch --parsable $BATCH --time=03:00:00 --dependency=afterok:$gr --job-name=$SC $S $SC \
+  $C sample --run $SC/rows --classifier $P/$CLS/cls.pt --push-weight-from $P/$G/choice/choice.json $TUNE)
+log "P1-cj screen: $sc ($SC/rows), after $gr"
+R=paper1-p1cj2-read
+M="B442=$B442;P1-cj=$P/$SC/rows"
+rd=$(sbatch --parsable $BATCH --time=02:00:00 --dependency=afterok:$sc --job-name=$R $S $R \
+  $F read-learned --run $R/read-learned --folders $B442,$P/$SC/rows $TUNE \
+  + paper1_count_read.py read --run $R/read-blob --folders $B442,$P/$SC/rows $TUNE \
+  + $F table --run $R/table --blob-read $P/$R/read-blob/count-read.json --learned-read $P/$R/read-learned/count-read.json --methods "$M" \
+  + $Q quality --run $R/quality --sets "$M" --learned-read $P/$R/read-learned/count-read.json --reference B442)
+log "P1-cj reads: $rd ($R), after $sc"
+  ;;
+*) echo "usage: bash launch_p1ci_p1cj.sh debug | ci <cb_prep> <cb_screen> | cj-states | cj <s1> <s2> <s3> | cj-cls | cj-push <cls run>"; exit 2 ;;
 esac

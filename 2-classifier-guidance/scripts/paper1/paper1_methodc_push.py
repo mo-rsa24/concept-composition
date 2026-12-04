@@ -27,6 +27,17 @@ Subcommands:
             own count. Binary cross-entropy, Adam 2e-4, betas (0.9, 0.99), CLS_UPDATES updates, one CPU generator. Held out for its
             validation: seeds with seed mod 10 = 0 (103 trajectories) and training scenes with index mod 10 = 0; the validation
             reports balanced accuracy per sampler step on every held-out state against as many real scenes noised to that sigma.
+            --fake-source state (the first run, paper1-p1cj-cls) uses the saved states as they are. Its held-out check failed: on
+            the 103 held-out trajectories it called the states real (mean p(real) 1.00, balanced accuracy 0.50) at steps 0 to 19,
+            and separated them only from step 23 (0.88), while training batches read 1.0. A state is a fixed function of its seed's
+            starting noise, so the network learned the 921 training seeds' noise patterns, and the real side's noise is fresh each
+            draw. Two repairs keep the comparison (the sampler's own output against real scenes at the same sigma) and give the
+            fake side fresh noise: --fake-source renoised builds the step-i example from the first later state whose sigma is at
+            most half of t[i], topped up with fresh noise to t[i] (fresh noise at least 3/4 of the noise variance); --fake-source
+            final builds it from the step-31 state (sigma 0.002, the finished picture) noised fresh to t[i] (discriminator
+            guidance's recipe, Kim et al. 2023). RULE, stated before either was trained: the push uses the one with the higher mean
+            held-out balanced accuracy on the sampler's actual states (balanced_accuracy, what the push sees) over steps 4 to 24;
+            ties to renoised. The validation also reports balanced_accuracy_training_construction.
 
   sample    B442's sampler with the push: at sampler steps --push-steps (4 to 24), every evaluation of the composed denoiser D (both
             of a Heun step's evaluations, and the repair's look-ahead preview evaluations at those steps) becomes
@@ -185,9 +196,34 @@ def training_scenes():
     return pics[train_idx], counts[train_idx], [names[i] for i in train_idx], [names[i] for i in val_idx]
 
 
+FAKE_SOURCES = ("state", "renoised", "final")
+
+
+def source_steps(t, source):
+    """The saved step each sampler step's fake example is built from: itself (state), the first later step whose sigma is at
+    most half of it (renoised), or step 31 (final)."""
+    if source == "state":
+        return torch.arange(ps.STEPS)
+    if source == "final":
+        return torch.full((ps.STEPS,), ps.STEPS - 1)
+    return torch.tensor([next((j for j in range(i + 1, ps.STEPS) if t[j] <= t[i] / 2), ps.STEPS - 1) if i < ps.STEPS - 1
+                         else ps.STEPS - 1 for i in range(ps.STEPS)])
+
+
+def fake_examples(states, fi, st, t, src, source, gen):
+    """Fake examples at sigma t[st] from trajectories fi: the saved state itself, or the state at src[st] topped up with fresh
+    noise sqrt(t[st]^2 - t[src]^2) n to sigma t[st]."""
+    if source == "state":
+        return states[fi, st].float()
+    j = src[st]
+    extra = (t[st] ** 2 - t[j] ** 2).clamp(min=0).sqrt()
+    return states[fi, j].float() + extra.view(-1, 1, 1, 1) * torch.randn((len(fi), 3, 64, 64), generator=gen)
+
+
 def cmd_train(args):
     folder = ps.run_dir(args)
     t = ps.sigmas().cpu()[:ps.STEPS]
+    src = source_steps(t, args.fake_source)
     states, seeds, scounts = load_states(args.states.split(","))
     real, rcounts, rnames, held728 = training_scenes()
     recorded = json.loads((pi.ps.PAPER1_ROOT / "paper1-methodA-joint4-w192-u48k-centre" / "train.json").read_text())["settings"]
@@ -207,7 +243,7 @@ def cmd_train(args):
         st = torch.randint(ps.STEPS, (CLS_BATCH,), generator=gen)
         ri = r_tr[torch.randint(len(r_tr), (CLS_BATCH,), generator=gen)]
         noise = torch.randn((CLS_BATCH, 3, 64, 64), generator=gen)
-        xf = states[fi, st].float()
+        xf = fake_examples(states, fi, st, t, src, args.fake_source, gen)
         sig = t[st]
         xr = real[ri] + sig.view(-1, 1, 1, 1) * noise
         x = torch.cat([xr, xf]).to(DEV)
@@ -229,19 +265,23 @@ def cmd_train(args):
     per_step = []
     with torch.no_grad():
         for i in range(ps.STEPS):
-            xf = states[f_va, i].float()
+            xf = states[f_va, i].float()                    # the sampler's actual held-out states: what the push sees
             n = len(xf)
             ri = r_va[torch.randint(len(r_va), (n,), generator=vgen)]
             xr = real[ri] + t[i] * torch.randn((n, 3, 64, 64), generator=vgen)
             sv = torch.full((n,), float(t[i]), device=DEV)
             lf = net(xf.to(DEV), sv, scounts[f_va].to(DEV))
             lr_ = net(xr.to(DEV), sv, rcounts[ri].to(DEV))
-            tpr, tnr = float((lr_ > 0).float().mean()), float((lf < 0).float().mean())
-            per_step.append({"step": i, "sigma": round(float(t[i]), 4), "balanced_accuracy": round(0.5 * (tpr + tnr), 4),
+            xc = fake_examples(states, f_va, torch.full((n,), i), t, src, args.fake_source, vgen)   # the training construction
+            lc = net(xc.to(DEV), sv, scounts[f_va].to(DEV))
+            tpr, tnr, tnc = float((lr_ > 0).float().mean()), float((lf < 0).float().mean()), float((lc < 0).float().mean())
+            per_step.append({"step": i, "sigma": round(float(t[i]), 4), "source_step": int(src[i]),
+                             "balanced_accuracy": round(0.5 * (tpr + tnr), 4),
                              "real_called_real": round(tpr, 4), "states_called_fake": round(tnr, 4),
-                             "mean_p_real_states": round(float(torch.sigmoid(lf).mean()), 4)})
+                             "mean_p_real_states": round(float(torch.sigmoid(lf).mean()), 4),
+                             "balanced_accuracy_training_construction": round(0.5 * (tpr + tnc), 4)})
     torch.save({"state": net.state_dict(), "width": CLS_WIDTH}, folder / "cls.pt")
-    out = {"code": "P1-cj classifier", "states": args.states, "fake_trajectories": len(seeds), "fake_train": len(f_tr),
+    out = {"code": "P1-cj classifier", "fake_source": args.fake_source, "source_steps": src.tolist(), "states": args.states, "fake_trajectories": len(seeds), "fake_train": len(f_tr),
            "fake_validation_trajectories": len(f_va), "real_train": len(r_tr), "real_validation": len(r_va),
            "positives": str(POSITIVES), "held_out_728_untouched": True, "updates": args.updates, "batch_per_class": CLS_BATCH,
            "lr": CLS_LR, "seed": CLS_SEED, "width": CLS_WIDTH, "weights": sum(p.numel() for p in net.parameters()),
@@ -389,6 +429,9 @@ def main(argv=None):
     p.add_argument("--root", default=str(ROOT))
     p.add_argument("--states", required=True, help="comma-separated states run folders")
     p.add_argument("--updates", type=int, default=CLS_UPDATES)
+    p.add_argument("--fake-source", choices=FAKE_SOURCES, default="state",
+                   help="the fake examples: the saved states (state), a later state topped up with fresh noise (renoised), or the "
+                        "step-31 state noised fresh (final); see the docstring")
     p = sub.add_parser("sample", help="B442 with the push; other flags go to paper1_best_sampler.py sample")
     p.add_argument("--run", required=True)
     p.add_argument("--root", default=str(ROOT))
