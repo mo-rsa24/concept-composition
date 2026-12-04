@@ -15,6 +15,8 @@
 #                                          B442, P1-cb, P1-bz and P1-ca, the table (counts right, contact, mostly purple, failure
 #                                          types), one-sided exact McNemar of P1-bz and P1-ca against P1-cb on counts right and on
 #                                          contact (and P1-cb against B442, reported), and W&B.
+#   bash launch_p1bz_p1ca_p1cb.sh batch <screen ids>   the prep and the trainings on the batch partition instead (see the stage);
+#                                          the train stage's screens are re-chained onto each run's last part
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WT=$(cd "$HERE/../../.." && pwd)
@@ -113,5 +115,54 @@ rd=$(sbatch --parsable $BATCH --time=01:00:00 --dependency=afterok$SCR --job-nam
       --notes "${NOTES[k2]}" --tags P1-ca,screen,learned-read)
 log "reads, table, McNemar and W&B: $rd ($R), after$SCR"
   ;;
-*) echo "usage: bash launch_p1bz_p1ca_p1cb.sh checks | train"; exit 2 ;;
+batch)
+# The same work on the batch partition (RTX 3060, 12 GB, one-day limit), the supervisor's move of 2026-12-04: the prep's smoke runs
+# find each variant's split (chunks of the batch of 64, gradients added); a 200-update control run on the 3060 against the centre-head
+# training's 3090 timing converts the 12 GPU-hours on a 3090 (plan/plan.json, the path P1-ci reads); the split check compares update
+# 1 split on the GPU with the same update unsplit on the CPU; each training runs as one-day parts chained afterany, each part
+# resuming from resume.pt. Screens and the read job are the train stage's jobs, re-chained onto the last part with scontrol.
+SCREEN_IDS=${2:?the three screen job ids control,rollout,k2 of the train stage}
+CHAIN=""
+for v in control rollout k2; do
+  CHAIN="$CHAIN + $T train --run $PREP/smoke-$v --variant $v --updates 50 --resume-every 25 --no-wandb"
+  CHAIN="$CHAIN + $T train --run $PREP/resume-$v --variant $v --updates 50 --resume-every 25 --stop-at 25 --no-wandb --eval-every 0"
+  CHAIN="$CHAIN + $T train --run $PREP/resume-$v --variant $v --updates 50 --resume-every 25 --resume --no-wandb --eval-every 0"
+  CHAIN="$CHAIN + $T compare --run $PREP/compare-$v --a $PREP/smoke-$v --b $PREP/resume-$v"
+done
+CHAIN="$CHAIN + $T train --run $PREP/timing-control --variant control --updates 200 --no-wandb --eval-every 0"
+prep=$(sbatch --parsable $BATCH --time=06:00:00 --job-name=$PREP $S $PREP ${CHAIN# + } \
+  + $T plan --run $PREP/plan --smokes control=$PREP/smoke-control,rollout=$PREP/smoke-rollout,k2=$PREP/smoke-k2 \
+      --timing $PREP/timing-control --gpu-hours 12)
+log "prep on batch (smoke, resume, check 4, split, 3060 timing, update count): $prep ($PREP)"
+CHAIN=""
+for v in control rollout k2; do
+  CHAIN="$CHAIN + $T split-check --run $PREP/split-$v/gpu --variant $v --micro-from $PREP/smoke-$v"
+  CHAIN="$CHAIN + $T split-check --run $PREP/split-$v/cpu --variant $v --micro 1 --cpu"
+  CHAIN="$CHAIN + $T split-compare --run $PREP/split-$v --a $PREP/split-$v/gpu --b $PREP/split-$v/cpu"
+done
+sp=$(sbatch --parsable $BATCH --cpus-per-task=6 --time=04:00:00 --dependency=afterok:$prep --job-name=$PREP-split $S $PREP ${CHAIN# + })
+log "split check (GPU split against CPU unsplit, update 1): $sp ($PREP/split-*), after $prep"
+declare -A CODE=([control]=P1-cb [rollout]=P1-bz [k2]=P1-ca)
+declare -A RUNS=([control]=paper1-p1cb-control [rollout]=paper1-p1bz-rollout [k2]=paper1-p1ca-k2)
+declare -A TITLES=(
+  [control]="P1-cb: the centre-head correction trained on, unchanged loss (control)"
+  [rollout]="P1-bz: the centre-head correction trained half on states the composed sampler reached (1 to 4 Heun steps)"
+  [k2]="P1-ca: the centre-head correction trained to be right after two applications (K_train 2)")
+IFS=, read -r SC_CONTROL SC_ROLLOUT SC_K2 <<< "$SCREEN_IDS"
+declare -A SCREEN=([control]=$SC_CONTROL [rollout]=$SC_ROLLOUT [k2]=$SC_K2)
+for v in control rollout k2; do
+  R=${RUNS[$v]}
+  dep=afterok:$prep
+  for part in 1 2 3 4; do
+    id=$(sbatch --parsable $BATCH --time=1-00:00:00 --dependency=$dep --job-name=$R-part$part $S $R \
+      $T train --run $R --variant $v --updates-from $PREP/plan/plan.json --resume --part-hours 23 \
+        --wandb-group "method improvements" --wandb-tags ${CODE[$v]},training,batch-3060 --wandb-title "${TITLES[$v]}")
+    log "training $v part $part: $id ($R), after $dep"
+    dep=afterany:$id
+  done
+  echo "${SCREEN[$v]} afterok:$id" >> $P/launch/p1bz-p1ca-p1cb.rechain.txt
+  log "screen $v ${SCREEN[$v]}: to re-chain onto afterok:$id"
+done
+  ;;
+*) echo "usage: bash launch_p1bz_p1ca_p1cb.sh checks | train | batch <screen ids control,rollout,k2>"; exit 2 ;;
 esac

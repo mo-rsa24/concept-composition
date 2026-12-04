@@ -55,8 +55,15 @@ Other subcommands:
             the twice-applied guess against interaction_denoiser applications=2); writes <run>/checks.json, exits 1 on a failure.
   compare   check 4: a straight smoke run against one stopped and resumed (identical draws, final weights, losses).
   plan      the update count, the same for all three: from the smoke runs' measured seconds per update (updates 11 to 50) plus
-            their validation and evaluation time, the largest multiple of 250 updates the slowest variant fits in --gpu-hours times
-            SAFETY; writes plan.json.
+            their validation and evaluation time, the largest multiple of 250 updates the slowest variant fits in the budget times
+            SAFETY; writes plan.json. With --timing (a 200-update control run on a GPU that is not a 3090) the budget is the
+            registered 12 GPU-hours on a 3090 times the measured ratio of that run's seconds per update to the same training's on
+            a 3090 (REFERENCE_3090, the centre-head trainings P1-am seeds 1 and 2); plan.json also carries each variant's split
+            and the converted stop, which train reads.
+  split-check, split-compare   update 1 split into the chunks a GPU needs against the same update unsplit (--micro 1 --cpu).
+
+One-day parts (the batch partition's limit): train --part-hours H saves resume.pt and exits 0 after H hours; the next part, chained
+afterany, continues it with --resume; a part started after the run finished exits at once.
 
 Outputs in /datasets/mmolefe/poe_repair_min/paper1/<run>/: interaction.pt, interaction-final.pt, centre-head-final.pt, train.json,
 updates.jsonl, resume.pt, projection.jsonl, monitor/ (the in-training evaluation under TRAIN_MONITOR=1).
@@ -64,11 +71,15 @@ updates.jsonl, resume.pt, projection.jsonl, monitor/ (the in-training evaluation
 Usage (through paper1_gpu.sbatch; launch_p1bz_p1ca_p1cb.sh holds the real lines):
   python paper1_rollout_train.py train --run paper1-p1bz-rollout --variant rollout --updates-from paper1-p1bz-ca-cb-prep/plan.json
 """
+import os
+import sys
+
+if "--cpu" in sys.argv:                               # split-check --cpu: the unsplit reference update on the CPU
+    os.environ["CUDA_VISIBLE_DEVICES"] = ""
+
 import argparse
 import json
 import math
-import os
-import sys
 import time
 from pathlib import Path
 
@@ -84,6 +95,7 @@ import paper1_interaction as pi  # noqa: E402
 
 DEV = ps.DEV
 ROOT = ps.PAPER1_ROOT
+PROCESS_BEGIN = time.time()
 START = ROOT / "paper1-methodA-joint4-w192-u48k-centre"
 START_VALIDATION_LOSS = 0.025149                  # the centre run's train.json best_validation_loss (update 21,750)
 POSITIVES = ROOT / "paper1-pack-joint4-touching" / "s1"
@@ -252,8 +264,16 @@ def cmd_train(args):
     if args.resume and (folder / "train.json").exists():
         print(json.dumps({"finished": str(folder / "train.json"), "note": "already trained; nothing run"}), flush=True)
         return
+    plan = None
     if args.updates_from:
-        args.updates = int(json.loads(pdisc.resolve(args.root, args.updates_from).read_text())["updates"])
+        plan = json.loads(pdisc.resolve(args.root, args.updates_from).read_text())
+        args.updates = int(plan["updates"])
+        if args.gpu_hours_stop is None and "gpu_hours_stop" in plan:
+            args.gpu_hours_stop = float(plan["gpu_hours_stop"])
+        if args.micro_batches == "auto" and plan.get("per_variant", {}).get(args.variant, {}).get("micro_batches"):
+            args.micro_start = int(plan["per_variant"][args.variant]["micro_batches"])
+    if args.gpu_hours_stop is None:
+        args.gpu_hours_stop = 12.0
     if args.updates is None or args.updates < 0:
         raise SystemExit("give --updates N (0 or more) or --updates-from plan.json")
     start_dir = pdisc.resolve(args.root, args.start)
@@ -283,7 +303,7 @@ def cmd_train(args):
     gen = torch.Generator().manual_seed(args.seed)
     rgen = torch.Generator().manual_seed(args.seed + ROLLOUT_SEED_OFFSET)
     state = {"update": 0, "seconds": 0.0, "losses": [], "centre": [], "val_curve": [], "best": {"update": None, "validation_loss": math.inf},
-             "micro": None if args.micro_batches == "auto" else int(args.micro_batches), "wandb_id": None, "extra": [],
+             "micro": (getattr(args, "micro_start", None) if args.micro_batches == "auto" else int(args.micro_batches)), "wandb_id": None, "extra": [],
              "val_seconds": 0.0, "eval_seconds": 0.0, "evaluations": 0}
     resume_path = folder / "resume.pt"
     resumed = False
@@ -364,6 +384,7 @@ def cmd_train(args):
     first = state["update"] + 1
     upd_log = open(folder / "updates.jsonl", "a")
     projected = False
+    process_begin = PROCESS_BEGIN
     for update in range(first, args.updates + 1):
         tick = time.time()
         idx, sigma, noise, start, depth = draw_update(gen, rgen, len(tr_x), args.batch, args.variant)
@@ -449,8 +470,13 @@ def cmd_train(args):
         if update % args.resume_every == 0 or update == args.stop_at:
             state["seconds"] = seconds_before + time.time() - begin
             save_resume()
-        if update == args.stop_at:
-            print(json.dumps({"stopped_at": update, "resume": str(folder / "resume.pt")}), flush=True)
+        part_over = args.part_hours is not None and time.time() - process_begin > args.part_hours * 3600 and update < args.updates
+        if part_over and update % args.resume_every != 0:
+            state["seconds"] = seconds_before + time.time() - begin
+            save_resume()
+        if update == args.stop_at or part_over:
+            print(json.dumps({"stopped_at": update, "resume": str(folder / "resume.pt"),
+                              "reason": "--stop-at" if update == args.stop_at else f"--part-hours {args.part_hours}"}), flush=True)
             upd_log.close()
             if wb is not None:
                 wb.finish()
@@ -601,7 +627,15 @@ def cmd_compare(args):
         raise SystemExit(1)
 
 
+REFERENCE_3090 = ("paper1-p1am-centre-s1", "paper1-p1am-centre-s2")   # the centre-head training (w192, batch 64, 6,546 scenes) on a 3090
+
+
 def cmd_plan(args):
+    """The update count, the same for all three. Seconds per update of each variant from its smoke run (updates 11 to 50) plus its
+    validation and evaluation time per update. On a GPU other than a 3090 the registered 12 GPU-hours on a 3090 are converted at the
+    measured ratio: the control's mean seconds per update over its first 200 updates on this GPU (--timing, the way
+    paper1_interaction.cmd_train measures seconds_per_update_first_200) over the mean of that number in REFERENCE_3090's train.json
+    files, the same training on bigbatch RTX 3090s."""
     folder = ps.run_dir(args)
     rows = {}
     for item in args.smokes.split(","):
@@ -614,21 +648,109 @@ def cmd_plan(args):
         vals = max(1, len(tj["validation_curve"]))
         rows[variant] = {"seconds_per_update": round(rate, 4), "validation_seconds_each": round(tj["validation_seconds"] / vals, 2),
                          "eval_seconds_each": round(tj["eval_seconds"] / evals, 2), "micro_batches": tj["micro_batches"],
-                         "device": tj["device"],
+                         "chunk_size": args.batch // tj["micro_batches"], "device": tj["device"],
                          "seconds_per_update_all_in": round(rate + tj["validation_seconds"] / vals / args.val_every
                                                             + (tj["eval_seconds"] / evals / args.eval_every if tj["evaluations"] else 0), 4)}
+    conversion = None
+    budget = args.gpu_hours
+    if args.timing:
+        d = pdisc.resolve(args.root, args.timing)
+        per = [json.loads(x)["seconds"] for x in (d / "updates.jsonl").read_text().splitlines() if x]
+        if len(per) < pdisc.TIMING_UPDATES:
+            raise SystemExit(f"--timing run has {len(per)} updates, needs {pdisc.TIMING_UPDATES}")
+        here = float(np.mean(per[:pdisc.TIMING_UPDATES]))
+        refs = {r: json.loads((pdisc.resolve(args.root, r) / "train.json").read_text()) for r in REFERENCE_3090}
+        for r, tj in refs.items():
+            if "3090" not in tj["device"] or tj["settings"].get("centre_weight") != CENTRE_WEIGHT or tj["settings"]["width"] != 192:
+                raise SystemExit(f"{r} is not the centre-head training on a 3090")
+        ref = float(np.mean([tj["seconds_per_update_first_200"] for tj in refs.values()]))
+        ratio = here / ref
+        budget = args.gpu_hours * ratio
+        conversion = {"timing_run": str(d), "device": json.loads((d / "train.json").read_text())["device"],
+                      "seconds_per_update_first_200_here": round(here, 4),
+                      "reference_3090": {r: round(tj["seconds_per_update_first_200"], 4) for r, tj in refs.items()},
+                      "reference_3090_mean": round(ref, 4), "ratio_here_over_3090": round(ratio, 4),
+                      "budget_3090_hours": args.gpu_hours, "budget_here_hours": round(budget, 2),
+                      "micro_batches_of_timing_run": json.loads((d / "train.json").read_text())["micro_batches"]}
     slowest = max(rows, key=lambda v: rows[v]["seconds_per_update_all_in"])
-    usable = args.gpu_hours * 3600 * SAFETY - STARTUP_SECONDS
+    usable = budget * 3600 * SAFETY - STARTUP_SECONDS
     updates = int(usable / rows[slowest]["seconds_per_update_all_in"] // args.val_every * args.val_every)
     projected = {v: round((STARTUP_SECONDS + updates * r["seconds_per_update_all_in"]) / 3600, 2) for v, r in rows.items()}
-    out = {"updates": updates, "rule": f"the largest multiple of {args.val_every} updates the slowest variant fits in "
-                                       f"{args.gpu_hours} GPU-hours x {SAFETY} less {STARTUP_SECONDS} s of loading; seconds per "
-                                       "update from the smoke runs' updates 11 to 50, plus validation and evaluation per update",
-           "slowest": slowest, "per_variant": rows, "projected_gpu_hours": projected}
+    out = {"updates": updates, "rule": f"the largest multiple of {args.val_every} updates the slowest variant fits in the budget x "
+                                       f"{SAFETY} less {STARTUP_SECONDS} s of loading; seconds per update from the smoke runs' "
+                                       "updates 11 to 50, plus validation and evaluation per update",
+           "budget_hours_on_this_gpu": round(budget, 2), "gpu_hours_stop": round(budget, 2), "conversion": conversion,
+           "slowest": slowest, "per_variant": rows, "projected_hours_on_this_gpu": projected,
+           "projected_3090_equivalent_hours": ({v: round(h / conversion["ratio_here_over_3090"], 2) for v, h in projected.items()}
+                                               if conversion else None)}
     (folder / "plan.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1), flush=True)
     if updates < args.val_every:
         raise SystemExit("the budget fits fewer updates than one validation interval")
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# The split check: one update split into chunks against the same update unsplit
+
+
+def cmd_split_check(args):
+    """Update 1 of a variant from the start, on this device, with --micro chunks (or the smoke run's number, --micro-from): writes
+    <run>/update.pt with the loss, the gradient of every trained weight (delta and head, flattened) and the weights after the Adam
+    step. Run once split on the GPU and once with --micro 1 --cpu (the unsplit reference), then split-compare."""
+    folder = ps.run_dir(args)
+    micro = args.micro or json.loads((pdisc.resolve(args.root, args.micro_from) / "train.json").read_text())["micro_batches"]
+    start_dir = pdisc.resolve(args.root, args.start)
+    tr_x, tr_c, maps, _, _ = load_data(pdisc.resolve(args.root, args.positives), start_dir)
+    nets, _ = ps.load_three(args)
+    model, head, _ = load_start(start_dir)
+    feats = hook(model)
+    params = list(model.parameters()) + list(head.parameters())
+    opt = torch.optim.Adam(params, lr=pi.LR, betas=pi.BETAS)
+    gen = torch.Generator().manual_seed(args.seed)
+    rgen = torch.Generator().manual_seed(args.seed + ROLLOUT_SEED_OFFSET)
+    t = ps.sigmas()
+    begin = time.time()
+    idx, sigma, noise, start, depth = draw_update(gen, rgen, len(tr_x), args.batch, args.variant)
+    x0, count = tr_x[idx].to(DEV), tr_c[idx].to(DEV)
+    sigma, noise, m_idx = sigma.to(DEV), noise.to(DEV), maps[idx].to(DEV)
+    states = None
+    if args.variant == "rollout":
+        half = args.batch // 2
+        xb, sb = rollout(nets, model, x0[half:], count[half:], noise[half:], start.to(DEV), depth.to(DEV), t)
+        states = (torch.cat([x0[:half] + sigma[:half].view(-1, 1, 1, 1) * noise[:half], xb]), torch.cat([sigma[:half], sb]))
+    opt.zero_grad(set_to_none=True)
+    total = 0.0
+    for chunk in torch.arange(args.batch, device=DEV).chunk(micro):
+        st = None if states is None else (states[0][chunk], states[1][chunk])
+        loss, _ = chunk_loss(args.variant, nets, model, head, feats, x0[chunk], count[chunk], sigma[chunk], noise[chunk], m_idx[chunk], st)
+        (loss / micro).backward()
+        total += float(loss.detach()) / micro
+    grad = torch.cat([p.grad.detach().flatten().float().cpu() for p in params])
+    opt.step()
+    weights = torch.cat([p.detach().flatten().float().cpu() for p in params])
+    torch.save({"variant": args.variant, "micro_batches": micro, "device": ps.device_name(), "loss": total, "grad": grad,
+                "weights_after": weights, "seconds": time.time() - begin}, folder / "update.pt")
+    print(json.dumps({"variant": args.variant, "micro_batches": micro, "device": ps.device_name(), "loss": total,
+                      "grad_norm": float(grad.norm()), "seconds": round(time.time() - begin, 1)}), flush=True)
+
+
+def cmd_split_compare(args):
+    folder = ps.run_dir(args)
+    a = torch.load(pdisc.resolve(args.root, args.a) / "update.pt", weights_only=False)
+    b = torch.load(pdisc.resolve(args.root, args.b) / "update.pt", weights_only=False)
+    rel_grad = float((a["grad"] - b["grad"]).norm() / b["grad"].norm())
+    cos = float(torch.nn.functional.cosine_similarity(a["grad"], b["grad"], 0))
+    rel_loss = abs(a["loss"] - b["loss"]) / abs(b["loss"])
+    out = {"split": {k: a[k] for k in ("micro_batches", "device", "loss")}, "unsplit": {k: b[k] for k in ("micro_batches", "device", "loss")},
+           "relative_loss_difference": rel_loss, "relative_gradient_difference": rel_grad, "gradient_cosine": cos,
+           "max_abs_weight_difference_after_step": float((a["weights_after"] - b["weights_after"]).abs().max()),
+           "share_of_weights_differing_by_over_1e-6": float(((a["weights_after"] - b["weights_after"]).abs() > 1e-6).float().mean()),
+           "tolerances": {"relative_loss": 1e-3, "relative_gradient": 2e-2},
+           "pass": bool(rel_loss < 1e-3 and rel_grad < 2e-2)}
+    (folder / "split.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out, indent=1), flush=True)
+    if not out["pass"]:
+        raise SystemExit(1)
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -661,7 +783,10 @@ def build_parser():
     p.add_argument("--resume", action="store_true", help="continue from <run>/resume.pt")
     p.add_argument("--resume-every", type=int, default=RESUME_EVERY)
     p.add_argument("--stop-at", type=int, default=None, help="save resume.pt at this update and exit (the resume check)")
-    p.add_argument("--gpu-hours-stop", type=float, default=12.0)
+    p.add_argument("--gpu-hours-stop", type=float, default=None,
+                   help="stop when the projection passes this (default: the plan's converted budget, else 12)")
+    p.add_argument("--part-hours", type=float, default=None,
+                   help="save resume.pt and exit 0 once this process has run this long (one-day batch parts)")
     p.add_argument("--eval-every", type=int, default=1000 if os.environ.get("TRAIN_MONITOR") == "1" else 0)
     p.add_argument("--eval-seeds", type=int, default=48)
     p.add_argument("--eval-split", default=str(ROOT / "paper1-first-lone-red" / "split.json"))
@@ -682,15 +807,29 @@ def build_parser():
     p.add_argument("--run", required=True)
     p.add_argument("--root", default=str(ROOT))
     p.add_argument("--smokes", required=True, help="variant=run,... the straight smoke runs")
-    p.add_argument("--gpu-hours", type=float, default=12.0)
+    p.add_argument("--gpu-hours", type=float, default=12.0, help="the registered budget in RTX 3090 hours")
+    p.add_argument("--timing", help="a 200-update control run on this GPU; converts --gpu-hours at the ratio to REFERENCE_3090")
+    p.add_argument("--batch", type=int, default=pi.BATCH)
     p.add_argument("--val-every", type=int, default=pi.VAL_EVERY)
     p.add_argument("--eval-every", type=int, default=1000)
+    p = common(sub.add_parser("split-check"))
+    p.add_argument("--variant", choices=VARIANTS, required=True)
+    p.add_argument("--micro", type=int, default=None, help="chunks per batch (1 = unsplit)")
+    p.add_argument("--micro-from", help="a smoke run whose train.json gives the chunks")
+    p.add_argument("--batch", type=int, default=pi.BATCH)
+    p.add_argument("--cpu", action="store_true", help="run on the CPU (the unsplit reference)")
+    p = sub.add_parser("split-compare")
+    p.add_argument("--run", required=True)
+    p.add_argument("--root", default=str(ROOT))
+    p.add_argument("--a", required=True, help="the split run")
+    p.add_argument("--b", required=True, help="the unsplit run")
     return ap
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    {"train": cmd_train, "checks": cmd_checks, "compare": cmd_compare, "plan": cmd_plan}[args.stage](args)
+    {"train": cmd_train, "checks": cmd_checks, "compare": cmd_compare, "plan": cmd_plan, "split-check": cmd_split_check,
+     "split-compare": cmd_split_compare}[args.stage](args)
 
 
 if __name__ == "__main__":
