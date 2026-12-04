@@ -2280,10 +2280,24 @@
       "needs": [
         "CT8b"
       ],
+      "state": "done",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T11:05:18+00:00",
+      "note": "PASSES: best of 3 blind 587 counts, 572 contact against best of 4 584, 574, at 0.81x compute"
+    },
+    {
+      "id": "CT8d",
+      "label": "CT8d P1-ct single try against the tuned joint model single try, blind (P1-cx)",
+      "owner": "s18",
+      "proof": "blind read on the 626",
+      "needs": [
+        "CT8c"
+      ],
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T10:51:29+00:00"
+      "updated": "2026-12-04T11:05:18+00:00"
     }
   ],
   "blocks": [
@@ -2855,7 +2869,8 @@
         "QI12",
         "CT6e",
         "CT8b",
-        "CT8c"
+        "CT8c",
+        "CT8d"
       ],
       "joiner": "~~~"
     }
