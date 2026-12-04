@@ -1,0 +1,78 @@
+{
+ "experiment": "P1-cp (CT1b)",
+ "rule": "w allowed if too few (learned read) at most 5 and contact (learned read, pixel) at least 29 on the 33 check cases; the allowed w with most counts right, ties to the smaller w; none allowed stops the screen",
+ "cases": "check set, touching, first 11 per asked count (33), the cases P1-cl used",
+ "b442": {
+  "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1cl-screen/tune/b442",
+  "cases": 33,
+  "counts_right": 21,
+  "contact": 30,
+  "too_few": 4,
+  "too_many": 7,
+  "wrong_split": 1
+ },
+ "grid": [
+  {
+   "w": 0.5,
+   "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1cp-screen/tune/w-0.5",
+   "cases": 33,
+   "counts_right": 26,
+   "contact": 31,
+   "too_few": 4,
+   "too_many": 2,
+   "wrong_split": 1,
+   "allowed": true,
+   "skipped_cases_per_colour": {
+    "red": 11,
+    "blue": 11
+   }
+  },
+  {
+   "w": 1.0,
+   "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1cp-screen/tune/w-1",
+   "cases": 33,
+   "counts_right": 24,
+   "contact": 31,
+   "too_few": 4,
+   "too_many": 4,
+   "wrong_split": 1,
+   "allowed": true,
+   "skipped_cases_per_colour": {
+    "red": 11,
+    "blue": 11
+   }
+  },
+  {
+   "w": 2.0,
+   "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1cp-screen/tune/w-2",
+   "cases": 33,
+   "counts_right": 26,
+   "contact": 32,
+   "too_few": 4,
+   "too_many": 3,
+   "wrong_split": 0,
+   "allowed": true,
+   "skipped_cases_per_colour": {
+    "red": 11,
+    "blue": 11
+   }
+  },
+  {
+   "w": 4.0,
+   "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1cp-screen/tune/w-4",
+   "cases": 33,
+   "counts_right": 23,
+   "contact": 29,
+   "too_few": 3,
+   "too_many": 7,
+   "wrong_split": 0,
+   "allowed": true,
+   "skipped_cases_per_colour": {
+    "red": 11,
+    "blue": 11
+   }
+  }
+ ],
+ "condition_met": true,
+ "chosen_w": 0.5
+}
