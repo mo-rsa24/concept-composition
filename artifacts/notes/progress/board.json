@@ -1975,6 +1975,72 @@
       "closed": true,
       "started": "2026-11-26T01:13:04+02:00",
       "finished": "2026-11-26T01:13:04+02:00"
+    },
+    {
+      "id": "QI1",
+      "label": "QI1 Occlusion and missing colours, as claims",
+      "owner": "s18",
+      "proof": "paired tests on the blind calls, all three seeds",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T03:41:31+00:00"
+    },
+    {
+      "id": "QI2",
+      "label": "QI2 Ghosting rate",
+      "owner": "s18",
+      "proof": "faint-patch rate against real renders and the joint model",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T03:41:31+00:00"
+    },
+    {
+      "id": "QI3",
+      "label": "QI3 Layout realism: size against depth, positions",
+      "owner": "s18",
+      "proof": "residual spread and position distances against real renders",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T03:41:31+00:00"
+    },
+    {
+      "id": "QI4",
+      "label": "QI4 Colour fidelity and purple",
+      "owner": "s18",
+      "proof": "colour distances and mostly-purple rate against the joint model",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T03:41:31+00:00"
+    },
+    {
+      "id": "QI5",
+      "label": "QI5 Image quality (KID)",
+      "owner": "s18",
+      "proof": "KID with intervals against real renders",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T03:41:31+00:00"
+    },
+    {
+      "id": "QI6",
+      "label": "QI6 Where pictures look fake",
+      "owner": "s18",
+      "proof": "real-versus-generated classifier accuracy and labelled maps",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T03:41:31+00:00"
     }
   ],
   "blocks": [
