@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: beyond P1-ct: P1-db (add with look-ahead, aimed at too few), P1-cz (halved late pass under P1-ct) and P1-da (equal network calls against the joint model's best of 5) registered.
+
 - 2026-12-04 14:00 UTC: unattended stretch ended; report at `artifacts/notes/progress/setup/unattended-report-2026-12-04.md`; three items wait for the owner.
 
 - 2026-12-04: P1-cy passes: under the strict blind contact rule P1-ct's single try touches more often than the tuned joint single try (557 against 538, p 0.038; control accuracy 0.95). Contact against the tuned rival: +19 blind, +31 pixel.

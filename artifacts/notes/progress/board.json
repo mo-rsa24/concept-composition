@@ -2327,6 +2327,39 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-04T12:04:11+00:00",
       "note": "PASSES: strict blind contact 557 against 538 (p 0.038); control accuracy 0.95"
+    },
+    {
+      "id": "CT6f",
+      "label": "CT6f Add with look-ahead on top of P1-ct (P1-db)",
+      "owner": "s18",
+      "proof": "screen or blind read against its registered bar",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T14:05:28+00:00"
+    },
+    {
+      "id": "QI15",
+      "label": "QI15 Halved late pass under P1-ct (P1-cz)",
+      "owner": "s18",
+      "proof": "screen or blind read against its registered bar",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T14:05:28+00:00"
+    },
+    {
+      "id": "CT8e",
+      "label": "CT8e P1-ct against the joint model at equal network calls (P1-da)",
+      "owner": "s18",
+      "proof": "screen or blind read against its registered bar",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T14:05:28+00:00"
     }
   ],
   "blocks": [
@@ -2901,7 +2934,10 @@
         "CT8c",
         "CT8d",
         "QI13",
-        "QI14"
+        "QI14",
+        "CT6f",
+        "QI15",
+        "CT8e"
       ],
       "joiner": "~~~"
     }
