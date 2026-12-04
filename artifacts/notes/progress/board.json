@@ -2125,10 +2125,24 @@
       "needs": [
         "QI7"
       ],
+      "state": "done",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T04:28:54+00:00",
+      "note": "the second application per step makes the colour shift, matte objects and floating ghosts"
+    },
+    {
+      "id": "QI9",
+      "label": "QI9 Twice early, once late (P1-ck) and the free read of P1-u's schedules",
+      "owner": "s18",
+      "proof": "P1-ck screen judged against its bar; QI8b read of P1-u rows",
+      "needs": [
+        "QI8"
+      ],
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-04T04:21:23+00:00"
+      "updated": "2026-12-04T04:28:54+00:00"
     }
   ],
   "blocks": [
@@ -2689,7 +2703,8 @@
         "QI7",
         "CT6b",
         "CT5b",
-        "QI8"
+        "QI8",
+        "QI9"
       ],
       "joiner": "~~~"
     }

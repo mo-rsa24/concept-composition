@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: QI8 finds the colour shift, matte objects and floating ghosts come from applying the correction twice per step (adopted 2026-11-29 for +33 contact); once per step matches real colours as closely as the joint model. P1-ck (twice early, once late) registered.
+
 - 2026-12-04: standing loop rule adopted (diagnose, revise one thing with a new bar, at most two revisions unless moving, passers to blind rounds and CT8). Unattended until 14:00 UTC. P1-cg (CT6b) and P1-ch (CT5b) registered and launched.
 
 - 2026-12-04: QI1 to QI6 read: colour and material (saturated, bright, matte, no metal), edge ghosts and KID (twice the joint model's) need work; layout passes; no occlusion claim; the missing-colour claim holds against the joint single try. QI7 diagnoses the colour gap's source before any fix.
