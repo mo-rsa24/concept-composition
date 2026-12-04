@@ -1371,8 +1371,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T06:28:26+00:00",
-      "note": "moving from bigbatch to batch (queue about two days)"
+      "updated": "2026-12-04T06:35:45+00:00",
+      "note": "moved to batch, commit 9d675e08; prep 99884 running; four one-day parts each"
     },
     {
       "id": "CT3",
@@ -1385,8 +1385,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T06:28:26+00:00",
-      "note": "moving from bigbatch to batch (queue about two days)"
+      "updated": "2026-12-04T06:35:45+00:00",
+      "note": "moved to batch, commit 9d675e08; prep 99884 running; four one-day parts each"
     },
     {
       "id": "CT4",
@@ -1399,8 +1399,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T06:28:26+00:00",
-      "note": "moving from bigbatch to batch (queue about two days)"
+      "updated": "2026-12-04T06:35:45+00:00",
+      "note": "moved to batch, commit 9d675e08; prep 99884 running; four one-day parts each"
     },
     {
       "id": "CT5",
