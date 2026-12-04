@@ -2334,10 +2334,11 @@
       "owner": "s18",
       "proof": "screen or blind read against its registered bar",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T14:05:28+00:00"
+      "updated": "2026-12-04T14:39:04+00:00",
+      "note": "fails by 3 (315 against 318); too few 20 to 12; closed, a small effect to stack on P1-cz later"
     },
     {
       "id": "QI15",
