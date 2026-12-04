@@ -2185,8 +2185,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T07:17:07+00:00",
-      "note": "P1-cn fails on too few (27); diagnosis: undo checked only the removed colour; revision P1-cs checks both colours"
+      "updated": "2026-12-04T07:34:14+00:00",
+      "note": "P1-cs passes screen: 322 counts right (+47), too few 23, contact 359; blind round next"
     },
     {
       "id": "CT5c",
