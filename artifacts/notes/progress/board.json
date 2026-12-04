@@ -1409,7 +1409,9 @@
       "needs": [],
       "state": "doing",
       "serves": "Paper 1",
-      "objective": "Count in one try"
+      "objective": "Count in one try",
+      "note": "running, commit 3bd011bf",
+      "updated": "2026-12-04T03:53:09+00:00"
     },
     {
       "id": "CT6",
@@ -1419,7 +1421,9 @@
       "needs": [],
       "state": "doing",
       "serves": "Paper 1",
-      "objective": "Count in one try"
+      "objective": "Count in one try",
+      "note": "running, commit 3bd011bf",
+      "updated": "2026-12-04T03:53:09+00:00"
     },
     {
       "id": "CT7",
