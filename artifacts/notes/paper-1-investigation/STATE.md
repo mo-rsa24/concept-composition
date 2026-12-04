@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-ck fails on contact only (−15) while halving KID and removing ghosts; late extra passes make contact and damage colour together; P1-cm (late second pass only at the joins) registered.
+
 - 2026-12-04: P1-cg fails (302, +27); P1-ch fails and does not act (257 against 262 without it); CT5 closed; CT6's last revision P1-cl (removal above a counter-confidence threshold) registered.
 
 - 2026-12-04: QI8 finds the colour shift, matte objects and floating ghosts come from applying the correction twice per step (adopted 2026-11-29 for +33 contact); once per step matches real colours as closely as the joint model. P1-ck (twice early, once late) registered.
