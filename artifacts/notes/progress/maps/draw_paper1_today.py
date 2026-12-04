@@ -48,7 +48,7 @@ LANES = [
         ("find", "QI13: reviewers count\n1-2 pixel gaps\nas touching"),
         ("pass", "Strict touching rule\n(P1-cy)\n557 vs 538, p 0.038"),
         ("trade", "Equal compute\n(P1-da, joint best of 5)\ntouching 555 vs 507 ✓\ncounts 505 vs 607"),
-        ("run", "P1-cz vs joint\n(P1-dd)\nequal tries and\nequal compute"),
+        ("trade", "P1-cz vs joint (P1-dd)\ncounts 520 vs 460 ✓\ntouching 548 vs 537 ✗\nvs best of 5: 548 vs 506 ✓"),
     ]),
     ("Trainings\n(multi-day)", [
         ("fail", "Method C push\n(CT9, P1-cj)\nno signal before step 19"),

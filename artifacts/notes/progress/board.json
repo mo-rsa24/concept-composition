@@ -2372,11 +2372,11 @@
       "needs": [
         "QI15"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T15:25:31+00:00",
-      "note": "three-set blind sheet being built (P1-cz single, tuned joint single, joint best of 5); day diagram at maps/paper1-experiments-2026-12-04.png"
+      "updated": "2026-12-04T15:37:50+00:00",
+      "note": "counts vs tuned single 520 against 460 holds; contact vs tuned single 548 against 537 does not (p 0.17); contact vs best of 5 548 against 506 holds"
     }
   ],
   "blocks": [

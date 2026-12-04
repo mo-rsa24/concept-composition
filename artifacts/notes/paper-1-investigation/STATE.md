@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-dd: P1-cz beats the tuned joint single try on counts (520 against 460, p 9e-6) but not on contact (548 against 537, p 0.17); beats the joint best of 5 on contact (548 against 506, p 2e-4). Which single try the paper reports is the owner's choice.
+
 - 2026-12-04: P1-dc passes: P1-cz beats P1-ct blind on counts (521 against 501) with contact within its limit (546 against 555), KID 695 against 890, ghosts 0.5 against 7.2 percent. P1-cz is the single-try sampler.
 
 - 2026-12-04: P1-cz (P1-ct with the halved late pass) passes its screen: counts 323 against 308, KID 647 against 881, ghosts 0.010 against 0.070, contact 346 against 353. Blind round P1-dc on the 626 set.
