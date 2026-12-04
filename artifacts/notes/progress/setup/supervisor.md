@@ -1234,6 +1234,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 - **P1-cz, the halved late pass under P1-ct (QI15).** P1-ct's sampler with the second application at half weight on steps 16 to 31 (P1-cm's halved schedule). **Screen bar on the 384, against P1-ct's screen:** KID at least 25 percent lower with intervals apart, ghost share at least 0.02 lower, counts right not below 298 (−10), contact not below 343 (−10). P1-ct's own KID and ghosts are measured in the same read. A pass goes blind on the 626 against P1-ct (counts and contact each not down by more than 10 and 16).
 - **P1-da, equal network calls against the joint model (no sampling).** P1-ct's single try (356.7 network calls per picture) against the default joint model's best of 5 with the learned-counter pick (P1-bv, about 333 calls), blind on the 626, sheet as P1-cy's (strict contact rule, 8x enlargement, renderer control) with counts called as well. Two claims judged separately: contact higher for P1-ct with McNemar p below 0.05; counts right reported both ways. Prediction: contact holds; counts favour the joint model (learned: 617 against 494).
 
+2026-12-04 14:15 UTC (cluster clock), Paper 2, **pointer: the Paper 2 session (opened today at the owner's word, its own record at `artifacts/notes/progress/setup/paper-2-record.md`) reports P2-m's DPO dial: held-out preference accuracy 0.5 of 10 pairs at checkpoint 1000, bar 0.7 not met; the two-clear bar is still unread; no jobs launched.** Paper 2's entries live in that file from here; this record carries one-line pointers.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
