@@ -21,15 +21,14 @@
 #                                             (4) after the three screens and <cb_screen> (P1-cb's screen job), one batch job: both
 #                                             counters' reads, the table, and paper1_ct9_read.py's quality reads of P1-cb, the three
 #                                             P1-ci runs and B442, against P1-cb
-#   bash launch_p1ci_p1cj.sh ci-batch <cb_prep> <cb_screen> <micro> [parts]
-#                                             the move to batch (supervisor page, 2026-12-04 06:28 UTC): the same as "ci" on the
-#                                             batch partition, running the code of the worktree pinned at 2f5a147a; every training
-#                                             command takes --micro-batches <micro>, the control's own split on batch, so each update
-#                                             is the same 64 examples cut into the same chunks as P1-cb's; checks after nothing, the
-#                                             three trainings after the checks and <cb_prep>, each in [parts] (3) one-day parts
-#                                             chained afterany (a part resumes from resume.pt; once train.json exists a part does
-#                                             nothing); each screen after its last part; the read after the three screens and
-#                                             <cb_screen>. At most 3 of these jobs run at once by construction.
+#   bash launch_p1ci_p1cj.sh ci-batch <cb_prep> <code worktree> [parts] [screen ids]
+#                                             the move to batch (supervisor page, 2026-12-04 06:28 UTC), running the code of the
+#                                             given pinned worktree: the checks after <cb_prep> with the control's split from its
+#                                             plan; the three trainings after the checks and <cb_prep>, each in [parts] (4) parts of
+#                                             23 hours chained afterany, taking the control's split and converted GPU-hour stop from
+#                                             plan.json (a part resumes from resume.pt; once train.json exists a part does nothing);
+#                                             the existing screens (99806, 99808, 99810) re-chained afterok on each last part; the
+#                                             read 99811 keeps its wait on them and on P1-cb's screen
 #   bash launch_p1ci_p1cj.sh cj-states        three batch jobs: B442's sampler saving every step's state on seeds 60000-61023
 #                                             (count 1: 60000-60341, count 2: 60342-60682, count 3: 60683-61023)
 #   bash launch_p1ci_p1cj.sh cj <s1> <s2> <s3>
@@ -127,49 +126,35 @@ log "P1-ci reads: $rd ($R), after$SCR$RDDEP"
   ;;
 ci-batch)
 CBPREP=${2:?P1-cb prep job id on batch}
-CBSCREEN=${3:?P1-cb screen job id}
-MICRO=${4:?the micro-batches P1-cb uses on batch}
-PARTS=${5:-3}
-CODEWT=/home-mscluster/mmolefe/Playground/PhD/.worktrees/ct9-2f5a147a
-[ "$(git -C $CODEWT rev-parse --short HEAD)" = 2f5a147a ] || { echo "ABORT: $CODEWT is not at 2f5a147a"; exit 3; }
-cmp -s $CODEWT/2-classifier-guidance/scripts/paper1/$A $HERE/$A || { echo "ABORT: $A differs from the one at 2f5a147a"; exit 3; }
+CODEWT=${3:?the worktree pinned at the commit the jobs run}
+PARTS=${4:-4}
+SCREENS=${5:-99806,99808,99810}
+[ -z "$(git -C $CODEWT status --porcelain --untracked-files=no)" ] || { echo "ABORT: $CODEWT has uncommitted changes"; exit 3; }
+cmp -s $CODEWT/2-classifier-guidance/scripts/paper1/$A $HERE/$A || { echo "ABORT: $A in $CODEWT differs from this one"; exit 3; }
 export REPO=$CODEWT
 S=$CODEWT/2-classifier-guidance/scripts/paper1/paper1_gpu.sbatch
 PREP=paper1-p1ci-prep
-ck=$(sbatch --parsable $BATCH --time=03:00:00 --job-name=$PREP-batch $S $PREP $A checks --run $PREP/checks-batch --micro-batches $MICRO)
-log "P1-ci checks on batch: $ck ($PREP/checks-batch, micro-batches $MICRO, code 2f5a147a)"
-SCR=""
-FOLDERS="$CB"
-METHODS="P1-cb control=$CB"
+ck=$(sbatch --parsable $BATCH --time=03:00:00 --dependency=afterok:$CBPREP --job-name=$PREP-batch $S $PREP \
+  $A checks --run $PREP/checks-batch --split-from $PLAN)
+log "P1-ci checks on batch: $ck ($PREP/checks-batch, the control's split from $PLAN), after $CBPREP; code $(git -C $CODEWT rev-parse --short HEAD)"
+IFS=, read -r -a SC <<< "$SCREENS"
+i=0
 for w in 0.01 0.03 0.1; do
   R=paper1-p1ci-adv$w
   DEP="afterok:$ck:$CBPREP"
   for part in $(seq 1 $PARTS); do
     tr=$(sbatch --parsable $BATCH --time=1-00:00:00 --dependency=$DEP --job-name=$R-part$part $S $R \
-      $A train --run $R --adv-weight $w --updates-from $PLAN --resume --gpu-hours-stop 12 --micro-batches $MICRO \
+      $A train --run $R --adv-weight $w --updates-from $PLAN --resume --part-hours 23 \
         --wandb-group "method improvements" --wandb-tags P1-ci,training \
         --wandb-title "P1-ci: the centre-head correction fine-tuned with a patch discriminator, weight $w" \
         --wandb-notes "P1-ci (CT9): P1-cb's fine-tune of paper1-methodA-joint4-w192-u48k-centre (update 21,750), same draws, updates and micro-batch split, plus a 16-pixel patch discriminator on D_new against real scenes, both re-noised to the training sigma; hinge, R1 on real; weight ramped from 0 over 2,000 updates to $w. Bar on the supervisor page (QI7 entry).")
     log "P1-ci training w $w part $part: $tr ($R), after $DEP"
     DEP="afterany:$tr"
   done
-  sc=$(sbatch --parsable $BATCH --time=02:00:00 --dependency=afterok:$tr --job-name=$R-screen $S $R-screen \
-    paper1_best_sampler.py sample --run $R-screen/rows --checkpoint $P/$R/interaction-final.pt $TUNE)
-  log "P1-ci screen w $w: $sc ($R-screen/rows), after $tr"
-  SCR="$SCR:$sc"
-  FOLDERS="$FOLDERS,$P/$R-screen/rows"
-  METHODS="$METHODS;P1-ci w $w=$P/$R-screen/rows"
+  scontrol update JobId=${SC[$i]} Dependency=afterok:$tr
+  log "P1-ci screen w $w: ${SC[$i]} re-chained afterok:$tr"
+  i=$((i + 1))
 done
-FOLDERS="$FOLDERS,$B442"
-METHODS="$METHODS;B442=$B442"
-R=paper1-p1ci-read
-rd=$(sbatch --parsable $BATCH --time=02:00:00 --dependency=afterok$SCR:$CBSCREEN --job-name=$R $S $R \
-  $F read-learned --run $R/read-learned --folders $FOLDERS $TUNE \
-  + paper1_count_read.py read --run $R/read-blob --folders $FOLDERS $TUNE \
-  + $F table --run $R/table --blob-read $P/$R/read-blob/count-read.json --learned-read $P/$R/read-learned/count-read.json \
-      --methods "$METHODS" \
-  + $Q quality --run $R/quality --sets "$METHODS" --learned-read $P/$R/read-learned/count-read.json --reference "P1-cb control")
-log "P1-ci reads: $rd ($R), after$SCR:$CBSCREEN"
   ;;
 cj-states)
 declare -A SEEDS=([1]=60000-60341 [2]=60342-60682 [3]=60683-61023)

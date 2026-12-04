@@ -49,7 +49,11 @@ blocks, 1,000 updates, are each above STOP_ACCURACY (0.95): interaction-final.pt
 records stopped_by_accuracy with the update and the 20 block values.
 
 Subcommands:
-  train     the fine-tune (resumable: resume.pt every 500 updates holds delta, head, both optimisers, the discriminator, all three
+  train     the fine-tune. --updates-from the control's plan.json sets the update count and, where the plan carries them (the
+            batch-partition plan), the control's micro-batch split (per_variant control micro_batches: the same 64 examples cut into
+            the same chunks, torch.arange(64).chunk(n), as P1-cb's control) and the GPU-hour stop converted to this GPU
+            (gpu_hours_stop), exactly as paper1_rollout_train.cmd_train reads them. --part-hours H saves resume.pt and exits 0
+            after H hours, for one-day parts chained afterany (resumable: resume.pt every 500 updates holds delta, head, both optimisers, the discriminator, all three
             generators and the curves; train --resume continues it, and a finished run is not run again).
   checks    on one GPU: (1) the discriminator's measured receptive field and weight count; (2) --adv-weight 0 against the control
             (paper1_rollout_train.py --variant control) over the first --check-updates updates, and the control against itself
@@ -82,6 +86,8 @@ import paper1_sample as ps  # noqa: E402
 import paper1_disc as pdisc  # noqa: E402
 import paper1_interaction as pi  # noqa: E402
 import paper1_rollout_train as pr  # noqa: E402
+
+PROCESS_BEGIN = time.time()
 
 DEV = ps.DEV
 ROOT = ps.PAPER1_ROOT
@@ -215,8 +221,15 @@ def cmd_train(args):
     if args.resume and (folder / "train.json").exists():
         print(json.dumps({"finished": str(folder / "train.json"), "note": "already trained; nothing run"}), flush=True)
         return
-    if args.updates_from:
-        args.updates = int(json.loads(pdisc.resolve(args.root, args.updates_from).read_text())["updates"])
+    if args.updates_from:                                    # the control's plan: updates, and on batch its split and converted stop
+        plan = json.loads(pdisc.resolve(args.root, args.updates_from).read_text())
+        args.updates = int(plan["updates"])
+        if args.gpu_hours_stop is None and "gpu_hours_stop" in plan:
+            args.gpu_hours_stop = float(plan["gpu_hours_stop"])
+        if args.micro_batches == "auto" and plan.get("per_variant", {}).get("control", {}).get("micro_batches"):
+            args.micro_start = int(plan["per_variant"]["control"]["micro_batches"])
+    if args.gpu_hours_stop is None:
+        args.gpu_hours_stop = 12.0
     if args.updates is None or args.updates < 0:
         raise SystemExit("give --updates N (0 or more) or --updates-from plan.json")
     if args.adv_weight < 0:
@@ -255,7 +268,7 @@ def cmd_train(args):
     gen = torch.Generator().manual_seed(args.seed)
     rgen = torch.Generator().manual_seed(args.seed + pr.ROLLOUT_SEED_OFFSET)   # unused by the control's draws; kept for draw_update
     state = {"update": 0, "seconds": 0.0, "losses": [], "centre": [], "val_curve": [], "best": {"update": None, "validation_loss": math.inf},
-             "micro": None if args.micro_batches == "auto" else int(args.micro_batches), "wandb_id": None,
+             "micro": (getattr(args, "micro_start", None) if args.micro_batches == "auto" else int(args.micro_batches)), "wandb_id": None,
              "val_seconds": 0.0, "eval_seconds": 0.0, "evaluations": 0, "adv_rows": [], "blocks": [], "stopped": None}
     resume_path = folder / "resume.pt"
     resumed = False
@@ -429,11 +442,13 @@ def cmd_train(args):
             validate(update)
         if monitor is not None and (update % args.eval_every == 0 or update == args.updates or stopping):
             evaluate(update)
-        if update % args.resume_every == 0 or update == args.stop_at or stopping:
+        part_over = args.part_hours is not None and time.time() - PROCESS_BEGIN > args.part_hours * 3600 and update < args.updates
+        if update % args.resume_every == 0 or update == args.stop_at or stopping or part_over:
             state["seconds"] = seconds_before + time.time() - begin
             save_resume()
-        if update == args.stop_at and not stopping:
-            print(json.dumps({"stopped_at": update, "resume": str(folder / "resume.pt")}), flush=True)
+        if (update == args.stop_at or part_over) and not stopping:
+            print(json.dumps({"stopped_at": update, "resume": str(folder / "resume.pt"),
+                              "reason": "--stop-at" if update == args.stop_at else f"--part-hours {args.part_hours}"}), flush=True)
             upd_log.close()
             adv_log.close()
             if wb is not None:
@@ -510,8 +525,11 @@ def compare_losses(a, b):
 def cmd_checks(args):
     folder = ps.run_dir(args)
     rel = args.run
+    if args.split_from:                                      # the control's split on this partition, from its plan
+        args.micro_batches = str(json.loads(pdisc.resolve(args.root, args.split_from).read_text())["per_variant"]["control"]["micro_batches"])
     common = ["--root", args.root, "--no-wandb", "--eval-every", "0", "--micro-batches", args.micro_batches]
-    out = {"tolerance_relative": CHECK_TOL}
+    out_split = args.micro_batches
+    out = {"tolerance_relative": CHECK_TOL, "micro_batches": out_split, "split_from": args.split_from}
     # (1) the discriminator's receptive field and size
     disc = PatchDisc().to(DEV)
     rf = receptive_field(disc)
@@ -594,7 +612,10 @@ def build_parser():
     p.add_argument("--resume", action="store_true")
     p.add_argument("--resume-every", type=int, default=pr.RESUME_EVERY)
     p.add_argument("--stop-at", type=int, default=None)
-    p.add_argument("--gpu-hours-stop", type=float, default=12.0)
+    p.add_argument("--gpu-hours-stop", type=float, default=None,
+                   help="default: the plan's converted stop (gpu_hours_stop) when --updates-from has one, else 12")
+    p.add_argument("--part-hours", type=float, default=None,
+                   help="save resume.pt and exit 0 after this many hours (one-day parts on batch; the next part resumes)")
     p.add_argument("--eval-every", type=int, default=1000 if os.environ.get("TRAIN_MONITOR") == "1" else 0)
     p.add_argument("--eval-seeds", type=int, default=48)
     p.add_argument("--eval-split", default=str(ROOT / "paper1-first-lone-red" / "split.json"))
@@ -607,6 +628,7 @@ def build_parser():
     common(p)
     p.add_argument("--check-updates", type=int, default=20)
     p.add_argument("--smoke-updates", type=int, default=100)
+    p.add_argument("--split-from", help="a plan.json whose per_variant control micro_batches sets the split of every check run")
     return ap
 
 
