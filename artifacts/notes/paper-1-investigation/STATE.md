@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: standing loop rule adopted (diagnose, revise one thing with a new bar, at most two revisions unless moving, passers to blind rounds and CT8). Unattended until 14:00 UTC. P1-cg (CT6b) and P1-ch (CT5b) registered and launched.
+
 - 2026-12-04: QI1 to QI6 read: colour and material (saturated, bright, matte, no metal), edge ghosts and KID (twice the joint model's) need work; layout passes; no occlusion claim; the missing-colour claim holds against the joint single try. QI7 diagnoses the colour gap's source before any fix.
 
 - 2026-12-04: P1-cc fails (272 and 268 against 275); P1-cd fails on too-few (318, +43, but too few +10 against at most +5). The only repeatable one-try count gain is removal at step 18 on the accurate counter (P1-bs, P1-cd). P1-cf (G1 guidance head on CLEVR) registered and building.
