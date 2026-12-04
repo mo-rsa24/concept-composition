@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-bf fails (444 against bar 560; learned 562 against the experts' 569). Per try, the best version leads the joint model on blind counts at seeds 0 and 1 (p 0.011, 0.0017), not 2 (p 0.34); at best of 4 with the same pick both reach about 0.98.
+
 - 2026-12-03 18:00 UTC: unattended stretch ended; report at `artifacts/notes/progress/setup/unattended-report-2026-12-03.md`; five items wait for the owner.
 
 - 2026-12-03: P1-bb fails (blob 424 against bar 470); learned extra 581 against 569, p 0.08: bigger experts are not measurably better alone.
