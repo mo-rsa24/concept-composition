@@ -1371,7 +1371,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T03:02:33+00:00"
+      "updated": "2026-12-04T06:28:26+00:00",
+      "note": "moving from bigbatch to batch (queue about two days)"
     },
     {
       "id": "CT3",
@@ -1384,8 +1385,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T03:02:33+00:00",
-      "note": "runs in parallel with CT2; judged against it"
+      "updated": "2026-12-04T06:28:26+00:00",
+      "note": "moving from bigbatch to batch (queue about two days)"
     },
     {
       "id": "CT4",
@@ -1398,8 +1399,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T03:02:33+00:00",
-      "note": "runs in parallel with CT2; judged against it"
+      "updated": "2026-12-04T06:28:26+00:00",
+      "note": "moving from bigbatch to batch (queue about two days)"
     },
     {
       "id": "CT5",
@@ -2066,8 +2067,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-04T04:21:23+00:00",
-      "note": "P1-ci adversarial fine-tune (3 weights) and P1-cj fair Method C push, bars written"
+      "updated": "2026-12-04T06:28:26+00:00",
+      "note": "P1-cj push failed and closed (KID −6.5 percent, counts −14); P1-ci moving to batch"
     },
     {
       "id": "CT10",

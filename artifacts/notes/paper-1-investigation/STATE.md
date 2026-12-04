@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-cj (fair Method C push) fails on every condition and is closed; P1-ci and CT2 to CT4 moved to the batch partition to escape a two-day bigbatch queue.
+
 - 2026-12-04: P1-cl's rule selected no threshold; CT6 closed after two revisions; step-18 removal reported as a trade (+45 counts, +10 too few).
 
 - 2026-12-04: P1-ck fails on contact only (−15) while halving KID and removing ghosts; late extra passes make contact and damage colour together; P1-cm (late second pass only at the joins) registered.
