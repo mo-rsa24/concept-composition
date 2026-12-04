@@ -53,7 +53,10 @@ QI5  CHOICE: features = DINOv2 ViT-B/14 with registers (~/.cache/torch/hub/check
 QI6  CHOICE: per count k, min(real at k, 626-case set at k) pictures of each class (76, 236, 256: 568 per class), the generated
      cases and real scenes drawn once with a fixed seed and shared by both comparisons; 5 folds stratified by class and count, every
      picture held out once; balanced accuracy over the pooled held-out predictions (and per fold). Network: 4 convolution blocks
-     (32, 64, 128, 128 channels, batch norm, ReLU, 2 by 2 max pool), global average pool, one linear output; Adam 1e-3, 40 epochs,
+     (32, 64, 128, 128 channels, group norm with 8 groups, ReLU, 2 by 2 max pool), global average pool, one linear output. Group
+     norm replaces the batch norm of the first run (kept in paper1-qi-measure/first-run-batchnorm/): in evaluation mode that
+     network scored 0.5 balanced accuracy on its own training pictures (0.97 in training mode), so its held-out numbers measured
+     the batch norm's running statistics, not the pictures. Adam 1e-3, 40 epochs,
      batch 64, horizontal flips; no early stopping. Gradient maps: SmoothGrad (16 copies, noise 0.03 on 0 to 1) of the 'generated'
      logit, absolute value, maximum over channels, on 16 held-out generated pictures the classifier calls generated, drawn with a
      fixed seed. Region labels are given by eye afterwards (subcommand qi6-labels) from the saved sheets.
@@ -283,8 +286,28 @@ def qi2():
         v["minus_joint_1"] = round(v["rate"] - joint, 4)
         v["needs_work_rule_hit"] = name in OURS and (v["minus_real"] > 0.05 or v["minus_joint_1"] > 0.05)
     # Sheet: 16 pictures with a patch, ours single try at seed 0 first, then the joint model one try; each plain beside marked.
-    picks = [("ours_s0", i) for i, p in enumerate(per_pic["ours_s0"]) if p][:12]
-    picks += [(JOINT, i) for i, p in enumerate(per_pic[JOINT]) if p][:16 - len(picks)]
+    # Post hoc, not registered (added after the first sheet was looked at): a patch within 2 pixels of a solid pixel of either colour
+    # is an edge fringe; one farther away is a floating ghost on the floor.
+    for name in all_names():
+        emp_np = emp
+        fr = fl = pics_floating = 0
+        for im, pats in zip(pictures(name), per_pic[name]):
+            if not pats:
+                continue
+            red_s, blue_s = (m[0].numpy() for m in ps.colour_masks(im[None], emp_np))
+            near = ndimage.binary_dilation(red_s | blue_s, EIGHT, iterations=2)
+            kinds = [bool((comp & near).any()) for _, comp in pats]
+            fr += sum(kinds)
+            fl += len(kinds) - sum(kinds)
+            pics_floating += (len(kinds) - sum(kinds)) > 0
+        out["sets"][name]["post_hoc_edge_fringe_patches"] = fr
+        out["sets"][name]["post_hoc_floating_patches"] = fl
+        out["sets"][name]["post_hoc_pictures_with_floating_patch"] = pics_floating
+        out["sets"][name]["post_hoc_floating_rate"] = round(pics_floating / len(per_pic[name]), 4)
+    out["post_hoc_note"] = ("not registered, added after the first sheet: a patch within 2 pixels of a solid pixel of either colour "
+                            "counts as an edge fringe, a farther one as a floating ghost")
+    joint_has = [(JOINT, i) for i, p in enumerate(per_pic[JOINT]) if p][:4]
+    picks = [("ours_s0", i) for i, p in enumerate(per_pic["ours_s0"]) if p][:16 - len(joint_has)] + joint_has
     tiles, labels = [], []
     for name, i in picks:
         tiles.append(marked_tile(pictures(name)[i], per_pic[name][i]))
@@ -635,7 +658,7 @@ class SmallCNN(nn.Module):
         super().__init__()
         layers, c = [], 3
         for o in (32, 64, 128, 128):
-            layers += [nn.Conv2d(c, o, 3, padding=1), nn.BatchNorm2d(o), nn.ReLU(), nn.MaxPool2d(2)]
+            layers += [nn.Conv2d(c, o, 3, padding=1), nn.GroupNorm(8, o), nn.ReLU(), nn.MaxPool2d(2)]
             c = o
         self.f = nn.Sequential(*layers)
         self.out = nn.Linear(c, 1)
@@ -818,6 +841,18 @@ def summary():
         for s, v in q[6]["sets"].items():
             L.append(f"| {s} | {v['balanced_accuracy']} | {v['per_fold']} | {v.get('label_counts') or 'not yet labelled'} |")
         L.append("")
+    L += ["Notes", ""]
+    if 2 in q:
+        L.append("- QI2, post hoc and not registered: pictures with a floating faint patch (more than 2 pixels from any solid "
+                 "object; the rest are faint strips along a solid object's edge): " +
+                 ", ".join(f"{n} {v['post_hoc_pictures_with_floating_patch']}" for n, v in q[2]["sets"].items()) + ".")
+    L += ["- QI5: DINOv2 class-token features have a far larger norm than Inception features, so these KID values are not on "
+          "the usual Inception scale; read the ordering and the intervals only.",
+          "- QI6: the first run's batch-norm network (first-run-batchnorm/) scored 0.5 in evaluation mode on its own training "
+          "pictures, so group norm replaced it. On the joint model the group-norm network barely fits its training pictures "
+          "(training balanced accuracy 0.52 and 0.60 on folds 0 and 3 at 40 epochs; 0.59 and 0.85 at 120 epochs, held out 0.57 "
+          "and 0.62), so the joint model's number is a weak classifier's reading. Its maps sit at confidence about 0.5 and are "
+          "diffuse; ours' sit at 1.00 and land on red object bodies in most of the 14.", ""]
     L += ["Thresholds (registered): " + json.dumps(THRESHOLDS)]
     (OUT / "summary.md").write_text("\n".join(L) + "\n")
 
