@@ -2241,6 +2241,19 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-04T08:13:02+00:00",
       "note": "counter catches 0.54 of blind too-few on P1-cs (0.72 to 0.82 on B442); removal screens need blind too-few reads"
+    },
+    {
+      "id": "CT6e",
+      "label": "CT6e P1-ct single try on the 626, blind (P1-cu)",
+      "owner": "s18",
+      "proof": "blind read on the 626 against its registered bar",
+      "needs": [
+        "CT6d"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Counts right in one try",
+      "updated": "2026-12-04T09:12:31+00:00"
     }
   ],
   "blocks": [
@@ -2809,7 +2822,8 @@
         "CT5c",
         "CT1b",
         "QI11",
-        "QI12"
+        "QI12",
+        "CT6e"
       ],
       "joiner": "~~~"
     }
