@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: the owner chose P1-cz as the paper's method. P1-de (full late second pass inside the contact band, half elsewhere) registered to recover contact.
+
 - 2026-12-04: P1-dd: P1-cz beats the tuned joint single try on counts (520 against 460, p 9e-6) but not on contact (548 against 537, p 0.17); beats the joint best of 5 on contact (548 against 506, p 2e-4). Which single try the paper reports is the owner's choice.
 
 - 2026-12-04: P1-dc passes: P1-cz beats P1-ct blind on counts (521 against 501) with contact within its limit (546 against 555), KID 695 against 890, ghosts 0.5 against 7.2 percent. P1-cz is the single-try sampler.
