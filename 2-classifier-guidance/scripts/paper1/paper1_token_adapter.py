@@ -40,8 +40,10 @@ with u the expert's own learned uncertainty (its logvar head, frozen with the re
 ATT_WEIGHT times the attention-mask loss: for each picture, the k on-token maps and the k object masks (mask values are covered
 shares on 0 to 1) are paired by Hungarian matching (scipy linear_sum_assignment on the cost 1 - soft Dice, recomputed every batch),
 and the loss is the mean of 1 - soft Dice over the matched pairs of the batch; soft Dice(m, g) = 2 sum(m g) / (sum m + sum g).
-The attention loss is applied at every sampled noise level. Adam on the adapter only, learning rate 2e-4, betas (0.9, 0.99)
-(paper1_interaction.py's), constant, batch 64, seed 0. The attention weight is chosen on a small check run (`pick`): runs of
+The attention loss is applied at every sampled noise level. Adam on the adapter only, learning rate 5e-5, betas (0.9, 0.99),
+constant, gradient-norm clipping at 1.0 over the adapter, an update skipped (no weight moves, counted in skipped.jsonl) when its loss
+or gradient norm is not finite, batch 64, seed 0. (CT7 revision 1: the first trainings at 2e-4 without clipping degraded after
+update 5,000 and red's loss went non-finite at update 29,512; their folders paper1-p1ce-adapter-<colour> are kept.) The attention weight is chosen on a small check run (`pick`): runs of
 CHECK_UPDATES updates at each of CHECK_WEIGHTS; the rule, fixed before the runs: the weight with the highest held-out IoU (mean
 over sampler steps 10, 15 and 20) among those whose held-out denoising loss is at most 1 percent above the bare expert's; if none
 qualifies, the smallest weight.
@@ -112,7 +114,9 @@ HEADS = 4
 RESOLUTIONS = (16, 8)
 HELD_EVERY = 30             # zip index j % 30 == 0 is held out: 500 of 15,000
 P_MEAN, P_STD, SIGMA_DATA = -0.8, 1.6, 0.5   # edm2-img64-xs preset (paper1_interaction.py's LOSS_SOURCE)
-LR, BETAS, BATCH, SEED = 2e-4, (0.9, 0.99), 64, 0
+LR, BETAS, BATCH, SEED = 5e-5, (0.9, 0.99), 64, 0   # CT7 revision 1 (supervisor, 2026-12-04): 2e-4 diverged (red NaN at 29,512)
+CLIP = 1.0                  # gradient-norm clipping over the adapter's parameters
+MAX_SKIP_RUN = 50           # stop when this many updates in a row are skipped as non-finite
 VAL_DRAWS, VAL_SEED = 2, 12345
 IOU_SEED = 777
 VAL_STEPS = (10, 15, 20)    # sampler steps the training-time IoU is read at
@@ -297,8 +301,8 @@ class Adapted:
 
     def __init__(self, net, adapter):
         self.net, self.adapter = net, adapter
-        self.enabled, self.record = True, False
-        self.keep, self.atts = None, []
+        self.enabled, self.record, self.measure = True, False, False
+        self.keep, self.atts, self.sizes = None, [], {}
         self.handles = []
         blocks = {"enc": net.unet.enc, "dec": net.unet.dec}
         for name, _, res in adapter.spec:
@@ -312,6 +316,9 @@ class Adapted:
             y, att = self.adapter.layers[key](output, self.adapter.tokens, self.keep)
             if self.record:
                 self.atts.append((res, att))
+            if self.measure:   # root mean square of the added term and of the block's own output, for the log
+                with torch.no_grad():
+                    self.sizes[key] = ((y.float() - output.float()).pow(2).mean().sqrt(), output.float().pow(2).mean().sqrt())
             return y
         return hook
 
@@ -468,7 +475,9 @@ def held_out_read(adapted, encoder, data, steps, val_draws=VAL_DRAWS, batch=125,
 # Training
 
 
-def train_step(adapted, opt, data, train_idx, encoder, gen, att_weight):
+def train_step(adapted, opt, data, train_idx, encoder, gen, att_weight, measure=False):
+    """One update: the loss, gradients clipped to norm CLIP over the adapter, and the step skipped (no weight moves) when the loss or
+    the gradient norm is not finite. measure True adds each adapter's added-term size to the record."""
     j = train_idx[torch.randint(len(train_idx), (BATCH,), generator=gen)]
     sig = (torch.randn(BATCH, generator=gen) * P_STD + P_MEAN).exp()
     noise = torch.randn(BATCH, 3, 64, 64, generator=gen)
@@ -476,17 +485,32 @@ def train_step(adapted, opt, data, train_idx, encoder, gen, att_weight):
     sg = sig.to(DEV)
     s4 = sg.view(-1, 1, 1, 1)
     xt = x0 + s4 * noise.to(DEV)
+    adapted.measure, adapted.sizes = measure, {}
     D, logvar = adapted(xt, sg, counts, return_logvar=True, record=True)
+    adapted.measure = False
     maps = adapted.maps()[:, :TOKENS]
     adapted.record, adapted.atts = False, []
     denoise = ((lam(s4) / logvar.exp()) * (D - x0) ** 2 + logvar).mean()
     att, dice = attention_loss(maps, masks, counts)
     loss = denoise + att_weight * att
     opt.zero_grad(set_to_none=True)
-    loss.backward()
-    opt.step()
-    return {"loss": float(loss), "denoise": float(denoise), "attention": float(att), "dice": dice,
-            "draw": int(j[:4].sum())}
+    skipped = not math.isfinite(float(loss))
+    norm = float("nan")
+    if not skipped:
+        loss.backward()
+        norm = float(torch.nn.utils.clip_grad_norm_(adapted.adapter.parameters(), CLIP))
+        skipped = not math.isfinite(norm)
+        if skipped:
+            opt.zero_grad(set_to_none=True)
+        else:
+            opt.step()
+    rec = {"loss": float(loss), "denoise": float(denoise), "attention": float(att), "dice": dice,
+           "grad_norm": norm, "skipped": skipped, "draw": int(j[:4].sum())}
+    if measure:
+        rec["added_rms"] = {k: round(float(a), 5) for k, (a, _) in adapted.sizes.items()}
+        rec["block_rms"] = {k: round(float(b), 4) for k, (_, b) in adapted.sizes.items()}
+        rec["added_rms_max"] = max(rec["added_rms"].values())
+    return rec
 
 
 def save_state(path, adapted, opt, gen, state):
@@ -531,7 +555,7 @@ def cmd_train(a):
     settings = {"colour": a.colour, "expert": expert_path(a.colour), "data": str(a.data), "train_pictures": len(train_idx),
                 "held_out_pictures": int(data["held"].sum()), "tokens": TOKENS, "token_dim": TOKEN_DIM, "heads": HEADS,
                 "layers": adapted.adapter.spec, "adapter_weights": sum(p.numel() for p in params),
-                "batch": BATCH, "lr": LR, "betas": BETAS, "seed": SEED, "att_weight": att_weight, "P_mean": P_MEAN,
+                "batch": BATCH, "lr": LR, "clip": CLIP, "revision": "CT7 revision 1: stable optimiser", "betas": BETAS, "seed": SEED, "att_weight": att_weight, "P_mean": P_MEAN,
                 "P_std": P_STD, "sigma_data": SIGMA_DATA, "uncertainty": "the expert's own logvar head, frozen",
                 "updates_asked": a.updates, "budget_hours": a.budget_hours, "commit": os.popen(
                     f"git -C {HERE} rev-parse --short HEAD").read().strip()}
@@ -561,19 +585,32 @@ def cmd_train(a):
         if stop_at and state["update"] >= stop_at:
             break
         t0 = time.time()
-        rec = train_step(adapted, opt, data, train_idx, encoder, gen, att_weight)
+        u_next = state["update"] + 1
+        rec = train_step(adapted, opt, data, train_idx, encoder, gen, att_weight,
+                         measure=(u_next % a.log_every == 0 or u_next <= 1))
         dt = time.time() - t0
         state["update"] += 1
         u = state["update"]
         rec.update(update=u, seconds=round(dt, 4))
-        if not all(math.isfinite(rec[x]) for x in ("loss", "denoise", "attention")):
-            raise SystemExit(f"non-finite loss at update {u}: {rec}")
+        if rec["skipped"]:
+            state["skipped"] = state.get("skipped", 0) + 1
+            state["skip_run"] = state.get("skip_run", 0) + 1
+            state.setdefault("skipped_at", []).append(u)
+            append_jsonl(folder / "skipped.jsonl", rec)
+            if state["skip_run"] >= MAX_SKIP_RUN:
+                save_state(ckpt, adapted, opt, gen, state)
+                raise SystemExit(f"{MAX_SKIP_RUN} non-finite updates in a row, ending at update {u}: {rec}")
+        else:
+            state["skip_run"] = 0
+        rec["skipped_so_far"] = state.get("skipped", 0)
         if u <= MEASURE_UPDATES:
             state["step_seconds"].append(dt)
         if u % a.log_every == 0 or u <= 1:
             append_jsonl(folder / "updates.jsonl", rec)
             if wb is not None:
-                wb.log({f"train/{x}": rec[x] for x in ("loss", "denoise", "attention", "dice")}, step=u)
+                extra = {"train/added_rms_max": rec["added_rms_max"]} if "added_rms_max" in rec else {}
+                wb.log({**{f"train/{x}": rec[x] for x in ("loss", "denoise", "attention", "dice", "grad_norm", "skipped_so_far")},
+                        **extra}, step=u)
         if total is None and u == MEASURE_UPDATES:
             per = float(np.mean(state["step_seconds"][20:]))
             val = state["validation"][0]["seconds"] if state["validation"] else 0.0
@@ -618,6 +655,7 @@ def cmd_train(a):
             state["validation"].append(final)
             append_jsonl(folder / "validation.jsonl", final)
         write_json(folder / "train.json", {"updates": state["update"], "updates_planned": total, "finished": finished,
+                                           "skipped_updates": state.get("skipped", 0),
                                            "gpu_hours": round(state["seconds"] / 3600, 3), "plan": state["plan"],
                                            "validation_at_0": state["validation"][0] if state["validation"] else None,
                                            "final_validation": final, "settings": settings, "device": ps.device_name(),

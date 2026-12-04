@@ -69,5 +69,40 @@ for c in red blue; do
   log "stage 1 read $c: $rd ($Q), after $tr"
 done
   ;;
-*) echo "usage: bash launch_p1ce_token_adapter.sh all"; exit 2 ;;
+r1)
+# CT7 revision 1 (supervisor, 2026-12-04): the stable optimiser (learning rate 5e-5, gradient-norm clipping at 1.0, non-finite updates
+# skipped and counted). Everything on batch (RTX 3060), mscluster135 excluded. Reuses each colour's data cache and picked weight from
+# paper1-p1ce-prep-<colour>/ (red 0.1, blue 1); new folders end in -r1, the first trainings' folders are kept as they are. Per colour:
+# checks on this commit (identity, one update, 100-update smoke and resume) into paper1-p1ce-prep-<colour>-r1/, then the training
+# into paper1-p1ce-adapter-<colour>-r1/ (20 GPU-hours by the measured update count, stop at 21.5), then the stage 1 read into
+# paper1-p1ce-stage1-<colour>-r1/. At most two of these jobs run at once.
+BATCH="--no-requeue --partition=batch --exclude=mscluster171,mscluster121,mscluster141,mscluster135 --export=ALL,FREE_MIN_MIB=9000"
+for c in red blue; do
+  PREP0=paper1-p1ce-prep-$c
+  PREP=paper1-p1ce-prep-$c-r1
+  D=$P/$PREP0/data/data.pt
+  [ -f $D ] && [ -f $P/$PREP0/weight/weight.json ] || { echo "ABORT: missing $D or the picked weight"; exit 3; }
+  SM="--colour $c --data $D --updates 100 --ckpt-every 50 --log-every 1 --val-every 0 --no-wandb"
+  pr=$(sbatch --parsable $BATCH --time=01:00:00 --job-name=$PREP $S $PREP \
+    $T check --run $PREP/checks --colour $c --data $D \
+    + $T train --run $PREP/smoke-straight $SM \
+    + $T train --run $PREP/smoke-resume $SM --stop-at 50 \
+    + $T train --run $PREP/smoke-resume $SM --resume \
+    + $T compare --run $PREP/compare --a $PREP/smoke-straight --b $PREP/smoke-resume)
+  log "r1 checks $c (identity, one update, smoke and resume): $pr ($PREP)"
+  R=paper1-p1ce-adapter-$c-r1
+  tr=$(sbatch --parsable $BATCH --time=1-00:00:00 --dependency=afterok:$pr --job-name=$R $S $R \
+    $T train --run $R --colour $c --data $D --budget-hours 20 --gpu-hours-stop 21.5 --resume \
+      --att-weight-from $P/$PREP0/weight/weight.json \
+      --wandb-group "method improvements" --wandb-tags P1-ce,training,CT7-r1 \
+      --wandb-title "P1-ce r1: per-object token adapter beside the frozen $c expert, stable optimiser (stage 1 training)" \
+      --wandb-notes "P1-ce, CT7 revision 1: as the first training (15 cross-attention layers at 16x16 and 8x8, 3 object tokens and a background token, zero-initialised outputs, expert frozen, own 14,500 lone renders, denoising loss plus Hungarian-matched soft-Dice attention loss) with one change, a stable optimiser: learning rate 5e-5, gradient-norm clipping at 1.0, non-finite updates skipped and counted. Stage 1 bars unchanged.")
+  log "r1 training $c: $tr ($R), after $pr"
+  Q=paper1-p1ce-stage1-$c-r1
+  rd=$(sbatch --parsable $BATCH --time=01:30:00 --dependency=afterok:$tr --job-name=$Q $S $Q \
+    $T stage1 --run $Q --colour $c --data $D --adapter $P/$R/adapter-final.pt)
+  log "r1 stage 1 read $c: $rd ($Q), after $tr"
+done
+  ;;
+*) echo "usage: bash launch_p1ce_token_adapter.sh all | r1"; exit 2 ;;
 esac
