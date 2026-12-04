@@ -66,24 +66,30 @@ for j in range(4):
     img(tries[j], x, y, w2, s["cout"] if not ok else (s["chid"] if not chosen else s["accent"]), lw=3.2 if chosen else 1.6)
     txt(x + w2 + 0.08, y + w2 - 0.05, f"try {j}\nreads {lp[j][0]}, {lp[j][1]}\n" + ("PICKED" if chosen else ("right" if ok else "wrong")),
         size=9.5, ha="left", color=s["accent"] if chosen else (s["chid"] if ok else s["cout"]), weight="bold" if chosen else "normal")
-txt(15.4, Y - 0.6, f"the old blob counter read try 0 as {C['try0_blob'][0]}, {C['try0_blob'][1]}\nand would have kept it", size=9.5, color=s["fixed"])
+txt(15.4, Y - 0.32, f"the old blob counter read try 0 as {C['try0_blob'][0]}, {C['try0_blob'][1]}\nand would have kept it", size=9.5, color=s["fixed"])
 
 # lower lane: what runs inside every step
 ax.plot([0.3, 17.7], [5.0, 5.0], color="#d8d4ca", lw=1.0)
 txt(0.3, 4.8, "inside every one of the 32 steps: the composed denoiser (5 network calls)", size=12.5, weight="bold", ha="left")
 yl = 2.55
+sys.path.insert(0, str(HERE)); from ladder_draw import unet_glyph, glow
 ae.card(ax, 0.3, yl, 1.9, 1.0, "noisy picture x\nnoise level sigma\ncount k", s, kind="in", size=9.5)
-for i, (name, kk) in enumerate((("red expert", "told k"), ("blue expert", "told k"), ("empty-scene expert", "no count"))):
-    ae.card(ax, 2.8, 3.55 - i * 0.78, 2.6, 0.62, f"{name}\n{kk}", s, kind="in", size=9, ec=s["fixed"], fc=s["fade"])
-    ae.line(ax, [(2.2, yl + 0.5), (2.8, 3.86 - i * 0.78)], s["fixed"], lw=1.0)
-    ae.line(ax, [(5.4, 3.86 - i * 0.78), (5.9, yl + 0.5)], s["fixed"], lw=1.0)
-txt(4.0, 1.38, "frozen EDM2-xs experts,\neach trained alone", size=9, color=s["fixed"])
-ae.card(ax, 5.9, yl, 2.4, 1.0, "plain sum\nD_red + D_blue\n- D_empty", s, kind="hid", size=9.5)
-ae.card(ax, 8.6, yl, 2.5, 1.0, f"correction delta\n{N['delta']['weights']:,} weights\nthe only trained part", s, kind="hid", size=9.5, ec=s["accent"], fc="#fde9d3")
-ae.card(ax, 11.7, yl, 1.9, 1.0, "D_new =\nplain sum + delta", s, kind="out", size=9.5)
-ae.line(ax, [(8.3, yl + 0.5), (8.6, yl + 0.5)], s["edge"]); ae.line(ax, [(11.1, yl + 0.5), (11.7, yl + 0.5)], s["edge"])
-txt(9.85, yl - 0.12, f"applied {S['applications']} times per call", size=9, color=s["accent"])
-txt(7.1, yl - 0.12, "touching objects\nturn purple here", size=9, color=s["cout"])
+for i, name in enumerate(("red expert, told k", "blue expert, told k", "empty-scene expert")):
+    yy = 3.55 - i * 1.0
+    unet_glyph(ax, 2.75, yy - 0.05, 1.1, 0.62, s["fixed"], faded=True)
+    txt(3.95, yy + 0.27, name, size=9, ha="left", va="center", color=s["fixed"])
+    ae.line(ax, [(2.2, yl + 0.5), (2.72, yy + 0.27)], s["fixed"], lw=1.0)
+    ae.line(ax, [(5.75, yy + 0.27), (6.1, yl + 0.5)], s["fixed"], lw=1.0)
+txt(4.0, 1.1, "frozen EDM2-xs experts (U-Nets),\neach trained alone", size=9, color=s["fixed"])
+ae.card(ax, 6.1, yl, 2.1, 1.0, "plain sum\nD_red + D_blue\n- D_empty", s, kind="hid", size=9.5)
+unet_glyph(ax, 8.75, yl - 0.05, 1.5, 1.1, s["accent"], focus=True)
+txt(9.5, yl + 1.45, "correction delta (U-Net)", size=9.5, weight="bold", color=s["accent"])
+txt(9.5, yl - 0.25, f"{N['delta']['weights']:,} weights,\nthe only trained part;\napplied {S['applications']} times per call", size=8.8, color=s["accent"])
+ae.card(ax, 11.0, yl, 1.9, 1.0, "D_new =\nplain sum + delta", s, kind="out", size=9.5)
+ae.line(ax, [(8.2, yl + 0.5), (8.7, yl + 0.5)], s["edge"]); ae.line(ax, [(10.3, yl + 0.5), (10.95, yl + 0.5)], s["edge"])
+unet_glyph(ax, 13.25, 5.2, 0.85, 0.5, s["cout"])
+txt(14.25, 5.45, "accurate counter (small U-Net) reads each try", size=9, ha="left", va="center", color=s["cout"])
+txt(7.15, yl - 0.12, "touching objects\nturn purple here", size=9, color=s["cout"])
 # results
 txt(14.1, 4.8, "on all 626 test cases", size=12.5, weight="bold", ha="left")
 bars = [("old\npick", R["counts_right_blind_old_pick"], s["fixed"]), ("accurate\npick", R["counts_right_blind"], s["accent"]),
