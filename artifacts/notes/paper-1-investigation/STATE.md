@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-ci fails at all three weights; its discriminator never learned (0.504). Revision P1-df: the discriminator must reach 0.80 held-out before any fine-tune; bar unchanged.
+
 - 2026-12-04: P1-de fails (contact unchanged at 346, ghosts 0.026); the contact line closes; P1-cz stays the method as it is.
 
 - 2026-12-04: the owner chose P1-cz as the paper's method. P1-de (full late second pass inside the contact band, half elsewhere) registered to recover contact.

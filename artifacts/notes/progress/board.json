@@ -2069,8 +2069,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-04T06:38:40+00:00",
-      "note": "P1-cj closed; P1-ci on batch from 3c85a333 (checks 99899, three trainings in four one-day parts, split read from P1-cb plan.json)"
+      "updated": "2026-12-04T21:04:24+00:00",
+      "note": "P1-cj fails; P1-ci fails (discriminator never learned, 0.504); revision P1-df: discriminator gate at 0.80, then w 0.1 and 0.3"
     },
     {
       "id": "CT10",
