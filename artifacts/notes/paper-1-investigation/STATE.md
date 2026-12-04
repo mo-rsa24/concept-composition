@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-cs's extra blind too-few cases come mostly from the inherited step-14 skip rule (10 of 20), not the step-18 removal (about 6); P1-ct registered: B442's step 14 unchanged plus step-18 removal with the both-colour undo.
+
 - 2026-12-04: P1-cs blind: counts right 317 against 286 (p 0.0002), too few 39 against 25 (limit +5): fails as written; the counter under-reads too few after removal; diagnosis requested.
 
 - 2026-12-04: P1-co and P1-cp (the experts' own count push) fail at 280 against 295 and are closed: the count labels stop at 3, so count-3 cases cannot be pushed, and the gain elsewhere is +5.

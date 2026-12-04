@@ -2185,8 +2185,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T07:43:52+00:00",
-      "note": "P1-cs blind: counts right 317 against 286 (p 0.0002) but too few 39 against 25 (limit +5); fails; diagnosing"
+      "updated": "2026-12-04T07:46:54+00:00",
+      "note": "P1-cs blind fails on too few; 10 of 20 new short cases from inherited step-14 skip rule; P1-ct (B442 step 14 plus step-18 undo removal) registered"
     },
     {
       "id": "CT5c",
