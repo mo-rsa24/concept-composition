@@ -109,6 +109,22 @@ QI8  (registered on supervisor.md, 2026-12-04 04:21 UTC; reads fixed by the coor
                     either colour is an edge strip, otherwise a floating blob; share of pictures with at least one of each.
      Sheet: four evaluation cases (fixed draw), one row each, the eight sets side by side at the same seed (real: a render of the
      same count, not the same scene).
+QI8b and P1-ck (supervisor page, 2026-12-04 04:28 UTC; P1-ck's bar there). The same reads on the 384 tuning touching cases
+     (split.json tuning, the first 128 per count, as every screen), with the real renders weighted to equal thirds:
+       counts and contact  the learned counter's counts right (red, blue) = (k, k); pixel contact (paper1_sample.contact); failure
+                           types of the count misses as paper1_improved_sampler.py table defines them (too few: red + blue under 2k;
+                           too many: over 2k; wrong split: total 2k but not (k, k)), from the learned counter
+       ghosts              QI2's faint-patch rate and its edge-strip / floating split (QI8's rule)
+       colour              QI8's isolated-object read (Wasserstein-1 per channel to real, median saturation and value) and QI4's
+                           all-solid-pixel read
+       KID                 QI5's, against real (QI7's kid_pair: DINOv2 ViT-B/14 class token, 2,000-sample bootstrap)
+       classifier          QI6's (group norm), real (0) against the set (1), per count the smaller side's number
+                           (76, 128, 128: 332 per class), 5 folds, held-out balanced accuracy
+     QI8b sets: P1-u's saved schedule rows (checkpoint paper1-methodA-joint4-w192-u48k, no centre head, no repair):
+       uniform (two passes every step = Method A twice), early (3 passes on steps 0-15, 1 after), middle (1 on 0-7, 3 on 8-23, 1
+       after), late (1 on 0-15, 3 after); B442's screen rows beside them. Method A once was never drawn on these cases; QI8's
+       626-case once and twice reads stand beside them, labelled as other cases.
+     P1-ck sets: B442's screen rows; paper1_pass_schedule.py arms 0-15 (two passes on steps 0-15, one after) and 0-21.
 
 Usage (co3 python; a small GPU helps QI5 and QI6, CPU works):
   python qi_measure.py all            # QI1 to QI6 and the summary
@@ -168,7 +184,15 @@ SETS = {
 QI8_SETS = {"methodA_once": "paper1-methodA-joint4-w192-u48k-rows/count-{k}",
             "methodA_twice": "paper1-methodA-joint4-w192-u48k-twice/rows/count-{k}",
             "centre_twice": "paper1-methodA-joint4-w192-u48k-centre-twice/rows/count-{k}"}
-QI8_ORDER = ["plainsum", "methodA_once", "methodA_twice", "centre_twice", "ours_s0", "ours_b4_s0", "joint_1", "real"]
+TUNING_SETS = {"p1u_uniform": "paper1-p1u-schedule-uniform/rows/count-{k}",
+               "p1u_early": "paper1-p1u-schedule-early/rows/count-{k}",
+               "p1u_middle": "paper1-p1u-schedule-middle/rows/count-{k}",
+               "p1u_late": "paper1-p1u-schedule-late/rows/count-{k}",
+               "b442_screen": "paper1-p1ah-screen-b442/rows/count-{k}",
+               "p1ck_identity": "paper1-p1ck-screen/identity/count-{k}",
+               "p1ck_0_15": "paper1-p1ck-screen/rows-0-15/count-{k}",
+               "p1ck_0_21": "paper1-p1ck-screen/rows-0-21/count-{k}"}
+QI8_ORDER = ["plainsum","methodA_once", "methodA_twice", "centre_twice", "ours_s0", "ours_b4_s0", "joint_1", "real"]
 OURS = ["ours_s0", "ours_s1", "ours_s2", "ours_b4_s0", "ours_b4_s1", "ours_b4_s2"]
 JOINT = "joint_1"
 
@@ -192,9 +216,13 @@ _cache = {}
 # Loading
 
 
+CASE_SET = {"set": "evaluation", "limit": None}   # QI8b and P1-ck switch this to the 384 tuning cases (tuning, first 128 per count)
+
+
 def cases():
-    split = json.loads(fc.SPLIT.read_text())["evaluation"]
-    return [(k, s) for k in (1, 2, 3) for s in sorted(split[f"count-{k}"]["touching"])]
+    split = json.loads(fc.SPLIT.read_text())[CASE_SET["set"]]
+    lim = CASE_SET["limit"]
+    return [(k, s) for k in (1, 2, 3) for s in sorted(split[f"count-{k}"]["touching"])[:lim]]
 
 
 def empty():
@@ -209,7 +237,7 @@ def pictures(name):
         if name == "real":
             paths = [REAL_PACK / n for n in real_names()]
         else:
-            tmpl = SETS[name][0] if name in SETS else QI8_SETS[name]
+            tmpl = SETS[name][0] if name in SETS else QI8_SETS[name] if name in QI8_SETS else TUNING_SETS[name]
             paths = [ROOT / tmpl.format(k=k) / f"{s:06d}.png" for k, s in cases()]
         _cache[name] = pcr.load_paths(paths)
     return _cache[name]
@@ -1271,6 +1299,113 @@ def qi8():
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
+# QI8b and P1-ck: the same reads on the 384 tuning cases
+
+
+def colour_iso(name):
+    """QI8's colour read: per colour, the kept (isolated) objects' HSV pixels (red hue shifted), pixel weights, and object count."""
+    from matplotlib.colors import rgb_to_hsv
+    imgs, w = pictures(name).numpy(), weights_of(name)
+    out = {}
+    objs = isolated_objects(name)
+    for colour in ("red", "blue"):
+        hsv, pw = [], []
+        for i, c, reg in objs:
+            if c != colour:
+                continue
+            h = rgb_to_hsv(imgs[i][reg])
+            if colour == "red":
+                h[:, 0] = (h[:, 0] + 0.5) % 1.0
+            hsv.append(h)
+            pw.append(np.full(len(h), w[i]))
+        out[colour] = (np.concatenate(hsv) if hsv else np.zeros((0, 3)), np.concatenate(pw) if pw else np.zeros(0), len(hsv))
+    return out
+
+
+def ghost_split(name):
+    emp = empty()
+    anyp = edge = floating = 0
+    for im in pictures(name):
+        pats = faint_patches(im, emp)
+        if not pats:
+            continue
+        anyp += 1
+        red_s, blue_s = (m[0].numpy() for m in ps.colour_masks(im[None], emp))
+        near = ndimage.binary_dilation(red_s | blue_s, EIGHT, iterations=2)
+        kinds = [bool((comp & near).any()) for _, comp in pats]
+        edge += any(kinds)
+        floating += not all(kinds)
+    n = len(pictures(name))
+    return {"faint_patch_rate": round(anyp / n, 4), "edge_strip_rate": round(edge / n, 4), "floating_rate": round(floating / n, 4)}
+
+
+def counts_contact(name):
+    """Learned counter's counts right, pixel contact, and failure types of the count misses (too few: red + blue under 2k; too
+    many: over 2k; wrong split: total 2k, not (k, k)), as paper1_improved_sampler.py table defines them."""
+    pk = peaks_of(name)
+    con = ps.contact(pictures(name), empty()).numpy()
+    ks = [k for k, _ in cases()]
+    right = few = many = split = 0
+    for (rp, bp), k in zip(pk, ks):
+        r, b = len(rp), len(bp)
+        if (r, b) == (k, k):
+            right += 1
+        elif r + b < 2 * k:
+            few += 1
+        elif r + b > 2 * k:
+            many += 1
+        else:
+            split += 1
+    return {"cases": len(ks), "counts_right_learned": right, "contact_pixel": int(con.sum()), "too_few": few, "too_many": many,
+            "wrong_split": split}
+
+
+def screen_reads(names, out_name, classifier=True):
+    """Counts and contact, QI2's ghost split, QI8's isolated-object colour and QI4's all-pixel colour against real, QI5's KID and
+    QI6's classifier against real, on the 384 tuning cases."""
+    CASE_SET.update({"set": "tuning", "limit": 128})
+    _cache.clear()
+    real_iso = colour_iso("real")
+    real_all = {c: hsv_pixels("real")[c] for c in ("red", "blue")}
+    out = {"cases": "384 tuning touching cases (split.json tuning, first 128 per count); real = the 728 held-out joint renders "
+                    "weighted to the tuning count mix (equal thirds)", "sets": {}}
+    for name in names:
+        v = {"counts_contact": counts_contact(name), "ghosts": ghost_split(name)}
+        iso, allp = colour_iso(name), hsv_pixels(name)
+        for colour in ("red", "blue"):
+            h, w, n = iso[colour]
+            rh, rw, _ = real_iso[colour]
+            ah, aw = allp[colour]
+            arh, arw = real_all[colour]
+            v[colour] = {"isolated_objects": n,
+                         "median_saturation_isolated": round(float(np.median(h[:, 1])), 4) if n else None,
+                         "median_value_isolated": round(float(np.median(h[:, 2])), 4) if n else None,
+                         "w1_isolated": {ch: round(float(stats.wasserstein_distance(h[:, j], rh[:, j], w, rw)), 5)
+                                         for j, ch in enumerate(("hue", "saturation", "value"))} if n else None,
+                         "w1_all_pixels": {ch: round(float(stats.wasserstein_distance(ah[:, j], arh[:, j], aw, arw)), 5)
+                                           for j, ch in enumerate(("hue", "saturation", "value"))}}
+        v["kid_vs_real"] = kid_pair(name, "real")
+        if classifier:
+            v["classifier_vs_real"] = classify("real", name)
+        out["sets"][name] = v
+        print(name, json.dumps(v), flush=True)
+    out["real"] = {c: {"median_saturation_isolated": round(float(np.median(real_iso[c][0][:, 1])), 4),
+                       "median_value_isolated": round(float(np.median(real_iso[c][0][:, 2])), 4)} for c in ("red", "blue")}
+    CASE_SET.update({"set": "evaluation", "limit": None})
+    _cache.clear()
+    return fc.write_json(OUT / f"{out_name}.json", out), out
+
+
+def qi8b():
+    return screen_reads(["p1u_uniform", "p1u_early", "p1u_middle", "p1u_late", "b442_screen"], "qi8b")
+
+
+def p1ck():
+    names = ["b442_screen", "p1ck_0_15", "p1ck_0_21"]
+    return screen_reads(names, "p1ck-quality")
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
 # Summary
 
 
@@ -1362,7 +1497,7 @@ def summary():
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["all", "qi1", "qi2", "qi3", "qi4", "qi5", "qi6", "qi6-labels", "qi7", "qi8", "summary"])
+    ap.add_argument("what", choices=["all", "qi1", "qi2", "qi3", "qi4", "qi5", "qi6", "qi6-labels", "qi7", "qi8", "qi8b", "p1ck", "summary"])
     ap.add_argument("--labels")
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
