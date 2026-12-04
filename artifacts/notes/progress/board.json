@@ -2346,11 +2346,11 @@
       "owner": "s18",
       "proof": "screen or blind read against its registered bar",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-04T15:04:51+00:00",
-      "note": "screen passes; on the 626 learned 506 against 494, KID 695 against 890, ghosts 0.5 against 7.2 percent; blind round P1-dc with 16 reviewers"
+      "updated": "2026-12-04T15:08:21+00:00",
+      "note": "P1-dc passes blind: P1-cz counts 521 against 501, contact 546 against 555, KID 695 against 890, ghosts 0.5 against 7.2 percent; P1-cz is the single try"
     },
     {
       "id": "CT8e",
