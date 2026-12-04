@@ -2185,7 +2185,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T06:52:39+00:00"
+      "updated": "2026-12-04T07:15:29+00:00",
+      "note": "fails on too few (27 against 24); counts 322 (+47); undo fired 3 of 130; diagnosing"
     },
     {
       "id": "CT5c",
