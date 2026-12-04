@@ -1,0 +1,79 @@
+Use deep research with web browsing. Read the papers themselves, not only their abstracts.
+
+Background
+I am a PhD student working on compositional text-to-image generation with Stable Diffusion XL (SDXL).
+Asked for two different animals, SDXL often draws a hybrid, two of one kind, or one animal with the
+other's ears or coat. My base is CO3 (arXiv 2509.25940, ICLR 2026), a training-free composition
+method. On top of it I train a small "dial": a rank-4 LoRA on all attention projections, active only
+on sampling steps 6 to 16 of 50, with a strength knob. The first dial is the identity dial: each of the
+two animals should be clearly itself. Binding, count and relation dials are later work. I need the best
+method for training the identity dial, based on the latest literature.
+
+Objectives
+1. Find the latest work (2024 to December 2026) on keeping two similar subjects distinct in diffusion
+   and flow text-to-image models.
+2. Find the training methods that could make a small adapter carry to animal pairs it never saw.
+3. Say whether a LoRA dial on steps 6 to 16 is the right place for identity, or whether it belongs in
+   the starting noise, the layout, the text embeddings, the attention maps or another place.
+4. Rank at most three candidate methods for the identity dial and recommend one.
+5. For the recommended one, give a small first experiment with its comparison, its pass number, its
+   fail number and its cost on one 24 GB GPU.
+
+What to read
+I attach three files. paper-2-executive-summary.md holds the goal, every experiment up to 1 December,
+the rivals and the related work already known. paper-2-literature-review.md holds the 72 arXiv ids
+already reviewed. paper-2-record.md holds the newest results. Read all three to the end first.
+Then check these known papers where they bear on the method: CO3 2509.25940, Diffusion-DPO 2311.12908,
+Concept Sliders 2311.12092, CAST 2609.39441, DreamSync 2311.17946, Bounded Attention 2403.16990,
+similar-subject MMDiT 2411.18301, Be Decisive 2505.21488, When Identities Collapse 2603.26078.
+Search for newer work and for work these files miss.
+
+What is already known
+CO3 draws two clear animals on 26 of 48 test pictures, and 31 of 48 when redrawn on another GPU.
+No dial has yet beaten CO3 in a blind judging.
+Blind judging is done by AI reviewer agents under a fixed rubric. No human check of them is recorded.
+No fast automatic judge agrees with them well enough. The best disagrees on 0.20 of pictures.
+A dial trained by backpropagating a weak judge's score learned what the judge likes. It did not help.
+A preference pilot whose pairs differed in style learned flat poster-art style, not identity.
+On 16 verified pairs, Diffusion-DPO preferred the good picture on all 16 training pairs.
+On 16 new pairs it did so on only 9 to 10 of 16.
+With more training pairs, the held-out preference accuracy was 5 of 10 against a required 7 of 10.
+Turning the dial's strength up improved none of 16 new pairs before the style broke.
+Bounded Attention on CO3 drew 29 of 48 against CO3's 31. It removed hybrids but added extra animals.
+Identity is mostly settled by about step 10 of 50.
+SDXL draws 66 of the first 74 species tested alone. It fails on a few, such as okapi and tapir.
+On a toy of coloured shapes, none of four dial kinds steered when trained alone.
+A DreamSync-style dial (fine-tuning on good pictures only) has not finished training.
+
+When something is missing
+If you cannot open an attached file, ask me to paste it, and wait.
+If you cannot open a paper, say so and mark every claim about it as from the abstract or unread.
+If a method has no public code or no result on SDXL, say so and say what porting it would involve.
+If no paper solves transfer to unseen subjects, say that plainly and give the closest evidence.
+If you need a fact about my setup that is not here, list the question and state the assumption used.
+
+Rules
+Check every arXiv id against the arXiv page. Never cite from memory.
+Separate what a paper measured from what you infer.
+Judge each method against my constraints: SDXL, one 24 GB GPU, little money, and no automatic judge
+that can tell close species apart.
+Do not propose again what the files show has failed unless you name what would be different.
+Show me the shortlist of papers with one line each before you write the recommendation, and wait.
+Write in plain words and explain each method term when first used.
+
+What to hand back
+A table of papers: title, arXiv id, date, what it does, what it measured on similar subjects, code
+link, and whether you read the full paper.
+A table of at most three candidate methods: training signal, data needed, where it acts, evidence that
+it carries to unseen concepts, cost, and main risk.
+One recommendation with its reason and the strongest argument against it.
+One first experiment with its comparison, pass number, fail number and cost.
+
+What you will see
+You stop once with the shortlist and ask whether to go on.
+At the end you report: what was asked, what you read, the recommendation, what is still uncertain, and
+at most one question for me.
+A good answer names a method I can start within a week, or says with evidence that none is ready.
+
+I will judge it from the tables and the cited pages. It is done when the recommended method has a
+first experiment with numbers and every cited id opens to the paper named.
