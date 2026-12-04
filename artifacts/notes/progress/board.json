@@ -2182,11 +2182,11 @@
       "needs": [
         "CT6c"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Counts right in one try",
-      "updated": "2026-12-04T07:46:54+00:00",
-      "note": "P1-cs blind fails on too few; 10 of 20 new short cases from inherited step-14 skip rule; P1-ct (B442 step 14 plus step-18 undo removal) registered"
+      "updated": "2026-12-04T08:07:28+00:00",
+      "note": "closed after two revisions: P1-cs blind +31 counts / +14 too few; P1-ct screen 308 (bar 315), too few +1"
     },
     {
       "id": "CT5c",
@@ -2229,6 +2229,17 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-04T08:02:35+00:00",
       "note": "closed as a trade; 626 best of 4: KID 855 to 640, ghosts 6.9 to 1.1 percent, contact 576 to 555, counts 616 to 612"
+    },
+    {
+      "id": "QI12",
+      "label": "QI12 Learned counter against today's blind calls",
+      "owner": "s18",
+      "proof": "agreement table per set and failure type",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-04T08:07:28+00:00"
     }
   ],
   "blocks": [
@@ -2796,7 +2807,8 @@
         "CT6d",
         "CT5c",
         "CT1b",
-        "QI11"
+        "QI11",
+        "QI12"
       ],
       "joiner": "~~~"
     }
