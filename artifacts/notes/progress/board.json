@@ -1356,11 +1356,11 @@
       "owner": "s18",
       "proof": "384 screen and blind round judged against the P1-bx bar",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T03:35:56+00:00",
-      "note": "eta 1e5 chosen on 33 check cases (27 against 21 right); the 384 screen failed on a chunk-label bug, fix and rerun sent"
+      "updated": "2026-12-04T03:42:37+00:00",
+      "note": "failed its gate: 270 against 275 counts right (bar +40); contact 366 against 356; no blind round"
     },
     {
       "id": "CT2",
@@ -1407,7 +1407,7 @@
       "owner": "s18",
       "proof": "384 screen and blind round judged against the P1-cc bar",
       "needs": [],
-      "state": "todo",
+      "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try"
     },
@@ -1417,7 +1417,7 @@
       "owner": "s18",
       "proof": "384 screen judged against the P1-cd bar",
       "needs": [],
-      "state": "todo",
+      "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try"
     },

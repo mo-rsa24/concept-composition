@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-bx (counter steer, one try) fails its gate (270 against 275 counts right; contact +10, p 0.066). Count programme CT1 to CT8 and measurement pass QI1 to QI6 on the board.
+
 - 2026-12-04: P1-bf fails (444 against bar 560; learned 562 against the experts' 569). Per try, the best version leads the joint model on blind counts at seeds 0 and 1 (p 0.011, 0.0017), not 2 (p 0.34); at best of 4 with the same pick both reach about 0.98.
 
 - 2026-12-03 18:00 UTC: unattended stretch ended; report at `artifacts/notes/progress/setup/unattended-report-2026-12-03.md`; five items wait for the owner.
