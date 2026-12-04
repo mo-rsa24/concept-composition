@@ -81,6 +81,34 @@ QI7  (registered on supervisor.md, 2026-12-04 04:02 UTC; the coordinator's messa
      shares, scenes with at least one metal object; the colour values and settings from the generator's properties.json and the
      settings-joint.txt records; sheets of 16 pictures per set at 64 pixels (with the scene file's metal count under each) to be
      looked at by eye; one side-by-side sheet of 8 cases.
+QI8  (registered on supervisor.md, 2026-12-04 04:21 UTC; reads fixed by the coordinator's message; no bar, numbers only).
+     Which sampler stage brings the saturation, brightness, loss of metal and ghosts. Sets, all at the 626 evaluation cases, in
+     the order of the sampler's stages:
+       plainsum         the plain sum (paper1-first-row-plainsum)
+       methodA_once     Method A width 192, applied once per step, no centre head (paper1-methodA-joint4-w192-u48k-rows, update 23,500)
+       methodA_twice    the same checkpoint applied twice per step (paper1-methodA-joint4-w192-u48k-twice/rows)
+       centre_twice     the centre-head correction applied twice, no repair (paper1-methodA-joint4-w192-u48k-centre-twice/rows,
+                        update 21,750)
+       ours_s0          the same with the layout repair at step 14 (B442)
+       ours_b4_s0       best of 4 with the learned pick (P1-bt)
+       joint_1, real    the joint model one try; the 728 real joint renders (weighted to the evaluation's count mix)
+     CHOICES. Objects are QI3's (learned-counter peaks, solid colour pixels split to the nearest peak within 8 pixels). An object is
+     kept ('isolated') when none of its pixels lies within Chebyshev distance 2 of a solid pixel of the other colour or of a purple
+     pixel (QI4's lone-free purple pixel: foreground, |R - B| <= 0.1, R and B both above G by more than 0.1), so every kept pixel is
+     at least 3 pixels from both; objects with fewer than 6 pixels are dropped.
+       colour       QI4's Wasserstein-1 per channel (hue with red shifted by 0.5, saturation, value) of the kept objects' pixels against
+                    the real renders' kept objects' pixels, and the median saturation and value, per colour.
+       metal proxy  per kept object, the within-object value spread: the 95th percentile minus the median of its pixels' value. A
+                    metal object carries a bright highlight and dark reflections on its own body, so its spread is large whatever its
+                    overall brightness. Reported per colour: the median spread, and the share of kept objects whose spread exceeds
+                    the real renders' median spread for that colour (real = 0.5 by construction). Second read: the share of kept
+                    object pixels above the real renders' 95th percentile of value (real = 0.05 by construction; this one also moves
+                    with overall brightness). The spread is checked before use on the one-object training renders (r1 and b1,
+                    5,000 each, material known from the scene file): its area under the ROC curve for metal against rubber.
+       ghosts       QI2's rule on whole pictures, split as in QI2's post-hoc read: a patch within 2 pixels of a solid pixel of
+                    either colour is an edge strip, otherwise a floating blob; share of pictures with at least one of each.
+     Sheet: four evaluation cases (fixed draw), one row each, the eight sets side by side at the same seed (real: a render of the
+     same count, not the same scene).
 
 Usage (co3 python; a small GPU helps QI5 and QI6, CPU works):
   python qi_measure.py all            # QI1 to QI6 and the summary
@@ -137,6 +165,10 @@ SETS = {
                     ("paper1-exp-f05-rival-tuning/final/ema0.100-0001003-g2.0-r10/repairs.jsonl", None)),
     "plainsum": ("paper1-first-row-plainsum/count-{k}", None),
 }
+QI8_SETS = {"methodA_once": "paper1-methodA-joint4-w192-u48k-rows/count-{k}",
+            "methodA_twice": "paper1-methodA-joint4-w192-u48k-twice/rows/count-{k}",
+            "centre_twice": "paper1-methodA-joint4-w192-u48k-centre-twice/rows/count-{k}"}
+QI8_ORDER = ["plainsum", "methodA_once", "methodA_twice", "centre_twice", "ours_s0", "ours_b4_s0", "joint_1", "real"]
 OURS = ["ours_s0", "ours_s1", "ours_s2", "ours_b4_s0", "ours_b4_s1", "ours_b4_s2"]
 JOINT = "joint_1"
 
@@ -177,7 +209,8 @@ def pictures(name):
         if name == "real":
             paths = [REAL_PACK / n for n in real_names()]
         else:
-            paths = [ROOT / SETS[name][0].format(k=k) / f"{s:06d}.png" for k, s in cases()]
+            tmpl = SETS[name][0] if name in SETS else QI8_SETS[name]
+            paths = [ROOT / tmpl.format(k=k) / f"{s:06d}.png" for k, s in cases()]
         _cache[name] = pcr.load_paths(paths)
     return _cache[name]
 
@@ -1106,6 +1139,138 @@ def qi7():
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
+# QI8: which sampler stage
+
+
+def isolated_objects(name):
+    """Kept objects per QI8's rule: list of (picture index, colour, boolean region)."""
+    imgs, emp = pictures(name), empty()
+    red, blue = (m.numpy() for m in ps.colour_masks(imgs, emp))
+    fg = ps.foreground(imgs, emp).numpy()
+    r, g, b = (imgs[..., i].numpy() for i in range(3))
+    purple = fg & (np.abs(r - b) <= ps.COLOUR_MARGIN) & (r - g > 0.1) & (b - g > 0.1)
+    pk = peaks_of(name)
+    out = []
+    for i in range(len(imgs)):
+        for ci, (colour, mask, other) in enumerate((("red", red[i], blue[i]), ("blue", blue[i], red[i]))):
+            near = ndimage.binary_dilation(other | purple[i], EIGHT, iterations=2)
+            for reg in pbs.peak_regions(mask, pk[i][ci]):
+                if reg.sum() >= 6 and not (reg & near).any():
+                    out.append((i, colour, reg))
+    return out
+
+
+def value_spread(v):
+    return float(np.percentile(v, 95) - np.median(v))
+
+
+def check_metal_proxy():
+    """AUC of the within-object value spread, metal against rubber, on the one-object training renders (r1, b1)."""
+    import io
+    import zipfile
+    from matplotlib.colors import rgb_to_hsv
+    emp = empty()
+    res = {}
+    for colour, off in (("red", 0), ("blue", 0)):
+        z = zipfile.ZipFile(LONE_ZIP[colour])
+        imgs = torch.from_numpy(np.stack([np.asarray(Image.open(io.BytesIO(z.read(f"{i // 1000:05d}/img{i:08d}.png"))).convert("RGB"))
+                                          for i in range(off, off + 5000)])).float() / 255.0
+        red, blue = (m.numpy() for m in ps.colour_masks(imgs, emp))
+        mask = red if colour == "red" else blue
+        sp, metal = [], []
+        for i in range(5000):
+            if mask[i].sum() < 6:
+                continue
+            v = rgb_to_hsv(imgs[i].numpy()[mask[i]])[:, 2]
+            sp.append(value_spread(v))
+            metal.append(lone_scene(colour, i)["objects"][0]["material"] == "metal")
+        sp, metal = np.array(sp), np.array(metal)
+        auc = stats.mannwhitneyu(sp[metal], sp[~metal], alternative="two-sided").statistic / (metal.sum() * (~metal).sum())
+        res[colour] = {"objects": int(len(sp)), "metal": int(metal.sum()), "auc_spread_metal_vs_rubber": round(float(auc), 4),
+                       "median_spread_metal": round(float(np.median(sp[metal])), 4),
+                       "median_spread_rubber": round(float(np.median(sp[~metal])), 4)}
+    return res
+
+
+def qi8():
+    from matplotlib.colors import rgb_to_hsv
+    emp = empty()
+    out = {"rule": "see the module docstring, QI8", "metal_proxy_check": check_metal_proxy(), "sets": {}}
+    data = {}
+    for name in QI8_ORDER:
+        imgs = pictures(name).numpy()
+        w = weights_of(name)
+        per = {}
+        for colour in ("red", "blue"):
+            objs = [(i, reg) for i, c, reg in isolated_objects(name) if c == colour]
+            hsv, pw, spreads, ow = [], [], [], []
+            for i, reg in objs:
+                h = rgb_to_hsv(imgs[i][reg])
+                if colour == "red":
+                    h[:, 0] = (h[:, 0] + 0.5) % 1.0
+                hsv.append(h)
+                pw.append(np.full(len(h), w[i]))
+                spreads.append(value_spread(h[:, 2]))
+                ow.append(w[i])
+            per[colour] = (np.concatenate(hsv) if hsv else np.zeros((0, 3)), np.concatenate(pw) if pw else np.zeros(0),
+                           np.array(spreads), np.array(ow), len(objs))
+        data[name] = per
+    for name in QI8_ORDER:
+        v = {}
+        for colour in ("red", "blue"):
+            hsv, pw, sp, ow, n = data[name][colour]
+            rh, rw, rsp, row, _ = data["real"][colour]
+            wmed = lambda x, ww: float(x[np.argsort(x)][np.searchsorted(np.cumsum(ww[np.argsort(x)]), ww.sum() / 2)]) if len(x) else None
+            real_sp_med = wmed(rsp, row)
+            real_v95 = float(np.percentile(np.repeat(rh[:, 2], 1), 95))
+            d = {"kept_objects": n, "median_saturation": round(wmed(hsv[:, 1], pw), 4) if n else None,
+                 "median_value": round(wmed(hsv[:, 2], pw), 4) if n else None,
+                 "median_value_spread": round(wmed(sp, ow), 4) if n else None,
+                 "share_objects_spread_above_real_median": round(float(np.average(sp > real_sp_med, weights=ow)), 4) if n else None,
+                 "share_pixels_above_real_v95": round(float(np.average(hsv[:, 2] > real_v95, weights=pw)), 4) if n else None}
+            if name != "real" and n:
+                d.update({f"w1_{ch}": round(float(stats.wasserstein_distance(hsv[:, j], rh[:, j], pw, rw)), 5)
+                          for j, ch in enumerate(("hue", "saturation", "value"))})
+            v[colour] = d
+        # ghosts split
+        edge = floating = 0
+        for im in pictures(name):
+            pats = faint_patches(im, emp)
+            if not pats:
+                continue
+            red_s, blue_s = (m[0].numpy() for m in ps.colour_masks(im[None], emp))
+            near = ndimage.binary_dilation(red_s | blue_s, EIGHT, iterations=2)
+            kinds = [bool((comp & near).any()) for _, comp in pats]
+            edge += any(kinds)
+            floating += not all(kinds)
+        n_pic = len(pictures(name))
+        v["ghost_edge_strip_rate"] = round(edge / n_pic, 4)
+        v["ghost_floating_rate"] = round(floating / n_pic, 4)
+        out["sets"][name] = v
+        print(name, json.dumps(v), flush=True)
+    # sheet: four cases, the eight sets side by side
+    rng = np.random.default_rng(SEED + 80)
+    rk = counts_of("real")
+    rows = sorted(rng.choice(626, 4, replace=False).tolist())
+    W = len(QI8_ORDER) * 262
+    sheet = Image.new("RGB", (W, 18 + len(rows) * 276), "white")
+    dr = ImageDraw.Draw(sheet)
+    for j, n in enumerate(QI8_ORDER):
+        dr.text((j * 262 + 4, 3), n, fill="black")
+    for r, i in enumerate(rows):
+        k, s = cases()[i]
+        y = 18 + r * 276
+        for j, n in enumerate(QI8_ORDER):
+            im = pictures(n)[int(np.nonzero(rk == k)[0][i % int((rk == k).sum())])] if n == "real" else pictures(n)[i]
+            sheet.paste(Image.fromarray((im.numpy() * 255).round().astype(np.uint8)).resize((256, 256), Image.NEAREST), (j * 262, y))
+        dr.text((4, y + 258), f"count {k}, seed {s} (real: a render of the same count, not the same scene)", fill="black")
+    sheet.save(OUT / "qi8-stages-side-by-side.png")
+    out["sheet"] = str(OUT / "qi8-stages-side-by-side.png")
+    out["sheet_cases"] = [list(cases()[i]) for i in rows]
+    return fc.write_json(OUT / "qi8.json", out), out
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
 # Summary
 
 
@@ -1164,6 +1329,21 @@ def summary():
             L.append(f"| {k} | {v['scenes']} | {v['objects']} | {v['metal_share']} | {v['scenes_with_metal']} | "
                      f"{v['large_share']} | {sh['cube']} / {sh['sphere']} / {sh['cylinder']} |")
         L.append("")
+    q8 = OUT / "qi8.json"
+    if q8.exists():
+        r = json.loads(q8.read_text())
+        L += ["QI8: by sampler stage, objects at least 3 pixels from the other colour and from purple (numbers only)", "",
+              "| set | colour | kept objects | W1 h / s / v to real | median s / v | median value spread | share spread > real "
+              "median | share pixels > real v95 | ghosts: edge strip / floating |", "|" + "---|" * 9]
+        for n, v in r["sets"].items():
+            for c in ("red", "blue"):
+                d = v[c]
+                w1 = "" if "w1_hue" not in d else f"{d['w1_hue']} / {d['w1_saturation']} / {d['w1_value']}"
+                L.append(f"| {n} | {c} | {d['kept_objects']} | {w1} | {d['median_saturation']} / {d['median_value']} | "
+                         f"{d['median_value_spread']} | {d['share_objects_spread_above_real_median']} | "
+                         f"{d['share_pixels_above_real_v95']} | "
+                         f"{v['ghost_edge_strip_rate']} / {v['ghost_floating_rate']} |")
+        L += ["", "Metal proxy check on one-object training renders: " + json.dumps(r["metal_proxy_check"]), ""]
     L += ["Notes", ""]
     if 2 in q:
         L.append("- QI2, post hoc and not registered: pictures with a floating faint patch (more than 2 pixels from any solid "
@@ -1182,7 +1362,7 @@ def summary():
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["all", "qi1", "qi2", "qi3", "qi4", "qi5", "qi6", "qi6-labels", "qi7", "summary"])
+    ap.add_argument("what", choices=["all", "qi1", "qi2", "qi3", "qi4", "qi5", "qi6", "qi6-labels", "qi7", "qi8", "summary"])
     ap.add_argument("--labels")
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
