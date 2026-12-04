@@ -2081,8 +2081,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Learned interaction term",
-      "updated": "2026-12-04T05:09:46+00:00",
-      "note": "cheaper variant (gradient through the head only); checks pass; training moved to batch, about 43 hours"
+      "updated": "2026-12-04T05:10:31+00:00",
+      "note": "cheaper variant; training on batch, parts 99837 to 99841 chained, started 05:10 UTC 4 December, about 43 hours to the patience stop; screen 99799 after it"
     },
     {
       "id": "QI7",
