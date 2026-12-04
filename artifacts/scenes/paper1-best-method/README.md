@@ -20,6 +20,13 @@ The centre-head correction with layout repair, best of 4 tries picked by the acc
 
 **03, the accurate counter.** A small U-Net (769,410 weights, base width 32) that turns a picture and its difference from the empty floor into a red and a blue centre map; the count is the number of peaks above 0.5. On try 0 its red map puts two peaks on the tall red stack and one on the pasted copy, so it reads 3 red and the try is dropped. Drawn by `network-view/draw_03_counter.py` from the counter's real maps in `real_pass.npz`.
 
+**Code walk, the code that makes one picture.** The four source files cut into 35 sections in the order the method runs (the correction network and the composed denoiser in `paper1_interaction.py`, the repair in `paper1_layout_repair.py`, the sampler and the counter in `paper1_best_sampler.py`, the pick in `paper1_improved_sampler.py`), each beside the equation its lines compute and the figures above where they apply. Open the [interactive code walk](https://claude.ai/artifact/CzdRM8CGQejHMQN6KxZLLJ) or read [its page in this folder](code-walk/README.md); `code-walk/gen_codewalk.py` rebuilds it. Built by `hld-diagram --codewalk`.
+
+## Still owed
+
+- The scene library entries (the Obsidian section and the card links) are not written.
+- The Greek letters inside the code walk's equations show as empty boxes on the cluster host, which lacks the font; a laptop browser should draw them and has not been checked.
+
 ## Style samples
 
 `style-gate/` holds the four candidate styles drawn on the correction's U-Net, the experts' product and one sampler step; the owner chose the annotated overview with cheat-sheet parts.
