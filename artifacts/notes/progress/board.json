@@ -2081,7 +2081,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Learned interaction term",
-      "updated": "2026-12-04T03:59:20+00:00"
+      "updated": "2026-12-04T05:09:46+00:00",
+      "note": "cheaper variant (gradient through the head only); checks pass; training moved to batch, about 43 hours"
     },
     {
       "id": "QI7",
