@@ -41,6 +41,7 @@ LANES = [
         ("trade", "Halved, best of 4\n(P1-cq)\ntouching 555 vs 576"),
         ("pass", "Halved under P1-ct\n(P1-cz, screen)\n323 vs 308, KID 647"),
         ("pass", "P1-cz blind, 626\n(P1-dc): 521 vs 501\nghosts 7% to 0.5%"),
+        ("fail", "Full pass at joins\n(P1-de, screen)\ntouching 346 = P1-cz"),
     ]),
     ("Against the\njoint model", [
         ("trade", "P1-ct vs tuned joint\nsingle try (P1-cx)\ncounts 499 vs 450 ✓\ntouching level"),

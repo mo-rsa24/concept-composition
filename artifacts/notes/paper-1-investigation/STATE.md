@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-de fails (contact unchanged at 346, ghosts 0.026); the contact line closes; P1-cz stays the method as it is.
+
 - 2026-12-04: the owner chose P1-cz as the paper's method. P1-de (full late second pass inside the contact band, half elsewhere) registered to recover contact.
 
 - 2026-12-04: P1-dd: P1-cz beats the tuned joint single try on counts (520 against 460, p 9e-6) but not on contact (548 against 537, p 0.17); beats the joint best of 5 on contact (548 against 506, p 2e-4). Which single try the paper reports is the owner's choice.
