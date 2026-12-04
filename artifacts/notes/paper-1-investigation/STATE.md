@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: QI13: reviewers count 1 to 2 pixel gaps as contact (19 rival, 5 ours) and the pixel rule misses touches at metal rims; contact lead against the tuned rival single try is +31 pixel, +4 blind, about +19 inferred. Contact protocol left to the owner.
+
 - 2026-12-04: P1-cx: P1-ct single try beats the tuned joint single try blind on counts (499 against 450, p 0.00017) but not on contact (558 against 554, p 0.38). The contact claim needs checking against the tuned rival; QI13 diagnoses pixel against blind contact.
 
 - 2026-12-04: P1-cw passes: P1-ct best of 3 matches best of 4 blind (587 against 584 counts, 572 against 574 contact) at 0.81x compute. P1-cx (P1-ct single try against the tuned joint model single try, blind) registered.
