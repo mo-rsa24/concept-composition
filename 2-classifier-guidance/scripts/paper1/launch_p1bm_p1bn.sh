@@ -38,6 +38,10 @@
 #   bash launch_p1bm_p1bn.sh ch               P1-ch (sample-once) into paper1-p1ch-screen/: B442 with the repair off drawn as the
 #                            reference (ref-b442-norepair) and the swap off against it; swap on; reads beside B442 and the
 #                            reference, table, McNemar against B442, blind sheet (no reviewers)
+#   bash launch_p1bm_p1bn.sh cl               P1-cl (sample-confident) into paper1-p1cl-screen/: (1) B442 on the 33 check cases
+#                            (checked against P1-bx's eta 0 there), t = 0.6, 0.7, 0.8, 0.9 on the same cases, the learned read and
+#                            the choice (tune/choice.json); (2) t = 0 against P1-bs's rows; (3) after (1), the screen at the chosen
+#                            t, reads beside B442 and P1-bs, table, McNemar against both, blind sheet (no reviewers)
 #   bash launch_p1bm_p1bn.sh bs               P1-bs, one batch job into paper1-p1bs-screen/: the rule off and a pixel comparison
 #                            against B442's screen rows, then removal at step 18 on the 384 tuning cases; both counters' reads of
 #                            B442, P1-bn and P1-bs; the table; W&B
@@ -341,6 +345,49 @@ r=$(sbatch --parsable $BATCH --time=01:00:00 --dependency=afterok:$a:$b --job-na
   + paper1_tuning_blind.py lists --run $R/blind)
 log "P1-ch reference and identity $a, swap on $b, reads, table, McNemar and blind sheet $r ($R)"
   ;;
+cl)
+R=paper1-p1cl-screen
+X=paper1_expert_maps.py
+BSR=$P/paper1-p1bs-screen/rows
+BX0=$P/paper1-p1bx-screen/tune/eta-0
+CL=$P/$R/rows
+GRID="0.6,0.7,0.8,0.9"
+CHECK="--split $SPLIT --set check --side touching --counts 1,2,3 --limit 11"
+for f in $BSR/count-3 $BX0/count-3; do [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }; done
+[ ! -e $P/$R ] || { echo "ABORT: $P/$R exists; P1-cl writes a new folder only"; exit 3; }
+CHAIN=""; FOLDERS="$P/$R/tune/b442"
+for v in ${GRID//,/ }; do
+  CHAIN="$CHAIN + $X sample-confident --run $R/tune/t-$v --threshold $v $CHECK"; FOLDERS="$FOLDERS,$P/$R/tune/t-$v"
+done
+tune=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R-tune $S $R \
+  paper1_best_sampler.py sample --run $R/tune/b442 $CHECK \
+  + paper1_best_sampler.py same --a $P/$R/tune/b442 --b $BX0 --counts 1,2,3 --run $R/tune/b442-same \
+  $CHAIN \
+  + $F read-learned --run $R/tune/read-learned --folders $FOLDERS $CHECK \
+  + $X choose-confident --run $R/tune --learned-read $P/$R/tune/read-learned/count-read.json --grid $GRID --grid-root $P/$R/tune \
+      --b442 $P/$R/tune/b442)
+log "P1-cl t grid on the check cases and the choice: $tune ($R/tune)"
+idn=$(sbatch --parsable $BATCH --time=01:30:00 --job-name=$R-identity $S $R \
+  $X sample-confident --run $R/identity-t0 --threshold 0 $TUNE \
+  + paper1_best_sampler.py same --a $P/$R/identity-t0 --b $BSR --counts 1,2,3 --run $R/identity-same)
+log "P1-cl identity (t = 0 against P1-bs): $idn ($R/identity-t0)"
+scr=$(sbatch --parsable $BATCH --time=03:00:00 --dependency=afterok:$tune --job-name=$R-screen $S $R \
+  $X sample-confident --run $R/rows --threshold-from $P/$R/tune/choice.json $TUNE \
+  + $F read-learned --run $R/read-learned --folders $B442,$BSR,$CL $TUNE \
+  + paper1_count_read.py read --run $R/read-blob-extra --folders $B442,$BSR,$CL $TUNE \
+  + $F table --run $R/table --blob-read $P/$R/read-blob-extra/count-read.json --learned-read $P/$R/read-learned/count-read.json \
+      --methods "B442=$B442;P1-bs (removal at step 18)=$BSR;P1-cl (removal at step 18 only where the counter's peak value is at least t)=$CL" \
+  + $F paired --run $R/paired-counts --read $P/$R/read-learned/count-read.json --a $CL,$BSR --b $B442 --field counts_right \
+  + $F paired --run $R/paired-contact --read $P/$R/read-learned/count-read.json --a $CL,$BSR --b $B442 --field contact \
+  + $F paired --run $R/paired-counts-vs-p1bs --read $P/$R/read-learned/count-read.json --a $CL --b $BSR --field counts_right \
+  + $F paired --run $R/paired-contact-vs-p1bs --read $P/$R/read-learned/count-read.json --a $CL --b $BSR --field contact \
+  + paper1_tuning_blind.py items --run $R/blind --sets b442=$B442,confident=$CL \
+  + paper1_sheets.py build --run $R/blind --items $P/$R/blind/items.json --rubric without-shadows --shuffle-seed 1214 \
+  + paper1_sheets.py pages --run $R/blind --per-page 128 --overlap-percent 10 --overlap-seed 1215 \
+  + paper1_sheets.py check --run $R/blind \
+  + paper1_tuning_blind.py lists --run $R/blind)
+log "P1-cl tune $tune, identity $idn, screen, reads, table, McNemar and blind sheet $scr ($R)"
+  ;;
 bs)
 R=paper1-p1bs-screen
 BS=$P/$R/rows
@@ -365,5 +412,5 @@ bs=$(sbatch --parsable $BATCH --time=02:00:00 --job-name=$R $S $R \
       --notes "The blob counter's read of P1-bs, a labelled extra ($NB); the blob counter is retired as a scorer." --tags P1-bs,screen,blob-read-extra)
 log "P1-bs identity, screen, reads, table and W&B: $bs ($R)"
   ;;
-*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id> | bt | bv | bw | bx [screen] | cc | cd | cg | ch | bs"; exit 2 ;;
+*) echo "usage: bash launch_p1bm_p1bn.sh screens | intended <P1-bn-agree job id> | bt | bv | bw | bx [screen] | cc | cd | cg | ch | cl | bs"; exit 2 ;;
 esac
