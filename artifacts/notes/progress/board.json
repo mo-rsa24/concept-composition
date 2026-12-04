@@ -1435,8 +1435,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "note": "trainings 99793 (red) and 99794 (blue) on batch, 85,000 updates each, about 20 GPU-hours; stage-1 reads chained; finish about 01:00 UTC on 5 December",
-      "updated": "2026-12-04T04:45:12+00:00"
+      "note": "trainings went unstable (red NaN at 29,512; blue degrading); revision 1 (lr 5e-5, clip 1.0) approved; best IoU before collapse 0.27 against bar 0.5",
+      "updated": "2026-12-04T11:54:18+00:00"
     },
     {
       "id": "CT8",
