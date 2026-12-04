@@ -4,7 +4,7 @@
     "Detour: idea walk, 7 claims, paused",
     "Detour: zoom-ladder, about 430k tokens",
     "Detour: reading route and pictures, about 1.8M tokens",
-    "Paper 1 method first: counts 0.98 with the learned pick for both sides; contact leads at all 3 seeds; zoom ladder complete; P1-bx (counter-guided relayout, one try) building",
+    "Paper 1 method first: contact leads at all 3 seeds; P1-bx (counter-guided one try) running; P1-by: the frozen experts know where an object would be added or removed (count-difference maps, ratio 2 to 7), a training-free spatial count signal",
     "Paper 2: Bounded Attention null (29 vs 31 of 48): it stops mixing but adds extra animals; species alone 66 of 74; DPO drawn, DreamSync needs a rerun",
     "Supervisor runs unattended on the cluster host, working the review-driven queue for both papers (bars fixed before each item)",
     "X-ray: stronger detector reached AUC 0.69, below the 0.75 bar; gap not read (frozen-feature gap inconclusive, near zero); longer run awaits the owner",
