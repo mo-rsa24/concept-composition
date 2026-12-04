@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-04: P1-cy passes: under the strict blind contact rule P1-ct's single try touches more often than the tuned joint single try (557 against 538, p 0.038; control accuracy 0.95). Contact against the tuned rival: +19 blind, +31 pixel.
+
 - 2026-12-04: the owner chose a stricter blind contact read; P1-cy registered (8x enlarged pictures, a visible grey gap means not touching, renderer-known calibration control, McNemar p < 0.05).
 
 - 2026-12-04: QI13: reviewers count 1 to 2 pixel gaps as contact (19 rival, 5 ours) and the pixel rule misses touches at metal rims; contact lead against the tuned rival single try is +31 pixel, +4 blind, about +19 inferred. Contact protocol left to the owner.
