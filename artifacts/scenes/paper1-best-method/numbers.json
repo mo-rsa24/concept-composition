@@ -1,0 +1,99 @@
+{
+ "delta": {
+  "width": 192,
+  "weights": 9935939,
+  "input_channels": 12,
+  "fourier": 32,
+  "cond_values": 256,
+  "count_onehot": 3,
+  "levels": [
+   [
+    192,
+    64
+   ],
+   [
+    384,
+    32
+   ]
+  ],
+  "skip_join_channels": 576,
+  "out_channels": 3,
+  "receptive_field_px": 38,
+  "centre_weight": 10.0
+ },
+ "training": {
+  "train_scenes": 6546,
+  "validation_scenes": 728,
+  "batch": 64,
+  "lr": 0.0002,
+  "best_update": 21750,
+  "updates_run": 29750,
+  "val_loss_plain_sum": 0.243712,
+  "val_loss_best": 0.025149
+ },
+ "sampler": {
+  "steps": 32,
+  "sigma_max": 80,
+  "repair_step": 14,
+  "preview_steps": 4,
+  "hold": 8,
+  "applications": 2,
+  "calls_per_evaluation": 5,
+  "tries": 4,
+  "evaluations_per_picture_4_tries": 266.1
+ },
+ "case": {
+  "seed": 20025,
+  "count": 2,
+  "preview_counts": [
+   1,
+   2
+  ],
+  "action": {
+   "colour": "red",
+   "kind": "add",
+   "from": [
+    32.9,
+    24.5
+   ],
+   "to": [
+    22.8,
+    51.5
+   ],
+   "pixels": 382
+  },
+  "try0_blob": [
+   2,
+   2
+  ],
+  "learned_per_try": [
+   [
+    3,
+    2
+   ],
+   [
+    2,
+    2
+   ],
+   [
+    2,
+    2
+   ],
+   [
+    3,
+    2
+   ]
+  ],
+  "picked_try": 1
+ },
+ "results_626": {
+  "counts_right_blind": 585,
+  "counts_right_blind_old_pick": 514,
+  "touching_pixel": 576,
+  "touching_seeds_1_2": [
+   540,
+   533
+  ],
+  "joint_same_pick_touching": 502
+ }
+}

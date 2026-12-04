@@ -1,0 +1,66 @@
+{
+ "subject": "Paper 1 best method: centre-head correction + layout repair, best of 4 picked by the accurate counter",
+ "kind": "method (own code)",
+ "style": {
+  "overview": "annotated explainer (annotated_explainer.py)",
+  "parts": "clean cheat-sheet",
+  "chosen_samples": [
+   "style-gate/unet/style-unet-cheat-sheet.png",
+   "style-gate/poe/style-poe-cheat-sheet.png"
+  ]
+ },
+ "depth": "inputs, join, and inside delta",
+ "colour_key": {
+  "input": "#1f5fd0",
+  "hidden": "#1d7a3e",
+  "output": "#c0262d",
+  "method_own_part": "#c86a0a",
+  "frozen": "#6b7a88",
+  "broken": "#b42318"
+ },
+ "numbers": "make_numbers.py -> numbers.json",
+ "code": {
+  "repo": "/home-mscluster/mmolefe/Playground/PhD/concept-composition",
+  "branch": "exec/classifier-guidance-ladder",
+  "files": [
+   "2-classifier-guidance/scripts/paper1/paper1_interaction.py",
+   "2-classifier-guidance/scripts/paper1/paper1_best_sampler.py",
+   "2-classifier-guidance/scripts/paper1/paper1_layout_repair.py"
+  ]
+ },
+ "rungs": {
+  "0": {
+   "state": "built",
+   "files": [
+    "network-view/00-overview.png",
+    "network-view/00-overview.svg",
+    "network-view/draw_00_overview.py"
+   ],
+   "what": "annotated overview: seed 20025, count 2, from noise to the picked picture"
+  },
+  "0.5": {
+   "state": "missing",
+   "what": "network views: inputs and join; inside delta; the three experts and the plain sum; the counter"
+  },
+  "3": {
+   "state": "missing",
+   "what": "code walk: InteractionNet.raw() and forward(), interaction_denoiser, the repair, the pick"
+  },
+  "1": {
+   "state": "skipped",
+   "why": "owner chose overview + network view + code walk"
+  },
+  "2": {
+   "state": "skipped",
+   "why": "owner chose overview + network view + code walk"
+  },
+  "close": {
+   "state": "missing",
+   "what": "README.md in this folder, the figures in reading order"
+  }
+ },
+ "earlier": {
+  "static overview": "artifacts/notes/progress/maps/paper1-best-method-zoom.png",
+  "supervisor-prep zoom figures (older best version)": "artifacts/decks/paper-1-supervisor-prep/figures/zoom-*.png"
+ }
+}
