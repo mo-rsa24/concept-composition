@@ -1306,6 +1306,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-05 12:51 UTC (cluster clock), Paper 1, **the owner approved D10's second part and D12 (design commit a51c4eff), bars, identities and predictions fixed in `review-experiment-designs.md` before any build.** D10 second part: retry steps 16 to 21 when the half-finished picture fails the check; its stage 1 decides on automatic reads whether any retry runs; read against D10's first part. D12: late autoguidance (P1-dk's settings unchanged) inside the four-try pick at late weight 0, same seeds and pick code as D10's first part; read against D10's first part. Builders started for both.
 
+2026-12-05 13:26 UTC (cluster clock), Paper 1, **D10 second part: the builder's own stricter identity (all 626 cases equal to D10's try 0) missed on 2 count-3 cases drawn on mscluster142; decision before any stage-1 number is read: stage 1 reads the count-3 rerun whose identity holds 256 of 256.** Commits e3935e18, b179f6f0, b63b0bcb. Stage 1 try at retries 0: count 1 134 of 134, count 2 236 of 236, count 3 254 of 256 byte-identical to D2's rows (cases 020069 and 020197 differ by 1 grey level on 23 and 40 pixels, job 100325 on mscluster142). The same command rerun on mscluster143 (job 100328) equals D2's rows on 256 of 256, so the code is exact and that node's arithmetic differed. Chosen: option (a), read count 3 from `paper1-d10b-identity-diagnostic/retry0-c3-again` with its 256-of-256 identity file; the stricter identity is kept, not loosened. mscluster142 joins the exclude list for this work (with 137 and 139, which failed to create run folders today). No bar or rule changes.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
