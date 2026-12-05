@@ -2571,10 +2571,11 @@
         "QI21",
         "QI27"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-05T07:10:27+00:00"
+      "updated": "2026-12-05T08:10:07+00:00",
+      "note": "PASSES blind: best of 4 at late weight 0 with D9 pick: counts 593, contact 611 of 626, KID 884 to 402"
     },
     {
       "id": "QI30",
