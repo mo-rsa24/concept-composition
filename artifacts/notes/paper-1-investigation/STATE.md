@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-05: the owner approved D1, D2 and D5 from the design session (review-experiment-designs.md, commit 95dee0cd); D5 is the first slice of EXP-G-05.
+
 - 2026-12-05: P1-di registered: autoguidance for our experts under P1-cz (guides retrained to 250 kimg), because the tuned rival's KID 113 uses autoguidance.
 
 - 2026-12-05: CT9 closes: P1-df's discriminator gate fails (0.50 against 0.80); cause between 'one-step guesses look real' and 'discriminator collapses' not settled.
