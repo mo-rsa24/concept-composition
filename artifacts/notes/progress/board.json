@@ -2405,6 +2405,20 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-05T03:41:59+00:00",
       "note": "s 21 to 29 percent closer to training (red 206 to 164, blue 288 to 206); EMA 0.050 the same (160, 200); card changes at most 1 grey level"
+    },
+    {
+      "id": "QI18",
+      "label": "QI18 Dynamics and shortcomings summary (by stage and component)",
+      "owner": "s18",
+      "proof": "artifacts/notes/paper-1-investigation/dynamics-and-shortcomings-summary.md",
+      "needs": [
+        "QI17"
+      ],
+      "state": "done",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-05T03:52:56+00:00",
+      "note": "written and sent; includes setup, training and rationale; rival's KID 113 uses autoguidance weight 2"
     }
   ],
   "blocks": [
@@ -2985,7 +2999,8 @@
         "CT8e",
         "CT8f",
         "QI16",
-        "QI17"
+        "QI17",
+        "QI18"
       ],
       "joiner": "~~~"
     }
