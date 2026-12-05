@@ -2556,6 +2556,20 @@
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-05T05:54:32+00:00"
+    },
+    {
+      "id": "QI29",
+      "label": "QI29 D10 part 1: four tries at late weight 0, D9 pick, blind",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D10 first part",
+      "needs": [
+        "QI21",
+        "QI27"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-05T07:10:27+00:00"
     }
   ],
   "blocks": [
@@ -3147,7 +3161,8 @@
         "QI25",
         "QI26",
         "QI27",
-        "QI28"
+        "QI28",
+        "QI29"
       ],
       "joiner": "~~~"
     }
