@@ -4,7 +4,7 @@
 # paper1_d10_tries.py, committed with this file before any try is drawn. Run from a worktree pinned at the committed code.
 #
 #   bash launch_d10.sh sample    three batch jobs (RTX 3060), one per count k, each stopping at its first failure:
-#                                  1. the identity: try 0 re-drawn at late weight 0 on the first 32 cases of count k
+#                                  1. the identity: try 0 re-drawn at late weight 0 on the first 128 cases of count k (one batch of 128, D2's first batch)
 #                                     (identity-try0-c<k>), then same-bytes against D2's saved 626 (identity-try0-c<k>-same; exits 1
 #                                     on any difference, so no try is drawn after a failed identity)
 #                                  2. for j = 1, 2, 3: late weight 0 on every case of count k from seeds s + 1,000,000 j (try<j>-c<k>)
@@ -22,17 +22,17 @@ P=/datasets/mmolefe/poe_repair_min/paper1
 PY=/home-mscluster/mmolefe/miniforge3/envs/co3/bin/python
 SPLIT=$P/paper1-first-lone-red/split.json
 EVAL="--split $SPLIT --set evaluation --side touching"
-BATCH="--no-requeue --partition=batch --exclude=mscluster135,mscluster171,mscluster121,mscluster141,mscluster129 --export=ALL,FREE_MIN_MIB=9000"
+BATCH="--no-requeue --partition=batch --exclude=mscluster135,mscluster171,mscluster121,mscluster141,mscluster129,mscluster123 --export=ALL,FREE_MIN_MIB=9000"
 S=$HERE/paper1_gpu.sbatch
 X=paper1_d2_late_weight.py
 L=paper1_look_undo.py
-R=paper1-d10-tries-626
+R=paper1-d10-tries-626-b
 PK=paper1-d10-pick
 Q=paper1-d10-quality
 BR=paper1-d10-blind-626
 D2=$P/paper1-d2-late-weight-626
 OUTF=$P/launch/d10.submitted.txt
-IDENTITY_CASES=32
+IDENTITY_CASES=128
 STAGE=${1:?sample, pick, quality or sheet}
 
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no -- 2-classifier-guidance/scripts/paper1)" ] \

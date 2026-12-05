@@ -6,14 +6,15 @@ committed before any try of it is drawn and before any reviewer exists.
 
 What is drawn (launch_d10.sh sample; no code of its own here). P1-cz's sampler with the late weight at 0, exactly as D2 drew its 626
 (paper1_d2_late_weight.py sample --late-weight 0 sample --mode b442-look-undo-both, code unchanged since D2's draw at a390907b):
-  identity   try 0 re-drawn on the first IDENTITY_CASES (32) cases of each count (split.json evaluation, touching, sorted, --limit 32)
-             into paper1-d10-tries-626/identity-try0-c<k>, then paper1_look_undo.py same-bytes against D2's saved 626
+  identity   try 0 re-drawn on the first IDENTITY_CASES (128) cases of each count, one batch of 128 as D2 drew (split.json evaluation,
+             touching, sorted, --limit 128; the supervisor's identity on supervisor.md, set before any try was drawn)
+             into paper1-d10-tries-626-b/identity-try0-c<k>, then paper1_look_undo.py same-bytes against D2's saved 626
              (paper1-d2-late-weight-626/rows-c<k>); any difference stops the job before the tries.
   tries      j = 1, 2, 3 on every case of count k from P1-cv's seeds (case seed + 1,000,000 j, in seed order), into
-             paper1-d10-tries-626/try<j>-c<k>, so each picture is saved as <seed + 1,000,000 j>.png.
-  try 0      D2's 626 pictures: paper1-d10-tries-626/tries/try-0/count-<k> links to paper1-d2-late-weight-626/rows-c<k>/count-<k>;
+             paper1-d10-tries-626-b/try<j>-c<k>, so each picture is saved as <seed + 1,000,000 j>.png.
+  try 0      D2's 626 pictures: paper1-d10-tries-626-b/tries/try-0/count-<k> links to paper1-d2-late-weight-626/rows-c<k>/count-<k>;
              tries/try-<j>/count-<k> links to try<j>-c<k>/count-<k>.
-The pick (launch_d10.sh pick): paper1_d9_pick.py pick, unchanged (commit feb80ea2), over paper1-d10-tries-626/tries/try-{j}, four
+The pick (launch_d10.sh pick): paper1_d9_pick.py pick, unchanged (commit feb80ea2), over paper1-d10-tries-626-b/tries/try-{j}, four
 tries, into paper1-d10-pick (both/best-of-<N>, picks.json, summary.json).
 
 The two sets (the same 626 evaluation touching cases, the same pick rule over four tries, only the late weight differs):
@@ -42,7 +43,7 @@ of the controls, OVERLAP_SEED 1362): 16 reviewer lists. 1363 draws nothing. Seed
 to 1324, D2 1340 to 1344, D9 1350 to 1354). The leak check searches sheet/ and calls/ for row and set names, source paths, file names
 (each picked copy and the try it came from), case and try seeds, and source folder names; any hit exits 1.
   items checks, each a stop: each set holds the 626 split names per count; paper1-d10-pick/summary.json says 626 cases, 4 tries and
-  this tries folder; the identity's same-bytes.json says identical on 32 of 32 per count against D2's rows; tries/try-0 resolves to
+  this tries folder; the identity's same-bytes.json says identical on 128 of 128 per count against D2's rows; tries/try-0 resolves to
   D2's rows; per case, each set's picked try follows the rule on its own picks.json, and each picked picture is byte-identical to the
   try it names.
 
@@ -88,7 +89,7 @@ import paper1_sheets as sh  # noqa: E402
 
 ROOT = sh.PAPER1_ROOT
 D2_RUN = ROOT / "paper1-d2-late-weight-626"            # try 0: D2's 626 at late weight 0
-TRY_RUN = ROOT / "paper1-d10-tries-626"
+TRY_RUN = ROOT / "paper1-d10-tries-626-b"
 TRIES = TRY_RUN / "tries" / "try-{j}"
 PICK_RUN = ROOT / "paper1-d10-pick"
 NEW = PICK_RUN / "both" / "best-of-4"
@@ -100,7 +101,7 @@ QUALITY_FILE = QUALITY_RUN / "d10-quality.json"
 P1DD = ROOT / "paper1-p1dd-blind-626"
 N_TRIES = 4
 TRY_OFFSET = 1_000_000          # try j of case seed s is saved as s + 1,000,000 j
-IDENTITY_CASES = 32             # the identity: try 0 re-drawn on the first 32 cases of each count
+IDENTITY_CASES = 128            # the identity: try 0 re-drawn on the first 128 cases of each count, one batch of 128 as D2 drew
 NEW_SET, REF_SET, SAME_ROW, CTL = "late_weight_0_four_tries", "late_weight_1_four_tries_reference", "same_picture_both_sets", cy.CTL
 SETS = (NEW_SET, REF_SET)
 ROWS = (NEW_SET, REF_SET, SAME_ROW)
@@ -132,7 +133,7 @@ BLIND_ON_RECORD = {REF_SET: {"counts_right_d9_sheet": 592, "contact_strict_d9_sh
                                                         "source": str(ROOT / "paper1-d2-blind-626" / "blind-read.json")}}
 SOURCE_NAMES = tuple(dict.fromkeys(
     d9.SOURCE_NAMES
-    + ("paper1-d10-tries-626", "paper1-d10-pick", "paper1-d10-quality", "paper1-d9-pick", "paper1-d2-late-weight-626",
+    + ("paper1-d10-tries-626-b", "paper1-d10-tries-626", "paper1-d10-pick", "paper1-d10-quality", "paper1-d9-pick", "paper1-d2-late-weight-626",
        "paper1-p1cv-626", "d2", "d9", "d2_w0", "late-weight", "late_weight", "lw0", "lw1", "reference", "rows-c1", "rows-c2",
        "rows-c3", "try1-c1", "try1-c2", "try1-c3", "try2-c1", "try2-c2", "try2-c3", "try3-c1", "try3-c2", "try3-c3")))
 BRIEF = da.BRIEF
@@ -312,7 +313,7 @@ def cmd_items(args):
                            "drawn_by": "paper1_cy_blind.controls()"},
                "sources": {NEW_SET: str(NEW), REF_SET: str(REF), "new_tries": str(TRIES), "reference_tries": str(REF_TRIES),
                            "new_picks": str(SOURCE_PICKS[NEW_SET]), "reference_picks": str(SOURCE_PICKS[REF_SET])},
-               "pick_checks": {"d10_pick_summary": True, "identity_32_of_32_per_count_against_d2": True, "try0_is_d2": True,
+               "pick_checks": {"d10_pick_summary": True, "identity_128_of_128_per_count_against_d2": True, "try0_is_d2": True,
                                "each_pick_follows_the_rule": True, "every_picture_byte_identical_to_its_try": True}}
     (folder / "items.json").write_text(json.dumps({"set": "evaluation", "summary": summary, "items": items}, indent=1) + "\n")
     print(json.dumps(summary), flush=True)
