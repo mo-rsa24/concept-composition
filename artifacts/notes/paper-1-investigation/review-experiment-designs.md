@@ -563,3 +563,16 @@ exact product can move away from the joint scenes (MATH-17). Here the corrector 
 learned correction in it.
 
 This design is proposed, not approved.
+
+## 2026-12-05 05:33 UTC: the owner keeps D4, D6 and D8
+
+| Design | Status | Order |
+|---|---|---|
+| D4: which single steps make contact and which make the colour damage, with its third family (second application on steps 16 to k) | approved for running | its base A also serves D8's arms 5 and 6, so it runs before or with D8 |
+| D6: when each property of the picture is fixed | approved for running | independent |
+| D8: fresh noise late, and a corrector in place of the second application | approved for running | after D4's base A exists |
+| D3: which part of the late second application carries the colour damage | open | step a is a free read on D1's cache |
+| D7: is the contact lost to longer training a matter of strength? | open | |
+
+The bars, rules, predictions and identity checks of D4, D6 and D8 are the ones written in their sections above, and are
+fixed from this entry on.
