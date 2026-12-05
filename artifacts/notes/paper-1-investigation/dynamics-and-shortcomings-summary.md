@@ -53,6 +53,67 @@ noise ──► [ red expert ]──┐
 The claim the paper wants: given two separately trained experts, a small correction learned from a
 few joint pictures matches or beats a joint model trained on the same pictures.
 
+**Why this setting.** A real case motivates it: a hospital holds one model trained on films with
+disease A and another trained on disease B, and too few films showing both to train a joint model.
+CLEVR is the controlled stand-in, because a renderer gives exact ground truth (counts, masks, contact)
+and the experts can be made to see one concept only.
+
+## How everything was built
+
+### The data
+
+| Item | Detail | Why |
+|---|---|---|
+| Renderer | The CLEVR generator in Blender 2.78c, Cycles at 512 samples, fixed lights and camera; red (173, 35, 35) and blue (42, 75, 215); rubber or metal, about half each | Exact ground truth; the experts and the joint pictures share render settings, so any colour or material gap comes from the models (QI7 confirmed this) |
+| Lone pictures | 15,000 per colour (5,000 each at 1, 2 and 3 objects), only that colour in the scene; 5,000 empty scenes | Each expert must never see the other concept |
+| Joint pictures | 7,274 scenes where a red and a blue object touch, equal counts per colour; 6,546 for training, 728 held out as the "real" reference | Touching is where composition fails; equal counts keep the label simple |
+| Evaluation | 626 touching cases (134 at one of each, 236 at two, 256 at three) never used for tuning; 384 separate tuning cases (128 per count) | Screens on the 384, claims on the 626 |
+| Resolution | 64 by 64 pixels | Fast enough to run hundreds of variants |
+
+### The models
+
+| Model | Architecture and size | Training | Why |
+|---|---|---|---|
+| Red and blue experts | EDM2 U-Net, preset edm2-img64-xs, 124 million weights each, a one-hot count label (1, 2 or 3) | Each on its 15,000 lone pictures, 2 million images seen (2,000 kimg); weights averaged with EMA 0.100 | A standard, strong pixel-space diffusion recipe at 64 pixels; the smallest preset keeps runs cheap |
+| Empty expert | Same preset, no label | 5,000 empty scenes | The background term the plain sum subtracts so the floor is not counted twice |
+| Bigger experts (measured, never composed) | edm2-img64-s, 192 channels in place of 128 | Same recipe, learning rate 0.010 in place of 0.012, about 9 to 10 hours each | Tests whether capacity matters (P1-bb, P1-dh) |
+| The correction (Method A) | A convolutional network, width 192, about 9.9 million weights; inputs: the noisy picture, the three experts' guesses, the noise level and the counts; output: a picture added to the plain sum | EDM2's denoising loss on the joint training scenes: the sum plus the correction must recover the clean joint picture. 48,000 updates; best checkpoint at update 21,750 for the version in use | Small and local because contact and occlusion are local; it reads each expert separately because that was worth 266 against 161 all-right over reading the picture alone |
+| Object-centre head | An extra output on the correction that predicts where each colour's object centres are, trained from the renderer's per-object masks (loss weight 10) | Trained with the correction | It gave +47 counts blind. Its targets come from renderer masks the joint model never saw, so the counts lead rests partly on extra supervision (a stated confound) |
+| Joint model (the rival) | One EDM2-xs network, same size as one expert, the two counts as its label | From scratch on the same 6,546 joint training scenes, about the correction's training compute (6.4 against 5.95 GPU-hours) | The fair alternative: what you get by training on the joint data directly |
+| Tuned joint model | The same joint model, its sampling tuned without retraining | Chosen by a rule fixed beforehand from 52 settings: snapshot 1,003 kimg, EMA 0.100, **autoguidance weight 2**, layout repair at step 10 | Gives the rival the same tuning effort we spent. Its KID of 113 comes with autoguidance, which our method has never used |
+| Learned counter | A small network that counts objects per colour from a picture, 99.9 percent right on clean renders | Trained on renders with known counts | Screens and the best-of-N pick; never the claim |
+
+### The sampler
+
+- 32 Heun steps on the EDM2 schedule (ρ = 7), noise level σ from 80 down to 0.002. About 66.5
+  network calls per picture for one model; 133 for the tuned joint model with autoguidance; about 356
+  for P1-cz, because three experts and two correction applications run at every step plus the
+  look-ahead previews.
+- **Twice per step** (adopted 29 November): compute the correction, shift the experts' inputs by half
+  of it, evaluate again, add the correction again. Why: contact rose from 539 to 572 of 626. Cost,
+  found later: the colour shift, the matte look and the ghosts (QI8).
+- **Layout repair at step 14** (σ 3.8): a preview of the finished picture is counted; a short colour
+  gets a copy of one of its objects pasted in, an over colour loses one, and the next 8 steps are held
+  to the repaired layout. Why: by step 14 objects are separate enough to count, and early enough for
+  the sampler to blend the edit in.
+- **Removal with look-ahead at step 18** (σ 1.2, P1-ct): remove the smallest extra objects, keep each
+  removal only if a 4-step preview reads both colours at their targets. Why: removing at step 18 alone
+  deleted real objects (P1-cn), and the counter's confidence did not tell them apart.
+- **Halved late second application** (steps 16 to 31, P1-cz): the second application runs at half
+  weight in the late steps. Why: that is where it over-corrects colour and material.
+- **Best of N**: N tries from different starting noises, the learned counter picks one.
+
+### How results are judged
+
+- Every experiment has its bar (what counts as a pass) and a prediction written before it runs, and
+  a failed bar closes the idea. A diagnosed failure may be revised at most twice, each revision
+  changing one thing with a new bar.
+- Claims are blind reads: reviewer agents call counts, contact and blending on shuffled, unlabelled
+  pictures enlarged 8 times. A visible grey gap means not touching. Renders with known answers are
+  mixed in, and reviewers get 95 percent of them right.
+- Paired comparisons on the same cases use a one-sided exact McNemar test.
+- Compute is reported beside every count, as network calls per picture.
+
 ## Where Paper 1 stands today
 
 | Method | Counts right | Contact | KID (×1000, 384) | Ghosts |
