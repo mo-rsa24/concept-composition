@@ -15,7 +15,7 @@ export REPO=$WT
 P=/datasets/mmolefe/poe_repair_min/paper1
 SPLIT=$P/paper1-first-lone-red/split.json
 T32="--split $SPLIT --set tuning --side touching --counts 1,2,3 --limit 32"
-BATCH="--no-requeue --partition=batch --exclude=mscluster171,mscluster121,mscluster141,mscluster135 --export=ALL,FREE_MIN_MIB=9000"
+BATCH="--no-requeue --partition=batch --exclude=mscluster171,mscluster121,mscluster141,mscluster129,mscluster135 --export=ALL,FREE_MIN_MIB=9000"
 S=$HERE/paper1_gpu.sbatch
 X=paper1_sampler_options.py
 M="--mode b442-look-undo-both"
