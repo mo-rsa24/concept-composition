@@ -2391,6 +2391,20 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-04T16:21:09+00:00",
       "note": "fails: contact 346 (bar 352), ghosts 0.026 (bar 0.02); contact loss not at the joins; P1-cz kept as is"
+    },
+    {
+      "id": "QI17",
+      "label": "QI17 Bigger experts' own KID (P1-dh)",
+      "owner": "s18",
+      "proof": "KID against own training pictures, xs and s side by side",
+      "needs": [
+        "QI7"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-05T03:24:38+00:00",
+      "note": "main read: s 21 to 29 percent lower (red 206 to 164, blue 288 to 206); EMA 0.050 and redraw check pending"
     }
   ],
   "blocks": [
@@ -2970,7 +2984,8 @@
         "QI15",
         "CT8e",
         "CT8f",
-        "QI16"
+        "QI16",
+        "QI17"
       ],
       "joiner": "~~~"
     }
