@@ -658,3 +658,89 @@ counts. No sampling.
 **D11: a layout as an input to the correction.** A retraining with its matched joint-model baseline.
 
 Full registrations follow for whichever the owner keeps.
+
+## 2026-12-05 05:51 UTC: the owner keeps D9 and D11, and D10 for when D2, D6 and D8 have read
+
+| Design | Status |
+|---|---|
+| D9: pick among saved tries on counts and contact together | approved for running; registration below |
+| D11: an object layout as an input to the correction | approved for running; registration below |
+| D10: tries on the colour-fixed sampler with early stopping and restarts | approved in outline; its registration is written when D2 (which late weight), D6 (which step fixes counts and contact) and D8 (whether restarts hold) have read, because its settings are their answers |
+
+### D9: pick among saved tries on counts and contact together
+
+**Question.** Of P1-ct's four saved tries per case, how often does at least one have both counts right and contact, and
+does picking on both raise contact without lowering counts?
+
+**What is run.** No sampling. `paper1_d9_pick.py pick` reads P1-cv's saved tries
+(`paper1-p1cv-626/tries/try-<j>`) with the learned counter and the pixel contact rule.
+
+**The comparison.** Two pick rules over the same tries, for best of 1 to 4. The old rule: the first try whose learned
+count is right, else try 0. The new rule: the first try whose learned count is right and whose pixel contact holds, else
+the old rule's pick. Only the rule differs. By construction the new rule's pick has the learned count right whenever
+the old rule's does.
+
+**Identity.** The old rule recomputed here equals P1-cv's `pick-ct/picks.json` on 626 of 626 cases.
+
+**Reads.** For each number of tries: the ceiling (cases where some try has counts right, some try has contact, some try
+has both), and each rule's counts right and contact. The contact gain by the pixel rule is optimistic, because the pick
+was made on that same read.
+
+**Gate to the blind round, in code** (`MIN_CONTACT_GAIN`, `MAX_COUNTS_FALL`). The new rule's best of 4 goes to a
+blind round if its pixel contact is at least 10 above the old rule's and its learned counts are not more than 5 below.
+
+**Blind round, 626 cases, strict contact rule, old pick and new pick on one sheet.** **Pass:** contact at least 10
+above the old pick's, counts right not more than 5 below. **Null:** contact within 9 either way. **Fail:** counts more
+than 5 below.
+
+**Prediction.** The ceiling for both at four tries is 595 to 610. The new rule gains 15 to 25 on the pixel rule and 8
+to 18 blind, so the blind bar is an even chance. A surprise would be a ceiling under 585, which would put the 600
+target out of reach of selection alone.
+
+**Cost.** CPU minutes, then 16 reviewer lists.
+
+**Studies.** The whole sampler, through selection. Run kind: tries a new idea (group 2), no training.
+
+### D11: an object layout as an input to the correction
+
+**Question.** If the correction is told where each red and each blue object's centre should be, does one try get the
+counts right far more often, with contact kept?
+
+**What is trained.** `paper1_d11_layout.py train` fine-tunes the method's correction exactly as the P1-cb control was
+fine-tuned (same start, same 6,546 scenes, same draws, same number of updates, same loss), with one addition: a
+two-channel input holding the scene's red and blue centre maps (the maps the centre head is trained on), entering
+through a new convolution that starts at zero. For 3 scenes in 10 of each batch the layout is left out, so the network
+still works without one.
+
+**The comparison.** D11 against P1-cb. Only the layout input differs. P1-cb's screen exists: on the 384 under B442's
+sampler, counts right 272, contact 335, too many 52, too few 56.
+
+**Identity, three checks.** With no layout given, the new network returns the starting correction's output exactly.
+At update 0 the validation loss is 0.025149, the start's. With the layout left out of every scene the first update
+equals P1-cb's.
+
+**Screen, 384 cases, B442's sampler, one try, the layout given at every step.** The layout for a case is the centre
+map of a training scene of the same count, chosen by the case's seed. **Pass:** counts right (learned counter) at
+least 302 (P1-cb's 272 plus 30) and contact at least 325 (P1-cb's 335 minus 10). **Null:** counts within 15 of 272.
+**Fail:** contact below 315. A second arm gives no layout: it must stay within 10 of P1-cb on both, or the fine-tune
+damaged the unconditional path.
+
+**Also read.** For each generated picture, the distance to the training scene whose layout it was given, against the
+distance to its nearest other training scene, to tell an obeyed layout from a copied scene.
+
+**Prediction.** Counts right 300 to 330, with too few falling from 56 to under 25; contact 325 to 345. An even chance
+of a pass. A surprise would be counts right above 350, which would make layout the main count lever of the paper.
+
+**What a pass does not yet show.** Nothing against the joint model: it must be given the same layout input first
+(EXP-G-06). And the layouts come from joint scenes, which is joint data the method then uses at sampling time.
+
+**Cost.** The fine-tune at P1-cb's budget (up to 12 GPU-hours on an RTX 3090), two screen arms at 0.25 each.
+
+**Studies.** Early and middle stages, where layout is set; the correction; training. Run kind: tries a new idea
+(group 2). Sources: Li et al., GLIGEN (CVPR 2023); Binyamin et al., Make It Count (2024), both to be checked before the
+paper cites them.
+
+**Code state.** The network, the trainer and the layout chooser are written. Passing the layout through the method's
+own sampler (the repair at step 14 and the look-ahead call the denoiser on changing subsets of a batch) is not written,
+and is the supervisor's to wire: on every call the layout handed to the network must be the one belonging to each
+picture in that call.
