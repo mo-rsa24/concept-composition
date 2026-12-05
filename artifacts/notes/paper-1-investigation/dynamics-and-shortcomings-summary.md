@@ -175,7 +175,7 @@ goes wrong, and the evidence.
 | The second application per step over-corrects: colours too bright and saturated, metal turns matte, faint ghost objects appear | QI8: once per step matches real colour (red saturation 0.558, value 0.431; real 0.560, 0.435) and draws shiny metal; twice gives 0.662, 0.561, flat and matte. Ghosts 0.5% once, 3.7% plus 2.2% floating twice |
 | Halving the late second application fixes most of that and keeps contact | P1-cm: KID 888 → 628, ghosts 9.1% → 1.0%, contact kept. Under P1-ct (P1-cz): blind counts +20, ghosts 7.2% → 0.5% |
 | Contact is still partly made late, but not at the join pixels | Once-late loses 15 touching (P1-ck). Restoring the full late pass only where red meets blue brings none of it back and doubles ghosts (P1-de) |
-| A one-step guess at low noise may already look real; the damage builds up across steps | The adversarial discriminator on one-step guesses at σ below 1 stays at chance (0.50) under three settings (P1-ci, P1-df), while a classifier on finished pictures tells ours from real at 0.997. A check that separates "really indistinguishable" from "this discriminator is broken" is running (P1-dg) |
+| A one-step guess at low noise looks real; the damage builds up across steps | The same discriminator that stays at chance on the correction's one-step guesses (0.50 under hinge and under plain cross-entropy, P1-ci, P1-df, P1-dg) tells finished B442 pictures from real at 0.95 to 0.99 held out (P1-dg). The discriminator works; the one-step guesses carry no damage it can see |
 | Particle weighting breaks down near the end | Feynman-Kac weights collapse on CLEVR because their increments do not shrink as noise goes to zero (MATH-09); 32 steps under-correct even on a Gaussian test that 256 steps pass (MATH-12) |
 | The joins-only late correction gave the lowest KID seen | P1-cm's arm with the late correction only at joins: KID 498, contact 346 against 357. Not yet tried under P1-cz |
 
@@ -300,12 +300,12 @@ goes wrong, and the evidence.
    experts; CLEVR shares floor and light.
 2. **Why contact needs the second application**, and where in time it is made, since it is not made
    at the join pixels late (P1-de).
-3. **Whether the fake look is in any single step or only in the accumulation** (P1-dg running).
+3. **How the damage accumulates.** A single guess from a real noised scene looks real (P1-dg), and one application is already the right size there (D1); the damage appears only along the sampler's own trajectory. Which steps add it, and how fast, is open (D1's trajectory half, D4, D6).
 4. **Whether training on the sampler's own states removes the training-against-sampling mismatch**
    without costing contact (P1-bz running).
 5. **Whether bigger experts carry their gain through composition**, and whether the correction trained
    for the small experts transfers.
-6. **What the KID floor is** (real against real, running), so 647 and 113 can be read against it.
+6. **The KID floor is zero** (real against real: −1.1 to +1.1, intervals within ±13, P1-dg), so 113 for the rival, 164 to 288 for the experts alone and 647 for P1-cz are all true distances from real.
 7. **How few joint pictures the correction needs** against a joint model trained on the same few.
    This is the paper's central claim and is not yet run.
 8. **A continuous picture of the correction over time**: its size, its direction and how much of it is
