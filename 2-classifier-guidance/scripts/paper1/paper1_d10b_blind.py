@@ -97,8 +97,10 @@ NULL_COUNTS_WITHIN = 4          # null: counts right (new) within 4 of the refer
 NULL_CONTACT_MIN = 590          # ... with contact (new) at least 590
 PREDICTION = ("stage 1 goes; counts right 596 to 606, contact 605 to 615, calls per picture about half the reference's; a pass has "
               "a 0.4 chance; a surprise would be counts below 590")
+# The bare word "d10b" is not a leak word: it is in the sheet folder's own path, which the brief names so reviewers can find the
+# pictures, and it names the design, not a set. Every source folder name stays.
 SOURCE_NAMES = tuple(dict.fromkeys(
-    d10.SOURCE_NAMES + ("paper1-d10b-retry-626", "paper1-d10b-stage1", "paper1-d10b-one-retry", "paper1-d10b-quality", "d10b",
+    d10.SOURCE_NAMES + ("paper1-d10b-retry-626", "paper1-d10b-stage1", "paper1-d10b-one-retry", "paper1-d10b-quality",
                         "retry_steps_16_to_21", "four_tries_reference", "step21", "step21-retries", "attempt", "retries",
                         "rows-c1", "rows-c2", "rows-c3")))
 BRIEF = da.BRIEF
