@@ -1436,11 +1436,11 @@
       "owner": "s18",
       "proof": "stage 1 per expert and stage 2 composed, judged against the P1-ce bars",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "note": "trainings went unstable (red NaN at 29,512; blue degrading); revision 1 (lr 5e-5, clip 1.0) approved; best IoU before collapse 0.27 against bar 0.5",
-      "updated": "2026-12-04T11:54:18+00:00"
+      "note": "closed: revision 1 fails both bars (counts red 544 vs 592, blue 564 vs 591; IoU 0.149 and 0.277 vs 0.5); tokens find objects only from step 20",
+      "updated": "2026-12-05T09:20:36+00:00"
     },
     {
       "id": "CT8",
