@@ -349,3 +349,16 @@ updates), three joint models at 6.4 GPU-hours each, reads about 1: about 24 GPU-
 
 **Studies.** The whole system; training. Run kind: tests the hypothesis (group 1). It needs the owner's approval as a
 first slice of EXP-G-05.
+
+## 2026-12-05 05:19 UTC: the owner keeps D1, D2 and D5
+
+| Design | Status | Order |
+|---|---|---|
+| D1: what the second application adds, at the same noisy picture | approved for running | first; D2's fifth arm reads its result |
+| D2: the late weight under P1-ct, read blind | approved for running | after D1's decision rule is read |
+| D5: the minimum joint set pilot, 100 and 500 scenes | approved for running, as the first slice of EXP-G-05 under the EXP-G-04 protocol | independent of D1 and D2; starts when places free |
+| D3: which part of the late second application carries the colour damage | not kept; its step a is a free read on D1's cache | open |
+| D4: which single steps make contact and which make the colour damage | not kept | open |
+
+The bars, predictions and identity checks of D1, D2 and D5 are the ones written in their sections above, and are fixed
+from this entry on.
