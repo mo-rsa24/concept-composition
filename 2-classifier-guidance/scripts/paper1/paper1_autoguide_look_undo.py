@@ -32,8 +32,29 @@ Identity: --guide-weight 1 runs the guided code path (guides loaded and evaluate
 Compute: network calls per picture = evaluations per picture x 8 (3 experts, 3 guides, 2 applications of the correction), against
 P1-cz's x 5; written into the run's summary.json beside P1-cz's own figure.
 
+P1-dj (supervisor page, 2026-12-05 06:44 UTC, entry 'P1-di FAILS its screen ... Revision 1, P1-dj, registered: autoguidance on
+the late steps only'; bar unchanged from P1-di): --guide-steps puts a step window on placement a.
+  --guide-steps 16-31   the guided guess lerp(g, d, w) is used only by denoiser evaluations whose sampler step is 16 to 31; every
+                        evaluation at steps 0 to 15 uses the expert's own guess d, exactly as P1-cz, and its guide is not evaluated.
+  --guide-steps none    the empty window: no evaluation is guided; the guides are loaded and never evaluated. The identity: must
+                        give P1-cz's 384 screen rows byte for byte (launch_p1dj.sh checks it with paper1_look_undo.py same-bytes).
+  The step of an evaluation is the sampler step the denoiser is called with, the same index P1-cz's halved late pass reads
+  (paper1_late_band.late_masked_denoiser's `step`): both Heun evaluations of main-path step i carry i (so step 15's second
+  evaluation, made at step 16's noise level, is unguided, and step 16's first evaluation is guided); a repair's re-evaluation at
+  step i carries i. A look-ahead preview (paper1_layout_repair.look_ahead) calls the denoiser at each of its own steps, so the
+  rule is applied by the step being evaluated, not by the step the look-ahead starts from: a look-ahead that starts before step 16
+  and runs past it is unguided on its evaluations before 16 and guided on those at 16 or later. With 4 preview steps the step-14
+  repair's look-ahead reuses step 14's (unguided) evaluation and evaluates at steps 18, 23 and 28, all three guided; every
+  evaluation made from step 18 (the step-18 preview, each tried removal's re-evaluation at 18 and its look-ahead at 22, 25 and 28,
+  the commit re-evaluation) is guided. The step is recorded by a wrapper around paper1_late_band.late_masked_denoiser (the
+  denoiser P1-cz builds for every evaluation), and an expert evaluated with no step recorded stops the run.
+  Without --guide-steps the code path is P1-di's, unchanged (no wrapper, every evaluation guided). Placement a only.
+  Compute: the wrapper counts the pictures each evaluation covers, in the window and in all; summary.json gets the counted figures
+  and network calls per picture = evaluations per picture (the sampler's own record, the figure P1-di's 564 and P1-cz's 352 use)
+  x (5 + 3 x the counted share of evaluations in the window).
+
 Subcommands:
-  --placement {a,b} --guide-weight W --late-weight 0.5 sample <paper1_look_undo.py sample flags>
+  --placement {a,b} --guide-weight W [--guide-steps {16-31,none}] --late-weight 0.5 sample <paper1_look_undo.py sample flags>
   choose --run <run> --learned-read <count-read.json> --grid-root <folder> --p1cz <P1-cz on the same 33 cases>
       the registered rule on the 33 check cases (see cmd_choose); writes <run>/choice.json
 
@@ -62,6 +83,8 @@ WEIGHTS = (1.0, 1.5, 2.0)                 # 1 is the identity; 1.5 and 2 the reg
 PLACEMENTS = ("a", "b")
 CALLS_PER_EVALUATION = 8                  # 3 experts + 3 guides + 2 applications of the correction
 P1CZ_CALLS_PER_EVALUATION = 5
+GUIDE_STEP_WINDOWS = {"16-31": range(16, 32), "none": range(0)}   # P1-dj's window and its identity (the empty window)
+GUIDE_STEP = {"step": None, "pictures": 0, "pictures_in_window": 0}   # set by the step wrapper for each denoiser evaluation
 CHECK_CASES = 33
 CONTACT_SLACK = 10                        # F-05's eligibility: contact at most this many below the unguided default's
 RULE = ("F-05's rule (exp_f05_rival_tuning.py cmd_read) on the 33 check cases: among settings whose contact (pixel rule) is at most "
@@ -70,21 +93,48 @@ RULE = ("F-05's rule (exp_f05_rival_tuning.py cmd_read) on the 33 check cases: a
         "If no setting of a placement is eligible, the rule is applied to both and the file says so. Step 1: w from {1.5, 2} per "
         "placement. Step 2: the placement, by the same rule between the two placements at their chosen w; a tie on everything goes to "
         "placement a (EDM2's own form, every guess guided).")
-USAGE = ("usage: paper1_autoguide_look_undo.py --placement {a,b} --guide-weight {1,1.5,2} --late-weight 0.5 sample "
+USAGE = ("usage: paper1_autoguide_look_undo.py --placement {a,b} --guide-weight {1,1.5,2} [--guide-steps {16-31,none}] "
+         "--late-weight 0.5 sample "
          "--mode b442-look-undo-both <paper1_look_undo.py sample flags>\n"
          "       paper1_autoguide_look_undo.py choose --run <run> --learned-read <json> --grid-root <folder> --p1cz <folder>")
 
 
 class Guided:
-    """An expert whose guess is lerp(guide's guess, expert's guess, w) at the same input, noise level and label."""
+    """An expert whose guess is lerp(guide's guess, expert's guess, w) at the same input, noise level and label. With a window
+    (P1-dj), only at evaluations whose sampler step (GUIDE_STEP, set by step_tracked) is in it; elsewhere the expert's own guess."""
 
-    def __init__(self, main, guide, w):
-        self.main, self.guide, self.w = main, guide, w
+    def __init__(self, main, guide, w, window=None):
+        self.main, self.guide, self.w, self.window = main, guide, w, window
 
     def __call__(self, x, sigma, labels):
         d = self.main(x, sigma, labels)
+        if self.window is not None:
+            step = GUIDE_STEP["step"]
+            if step is None:
+                raise SystemExit("P1-dj: an expert was evaluated with no sampler step recorded")
+            if step not in self.window:
+                return d
         g = self.guide(x, sigma, labels)
         return torch.lerp(g.to(d.dtype), d, self.w)
+
+
+def step_tracked(original, window):
+    """P1-dj: paper1_late_band.late_masked_denoiser with each evaluation's sampler step recorded in GUIDE_STEP for Guided to read,
+    and the pictures it covers counted (in all, and in the window). The denoiser's own arithmetic is not touched."""
+    def make(nets_, model, k, n, mode, empty, log):
+        inner = original(nets_, model, k, n, mode, empty, log)
+
+        def denoise(x, s, step, second=False):
+            i = int(step)
+            GUIDE_STEP["pictures"] += len(x)
+            GUIDE_STEP["pictures_in_window"] += len(x) if i in window else 0
+            GUIDE_STEP["step"] = i
+            try:
+                return inner(x, s, step, second)
+            finally:
+                GUIDE_STEP["step"] = None
+        return denoise
+    return make
 
 
 def guided_sum_denoiser(guides, w):
@@ -125,8 +175,9 @@ def sha(path):
     return h.hexdigest()
 
 
-def cmd_sample(placement, w, rest):
-    """rest: --late-weight 0.5 sample ... (paper1_halved_look_undo.py's own arguments)."""
+def cmd_sample(placement, w, rest, steps=None):
+    """rest: --late-weight 0.5 sample ... (paper1_halved_look_undo.py's own arguments). steps: P1-dj's --guide-steps (None: P1-di)."""
+    window = None if steps is None else GUIDE_STEP_WINDOWS[steps]
     for p in GUIDES.values():
         if not p.is_file():
             raise SystemExit(f"no guide at {p}; train it with p1di_guide.sbatch first")
@@ -138,11 +189,13 @@ def cmd_sample(placement, w, rest):
         guides = [ps.load_net(GUIDES[c])[0] for c in ("red", "blue", "empty")]
         state["guides"] = guides
         if placement == "a":
-            return [Guided(m, g, w) for m, g in zip(nets, guides)], encoder
+            return [Guided(m, g, w, window) for m, g in zip(nets, guides)], encoder
         plb.late_masked_denoiser = guided_sum_denoiser(guides, w)
         return nets, encoder
 
     ps.load_three = load_three
+    if window is not None:
+        plb.late_masked_denoiser = step_tracked(plb.late_masked_denoiser, window)
     phl.main(rest)
 
     ap = argparse.ArgumentParser(add_help=False)
@@ -163,6 +216,30 @@ def cmd_sample(placement, w, rest):
         "network_calls_per_evaluation": CALLS_PER_EVALUATION,
         "network_calls_per_picture": None if ev is None else round(ev * CALLS_PER_EVALUATION, 2),
         "p1cz_network_calls_per_picture_at_these_evaluations": None if ev is None else round(ev * P1CZ_CALLS_PER_EVALUATION, 2)})
+    if window is not None:
+        pictures = sum(len(list((folder / f"count-{k}").glob("*.png"))) for k in (1, 2, 3))
+        share = GUIDE_STEP["pictures_in_window"] / GUIDE_STEP["pictures"] if GUIDE_STEP["pictures"] else None
+        s["autoguidance"].update({
+            "rule": "each expert's guess d becomes torch.lerp(g, d, w) = g + w (d - g), g its guide's guess at the same input, noise "
+                    "level and label, at every evaluation whose sampler step is in the window; elsewhere d, and the guide is not "
+                    "evaluated",
+            "guide_steps": steps, "window": [window.start, window.stop - 1] if len(window) else [],
+            "step_rule": "the step of an evaluation is the sampler step the denoiser is called with (both Heun evaluations of step i "
+                         "carry i; a repair's re-evaluation carries its step); a look-ahead is guided by the step each of its "
+                         "evaluations is made at, so one starting before step 16 is guided on its evaluations at 16 or later",
+            "wrapper": "paper1_autoguide_look_undo.py --guide-steps (P1-dj) around paper1_halved_look_undo.py --late-weight 0.5 (P1-cz)"})
+        s.update({
+            "pictures": pictures,
+            "evaluations_counted_per_picture": round(GUIDE_STEP["pictures"] / pictures, 3) if pictures else None,
+            "evaluations_in_window_counted_per_picture": round(GUIDE_STEP["pictures_in_window"] / pictures, 3) if pictures else None,
+            "evaluation_share_in_window": None if share is None else round(share, 5),
+            "network_calls_rule": "evaluations per picture (the sampler's record) x (5 + 3 x the counted share in the window): 3 experts "
+                                  "and 2 correction calls at every evaluation, 3 guides at evaluations in the window. The counted "
+                                  "evaluations also include batch-wide re-evaluations the sampler's record counts only for the "
+                                  "repaired cases",
+            "network_calls_per_evaluation": None if share is None else round(P1CZ_CALLS_PER_EVALUATION + 3 * share, 4),
+            "network_calls_per_picture": None if ev is None or share is None else round(ev * (P1CZ_CALLS_PER_EVALUATION + 3 * share), 2),
+            "p1di_network_calls_per_picture_at_these_evaluations": None if ev is None else round(ev * CALLS_PER_EVALUATION, 2)})
     (folder / "summary.json").write_text(json.dumps(s, indent=1) + "\n")
     print(json.dumps({k: s[k] for k in ("network_calls_per_evaluation", "network_calls_per_picture")}), flush=True)
 
@@ -237,6 +314,13 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["choose"]:
         return cmd_choose(argv[1:])
+    steps = None
+    if len(argv) >= 6 and argv[4] == "--guide-steps":
+        steps, argv = argv[5], argv[:4] + argv[6:]
+        if steps not in GUIDE_STEP_WINDOWS:
+            raise SystemExit(f"--guide-steps is 16-31 (P1-dj) or none (its identity); got {steps}")
+        if argv[1] != "a":
+            raise SystemExit("P1-dj's step window is registered for placement a only")
     if len(argv) < 6 or argv[0] != "--placement" or argv[2] != "--guide-weight" or argv[4] != "--late-weight":
         raise SystemExit(USAGE)
     placement, w, rest = argv[1], float(argv[3]), argv[4:]
@@ -246,7 +330,7 @@ def main(argv=None):
         raise SystemExit(f"--guide-weight is 1 (identity), 1.5 or 2; got {argv[3]}")
     if rest[1] != "0.5" or rest[2] != "sample":
         raise SystemExit("P1-di runs under P1-cz only: --late-weight 0.5 sample ...")
-    cmd_sample(placement, w, rest)
+    cmd_sample(placement, w, rest, steps)
 
 
 if __name__ == "__main__":
