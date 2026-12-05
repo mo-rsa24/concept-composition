@@ -2538,11 +2538,11 @@
       "needs": [
         "QI20"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-05T05:54:32+00:00",
-      "note": "pick: best of 4 pixel contact 571 to 623, counts 626 both; gate go; blind round next"
+      "updated": "2026-12-05T06:05:56+00:00",
+      "note": "PASSES blind: contact 576 to 622 of 626 (p 1e-14), counts 592 both; best version now uses the D9 pick"
     },
     {
       "id": "QI28",

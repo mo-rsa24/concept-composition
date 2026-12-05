@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-05: D9 passes blind: best of 4 picked on counts and contact together, contact 576 to 622 of 626, counts 592; the best version uses this pick.
+
 - 2026-12-05: P1-bo fails (+10 learned, −1 blob), P1-bi fails (−147 counts, −37 contact), P1-bq invalid (training went NaN) and closed: pretrained-copy corrections are not moving towards the bar.
 
 - 2026-12-05: the owner approved D1, D2 and D5 from the design session (review-experiment-designs.md, commit 95dee0cd); D5 is the first slice of EXP-G-05.
