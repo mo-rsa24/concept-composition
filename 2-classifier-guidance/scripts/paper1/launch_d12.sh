@@ -27,7 +27,7 @@ P=/datasets/mmolefe/poe_repair_min/paper1
 PY=/home-mscluster/mmolefe/miniforge3/envs/co3/bin/python
 SPLIT=$P/paper1-first-lone-red/split.json
 EVAL="--split $SPLIT --set evaluation --side touching"
-BATCH="--no-requeue --partition=batch --exclude=mscluster135,mscluster171,mscluster121,mscluster141,mscluster129,mscluster123,mscluster128 --export=ALL,FREE_MIN_MIB=9000"
+BATCH="--no-requeue --partition=batch --exclude=mscluster135,mscluster171,mscluster121,mscluster141,mscluster129,mscluster123,mscluster128,mscluster139 --export=ALL,FREE_MIN_MIB=9000"
 S=$HERE/paper1_gpu.sbatch
 X=paper1_d12_autoguide.py
 L=paper1_look_undo.py
