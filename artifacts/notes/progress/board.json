@@ -16,7 +16,8 @@
     "Faulted node mscluster129 (GPU did not answer): D4 job 3 resubmitted, node excluded in the D4, D6, D8 launchers",
     "Harvest of P1-bo, P1-bi, P1-bq: two fails and one invalid run (NaN), all closed",
     "Node mscluster123 cannot see newly created run folders: excluded for new launches",
-    "D10 identity failed on batch size (32 against D2's 128): identity moved to 128 cases before any try"
+    "D10 identity failed on batch size (32 against D2's 128): identity moved to 128 cases before any try",
+    "Node mscluster142 drew 2 of 256 pictures 1 grey level off (and 137, 139 could not create run folders): excluded for D10's second part"
   ],
   "detours_join": "P2",
   "steps": [
