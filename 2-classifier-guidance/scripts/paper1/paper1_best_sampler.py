@@ -46,6 +46,11 @@ The four switches of `sample`:
       same twice-per-step denoiser. global: the global branch over its own frozen correction (paper1_global_branch.load_composite,
       default paper1-p1ae-global-branch/g.pt; that branch was trained over Method A's correction, not the centre head's), through its
       own two-pass chain. Each stacks with every switch above.
+      layout (D11, paper1_d11_layout.py): --checkpoint as a LayoutNet (a D11 checkpoint, or an ordinary correction checkpoint with
+      the layout input at zero, the identity) through the same twice-per-step denoiser, with --layout given: each case is given
+      paper1_d11_layout.layouts_for(k, its seed), the centre map of a training scene of its count, held on the network for every
+      call on its batch (each call here is on all of the batch's pictures; with --tries the layout follows the case's base seed);
+      --layout none: no layout, the second arm. The scenes given are listed in summary.json (layout_scenes).
 
 Other subcommands:
   same            pixel comparison of two picture folders (the identity check).
@@ -334,7 +339,23 @@ def best_heun(denoise, x, t, k, seeds, encoder, empty01, empty_model, prior, arg
 
 
 def load_correction(args, nets):
-    """The denoiser factory for the chosen correction: f(k, n) -> denoise, and a record of what was loaded."""
+    """The denoiser factory for the chosen correction: f(k, n) -> denoise (layout: f(k, n, seeds)), and a record of what was
+    loaded."""
+    if args.correction == "layout":
+        import paper1_d11_layout as pdl
+        model, rec = pdl.load_layout(args.checkpoint)
+        loaded = {"correction": "layout", "checkpoint": str(args.checkpoint), "checkpoint_update": rec.get("update"),
+                  "layout_in_trained": rec["layout_in_trained"], "layout": args.layout,
+                  "layout_rule": "paper1_d11_layout.layouts_for(k, case seed): a training scene of count k by a fixed shuffle"
+                  if args.layout == "given" else "no layout (net.layout None)", "layout_scenes": {}}
+
+        def make(k, n, seeds):
+            layout = None
+            if args.layout == "given":
+                layout, names = pdl.layouts_for(k, seeds)
+                loaded["layout_scenes"].update({f"count-{k}/{int(s):06d}": nm for s, nm in zip(seeds, names)})
+            return pdl.layout_denoiser(nets, model, k, n, layout, lr.APPLICATIONS)
+        return make, loaded
     if args.correction == "centre":
         model, rec = pi.load_interaction(args.checkpoint)
         return (lambda k, n: pi.interaction_denoiser(nets, model, k, n, applications=lr.APPLICATIONS)), \
@@ -384,7 +405,7 @@ def cmd_sample(args):
             for j in range(args.tries):
                 seeds_j = [s + TRY_OFFSET * j for s in batch]
                 x, _ = ps.starting_noise(seeds_j)
-                denoise = make(k, len(batch))
+                denoise = make(k, len(batch), batch) if args.correction == "layout" else make(k, len(batch))
                 x, recs, read = best_heun(denoise, x, t, k, seeds_j, encoder, empty01, empty_model, prior, args, folder, counter,
                                           read_at=args.pick_step if best_of else None)
                 pics = ps.to_uint8(encoder, x)
@@ -733,7 +754,8 @@ def build_parser():
     p.add_argument("--empty-net", default=str(ps.EMPTY_NET))
     p.add_argument("--edm2", default=str(ps.EDM2_DIR))
     p.add_argument("--batch", type=int, default=ps.BATCH)
-    p.add_argument("--correction", choices=["centre", "slots", "global"], default="centre")
+    p.add_argument("--correction", choices=["centre", "slots", "global", "layout"], default="centre")
+    p.add_argument("--layout", choices=["given", "none"], default="given", help="--correction layout: each case's layout, or none")
     p.add_argument("--checkpoint", default=str(B442_CHECKPOINT), help="the correction for --correction centre")
     p.add_argument("--correction-checkpoint", help="the slots or global-branch checkpoint (defaults in the docstring)")
     p.add_argument("--counts", default="1,2,3")
