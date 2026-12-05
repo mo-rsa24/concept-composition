@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-05: P1-ca fails (counts +14, contact -18 against its control) and closes; the control itself loses 21 contact against B442.
+
 - 2026-12-04: P1-ci fails at all three weights; its discriminator never learned (0.504). Revision P1-df: the discriminator must reach 0.80 held-out before any fine-tune; bar unchanged.
 
 - 2026-12-04: P1-de fails (contact unchanged at 346, ghosts 0.026); the contact line closes; P1-cz stays the method as it is.

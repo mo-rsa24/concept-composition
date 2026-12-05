@@ -1371,8 +1371,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T08:08:33+00:00",
-      "note": "training on batch, 13,000 updates each (12 3090-hours = 32.4 on a 3060); P1-cb done about 19:00 UTC 4 Dec, P1-ca 00:00 5 Dec, P1-bz 14:00 5 Dec; numbers about 16:00 UTC 5 Dec; split check accepted (TF32 gap only)"
+      "updated": "2026-12-05T01:54:39+00:00",
+      "note": "control read: counts 272, contact 335 (B442 275, 356); stays open as P1-bz baseline"
     },
     {
       "id": "CT3",
@@ -1396,11 +1396,11 @@
       "needs": [
         "CT2"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Count in one try",
-      "updated": "2026-12-04T08:08:33+00:00",
-      "note": "training on batch, 13,000 updates each (12 3090-hours = 32.4 on a 3060); P1-cb done about 19:00 UTC 4 Dec, P1-ca 00:00 5 Dec, P1-bz 14:00 5 Dec; numbers about 16:00 UTC 5 Dec; split check accepted (TF32 gap only)"
+      "updated": "2026-12-05T01:54:39+00:00",
+      "note": "fails: counts 286 vs control 272 (+14, needs +20), contact 317 vs 335 (-18); closed"
     },
     {
       "id": "CT5",
