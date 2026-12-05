@@ -1,0 +1,84 @@
+{
+ "experiment": "P1-di, autoguidance for the experts under P1-cz",
+ "cases": "check set, touching, first 11 per asked count (33), the cases P1-cl, P1-co and P1-cp used",
+ "rule": "F-05's rule (exp_f05_rival_tuning.py cmd_read) on the 33 check cases: among settings whose contact (pixel rule) is at most 10 below the unguided default's (P1-cz on the same 33 cases), the most counts right by the learned counter; ties by more contact, then by fewer network calls, which are equal for every guided setting, so the last tie goes to the smaller w. If no setting of a placement is eligible, the rule is applied to both and the file says so. Step 1: w from {1.5, 2} per placement. Step 2: the placement, by the same rule between the two placements at their chosen w; a tie on everything goes to placement a (EDM2's own form, every guess guided).",
+ "p1cz_on_these_cases": {
+  "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1di-screen/tune/p1cz",
+  "cases": 33,
+  "counts_right": 25,
+  "contact": 29,
+  "too_few": 4,
+  "too_many": 4,
+  "wrong_split": 0
+ },
+ "contact_floor": 19,
+ "grid": [
+  {
+   "placement": "a",
+   "w": 1.5,
+   "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1di-screen/tune/a-w1.5",
+   "cases": 33,
+   "counts_right": 28,
+   "contact": 28,
+   "too_few": 3,
+   "too_many": 2,
+   "wrong_split": 0,
+   "eligible": true
+  },
+  {
+   "placement": "a",
+   "w": 2.0,
+   "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1di-screen/tune/a-w2",
+   "cases": 33,
+   "counts_right": 23,
+   "contact": 29,
+   "too_few": 7,
+   "too_many": 2,
+   "wrong_split": 1,
+   "eligible": true
+  },
+  {
+   "placement": "b",
+   "w": 1.5,
+   "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1di-screen/tune/b-w1.5",
+   "cases": 33,
+   "counts_right": 21,
+   "contact": 27,
+   "too_few": 10,
+   "too_many": 1,
+   "wrong_split": 1,
+   "eligible": true
+  },
+  {
+   "placement": "b",
+   "w": 2.0,
+   "folder": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1di-screen/tune/b-w2",
+   "cases": 33,
+   "counts_right": 16,
+   "contact": 18,
+   "too_few": 14,
+   "too_many": 1,
+   "wrong_split": 2,
+   "eligible": false
+  }
+ ],
+ "per_placement": {
+  "a": {
+   "chosen_w": 1.5,
+   "none_eligible": false
+  },
+  "b": {
+   "chosen_w": 1.5,
+   "none_eligible": false
+  }
+ },
+ "chosen": {
+  "placement": "a",
+  "w": 1.5
+ },
+ "extra": {
+  "placement": "b",
+  "w": 1.5,
+  "note": "the other placement at its own chosen w, screened beside the chosen setting and labelled extra"
+ }
+}
