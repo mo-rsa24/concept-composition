@@ -91,6 +91,12 @@ COUNTER = ROOT / "paper1-p1ai-counter" / "counter.pt"
 D2_RUN = ROOT / "paper1-d2-late-weight-626"           # D10's try 0: D2's 626 at late weight 0, rows-c<k>
 STAGE1_RUN = ROOT / "paper1-d10b-stage1"              # rows-c<k> (the try), identity-c<k>-same (same-bytes against D2), read
 ONE_RETRY_RUN = ROOT / "paper1-d10b-one-retry"        # rows (96 cases, --retries 1), read
+# Supervisor's decision (supervisor.md, before any stage-1 number was read): count 3's try is the diagnostic rerun at --retries 0
+# (paper1-d10b-identity-diagnostic/retry0-c3-again, 256 of 256 byte-identical to D2's rows-c3), because stage 1's first count-3 run
+# on mscluster142 differed from D2's on 2 of 256 cases by 1 grey level while the same code rerun on mscluster143 matched on all 256.
+DIAG_RUN = ROOT / "paper1-d10b-identity-diagnostic"
+STAGE1_ROWS = {1: STAGE1_RUN / "rows-c1", 2: STAGE1_RUN / "rows-c2", 3: DIAG_RUN / "retry0-c3-again"}
+STAGE1_IDENTITY = {1: STAGE1_RUN / "identity-c1-same", 2: STAGE1_RUN / "identity-c2-same", 3: DIAG_RUN / "same-again-vs-d2"}
 LATE_WEIGHT_0 = "16-31:0"                             # paper1_sampler_options --second-weights: D2's late weight 0
 CHECK_STEP, BACK_TO = 21, 16
 MAX_RETRIES = 8
@@ -420,7 +426,7 @@ def cmd_stage1(argv):
         raise SystemExit(f"{target} exists; never overwrite")
     identity = {}
     for k in ps.COUNTS:
-        sb = json.loads((STAGE1_RUN / f"identity-c{k}-same" / "same-bytes.json").read_text())
+        sb = json.loads((STAGE1_IDENTITY[k] / "same-bytes.json").read_text())
         c = sb["per_count"][f"count-{k}"]
         first = [f"{s:06d}.png" for s in eval_seeds(k, FIRST_CASES)]
         identity[str(k)] = {"pictures": sb["pictures"], "bytes_identical": sb["bytes_identical"], "identical": sb["identical"],
@@ -431,13 +437,13 @@ def cmd_stage1(argv):
     empty01 = ps.load_mean_empty(pcr.MEAN_EMPTY)
     sampler_check = {}
     for k in ps.COUNTS:
-        for line in (STAGE1_RUN / f"rows-c{k}" / "retry-log.jsonl").read_text().splitlines():
+        for line in (STAGE1_ROWS[k] / "retry-log.jsonl").read_text().splitlines():
             e = json.loads(line)
             sampler_check[(k, e["seed"])] = e["attempts"][0]
     est, fin, rows, per_count = [], [], [], {}
     for k in ps.COUNTS:
         seeds = eval_seeds(k)
-        rk = STAGE1_RUN / f"rows-c{k}"
+        rk = STAGE1_ROWS[k]
         e = reads([rk / "step21" / f"count-{k}" / f"{s:06d}.png" for s in seeds], k, counter, empty01)
         f = reads([rk / f"count-{k}" / f"{s:06d}.png" for s in seeds], k, counter, empty01)
         for s, (el, et, eo), (fl, ft, fo) in zip(seeds, e, f):
@@ -461,7 +467,7 @@ def cmd_stage1(argv):
                      [tuple(r["finished"]["learned"]) == (r["count"],) * 2 for r in rows])
     contact_t = table([r["estimate"]["contact"] for r in rows], [r["finished"]["contact"] for r in rows])
     res = {"design": "review-experiment-designs.md, D10 second part, stage 1 (commit a51c4eff)",
-           "try": str(STAGE1_RUN / "rows-c<k>"), "cases": cases,
+           "try": {str(k): str(v) for k, v in STAGE1_ROWS.items()}, "cases": cases,
            "reads": "D9's: learned counter on CPU (P1-ai) and paper1_sample.contact, on the saved 8-bit step-21 estimate and the "
                     "finished picture; a picture passes when its learned count is (k, k) and contact holds",
            "rule": {"go": f"agreement >= {GO_AGREE_MIN} of {STAGE1_CASES} and flagged >= {GO_FLAG_MIN} of the finished pictures "

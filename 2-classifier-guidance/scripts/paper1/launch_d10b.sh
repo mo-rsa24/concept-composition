@@ -25,7 +25,7 @@ P=/datasets/mmolefe/poe_repair_min/paper1
 PY=/home-mscluster/mmolefe/miniforge3/envs/co3/bin/python
 SPLIT=$P/paper1-first-lone-red/split.json
 EVAL="--split $SPLIT --set evaluation --side touching"
-BATCH="--no-requeue --partition=batch --exclude=mscluster135,mscluster171,mscluster121,mscluster141,mscluster129,mscluster123,mscluster128,mscluster137,mscluster139 --export=ALL,FREE_MIN_MIB=9000"
+BATCH="--no-requeue --partition=batch --exclude=mscluster135,mscluster171,mscluster121,mscluster141,mscluster129,mscluster123,mscluster128,mscluster137,mscluster139,mscluster142 --export=ALL,FREE_MIN_MIB=9000"
 S=$HERE/paper1_gpu.sbatch
 X=paper1_d10b_retry.py
 L=paper1_look_undo.py
@@ -61,7 +61,8 @@ stage1)
   ;;
 read1)
   for k in 1 2 3; do
-    [ -e $P/$S1/identity-c$k-same/same-bytes.json ] || { echo "ABORT: count $k: no same-bytes.json (job not finished)"; exit 3; }
+    f=$P/$S1/identity-c$k-same/same-bytes.json; [ $k = 3 ] && f=$P/paper1-d10b-identity-diagnostic/same-again-vs-d2/same-bytes.json
+    [ -e $f ] || { echo "ABORT: count $k: no $f (job not finished)"; exit 3; }
   done
   log "D10b stage 1 read (CPU, $(hostname -s)) from $(git -C "$WT" rev-parse --short HEAD)"
   cd "$WT"
