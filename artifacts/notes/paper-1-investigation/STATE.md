@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-05: CT9 closes: P1-df's discriminator gate fails (0.50 against 0.80); cause between 'one-step guesses look real' and 'discriminator collapses' not settled.
+
 - 2026-12-05: P1-ca fails (counts +14, contact -18 against its control) and closes; the control itself loses 21 contact against B442.
 
 - 2026-12-04: P1-ci fails at all three weights; its discriminator never learned (0.504). Revision P1-df: the discriminator must reach 0.80 held-out before any fine-tune; bar unchanged.

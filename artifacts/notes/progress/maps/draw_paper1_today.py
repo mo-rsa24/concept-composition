@@ -54,7 +54,7 @@ LANES = [
     ("Trainings\n(multi-day)", [
         ("fail", "Method C push\n(CT9, P1-cj)\nno signal before step 19"),
         ("fail", "Adversarial fine-tune\n(CT9, P1-ci)\ndiscriminator at 0.504"),
-        ("run", "Revision P1-df\ndiscriminator gate 0.80\nthen w 0.1, 0.3"),
+        ("fail", "Revision P1-df\ndiscriminator gate\n0.50 vs 0.80, closed"),
         ("fail", "Two-pass training\n(CT4, P1-ca)\ncounts +14, touching -18"),
         ("run", "Rollout training\n(CT3, P1-bz)\nabout 3 more days"),
         ("run", "Token adapters (CT7)\nrestarted, stable\noptimiser"),
