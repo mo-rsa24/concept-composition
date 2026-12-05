@@ -576,3 +576,25 @@ This design is proposed, not approved.
 
 The bars, rules, predictions and identity checks of D4, D6 and D8 are the ones written in their sections above, and are
 fixed from this entry on.
+
+## 2026-12-05 05:34 UTC: the overall prediction for the six approved designs, written before any of them has run
+
+The owner asked what the six approved designs (D1, D2, D4, D5, D6, D8) are likely to do to the results. Each design
+carries its own prediction; this is the sum of them, with a rough chance on each line.
+
+| Result | Now (P1-cz) | Predicted after the six designs | Chance | Where it comes from |
+|---|---|---|---|---|
+| Picture quality, KID times 1,000 on the 384 | 647 | 430 to 480 | 0.7 | D2 at late weight 0; P1-ck measured 429 under the older sampler |
+| KID below 400 | | not from these designs | 0.15 | The untuned joint model is at 416 and the tuned one at 113; closing that needs autoguidance (P1-di) |
+| Counts right of 626, blind | 520 | 510 to 525, no gain | 0.85 | No approved design acts on counts |
+| Contact of 626, strict blind rule | 548 | 530 to 545, held or slightly lower | 0.55 that it stays at 538 or above | D2 trades a little contact for quality |
+| Oversaturated and too-bright object bodies | present | gone, if late weight 0 passes | 0.8 | P1-ck brought isolated red objects to real pictures' saturation and brightness |
+| Flat, matte-looking surfaces where metal should shine | present | improved | 0.6 | P1-ck's real-against-ours classifier fell from 0.9975 to 0.580; the material read alone was not separated out |
+| Ghost objects | 0.5 percent | unchanged | 0.9 | Already at the floor |
+| The correction beats a joint model trained on the same 100 scenes | untested | yes | 0.75 | D5 |
+| The same at 500 scenes | untested | yes, by a smaller margin | 0.55 | D5 |
+| Fresh noise or restarts remove the fake look | untested | no | 0.7 | D8; the damage follows the late second application step by step |
+| Corrector steps replace the second application | untested | no | 0.75 | D8; the early CLEVR read lost contact under the corrector |
+
+D1, D4 and D6 are measurements. They change no headline number; they supply the paper's account of the early, middle
+and late stages and decide what is tried next.
