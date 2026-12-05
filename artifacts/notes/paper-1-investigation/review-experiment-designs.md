@@ -598,3 +598,63 @@ carries its own prediction; this is the sum of them, with a rough chance on each
 
 D1, D4 and D6 are measurements. They change no headline number; they supply the paper's account of the early, middle
 and late stages and decide what is tried next.
+
+## 2026-12-05 05:40 UTC: the owner's target, and the route to it from the literature
+
+**The target, in the owner's words.** Counts right and contact each between 600 and 610 of the 626 evaluation cases,
+oversaturated and too-bright colour gone, metal that shines clearly more often, and the correction ahead of a joint
+model trained on the same 100 scenes.
+
+### Where the method already stands against that target
+
+| Version | Counts right of 626, blind | Contact of 626, blind | Colour | Network calls per picture |
+|---|---|---|---|---|
+| P1-cz, one try (the paper's method) | 520 | 548 (strict rule) | half of the late damage removed, KID 647 | about 356 |
+| P1-ct, best of 3 by the learned counter (P1-cw) | 587 | 572 (the rule before the strict one) | full late damage (late weight 1) | 214 by the record's count |
+| P1-ct, best of 4 (P1-cv) | 592, with 27 too few | 571 (the rule before the strict one) | full late damage | about 285 |
+| Default joint model, best of 5 (P1-da) | 607 | 507 (strict rule) | real-looking | 333 |
+
+Counts are 8 to 18 pictures from the target once several tries are allowed. Contact is about 30 away, and the tries
+were picked on counts alone. No version with several tries has the colour fix, and none has been read under the strict
+contact rule. One try reaching 600 would need 80 more pictures right, and nothing on the record or in the review moves
+counts by that much; the route below therefore uses several tries at a call budget matched to the joint model's.
+
+### The levers, each from published work, in the order they stack
+
+| Lever | Source (cited from memory, to be checked before the paper cites them) | What the record holds | What it should buy | Cost |
+|---|---|---|---|---|
+| 1. Pick among tries on counts and contact together, not counts alone | Karthik et al., If at First You Don't Succeed, Try, Try Again (ICCV 2023); Ma et al., Inference-Time Scaling for Diffusion Models beyond Scaling Denoising Steps (2025) | The pick uses the learned counter only. P1-cv's four tries per case are saved | Contact up without new sampling. The ceiling (cases where at least one of four tries has both right) is a CPU read of saved rows | none |
+| 2. Stop a failing try early and spend the calls on a new one | Ma et al. (search with a verifier); the dial probe of 30 November picked among 8 tries at the step where counts settle | D6 measures the step at which counts and contact are fixed | 6 to 8 tries at the calls of 3 to 4, which is where the last 10 to 20 count cases come from | sampling only, about 1 GPU-hour to screen |
+| 3. Restart a failed try from the middle with fresh noise, keeping its good layout | Xu et al., Restart Sampling (NeurIPS 2023) | D8 arms 3 and 4 run restarts; D6's forks are single restarts | Fixes "too few" cases (27 of the 34 count failures at best of 4) without paying for a whole new try | sampling only |
+| 4. Late second application off, or its harmful part removed | Kynkäänniemi et al., guidance in a limited interval (NeurIPS 2024); Sadat et al., adaptive projected guidance (ICLR 2025) | D1's first half: two applications are worse than one on real scenes from step 15 and brighten bodies. D2 running, D3 open | Colour and brightness at real pictures' level; costs some contact per try, which levers 1 to 3 buy back | D2, D3 |
+| 5. Autoguidance on the experts | Karras et al., Guiding a Diffusion Model with a Bad Version of Itself (NeurIPS 2024) | P1-di running. It took the joint model's KID from 416 to 113 | Metal and surface detail | running |
+| 6. Autoguidance on the correction, with a weaker correction as the guide | the same paper | No weaker correction existed; D5's 100-scene and 500-scene corrections are weaker versions | Sharper contact and counts per try, if the weak correction errs the same way more strongly | sampling only, after D5 |
+| 7. Condition the correction on an object layout drawn first | Li et al., GLIGEN (CVPR 2023); Binyamin et al., Make It Count (2024) | The correction has a centre head and a repair that uses it; a layout given as an input was not found on the record | Counts right by construction in one try. It is a retraining, and the joint model must be given the same input (EXP-G-06) | about 6 GPU-hours to train, plus reads |
+| 8. Train on the sampler's own states | Ning et al., Input Perturbation (ICML 2023); Ross et al., DAgger (AISTATS 2011) | P1-bz running; P1-bo finished and unjudged, with contact kept | Contact and counts per try | running |
+
+### What can be claimed if each stage lands
+
+| Stage | What is stacked | Counts | Contact | Colour |
+|---|---|---|---|---|
+| A | Levers 1 and 4: colour-fixed sampler, best of 4, pick on counts and contact | 585 to 595 | 575 to 590 | fixed |
+| B | A plus levers 2 and 3: early stopping and restarts at matched calls | 595 to 608 | 585 to 600 | fixed |
+| C | B plus levers 5 and 6 | as B, or slightly higher | 590 to 605 | fixed, metal improved |
+| D | Lever 7 in place of the repair | 600 or more in fewer tries | unknown | unknown |
+
+Rough chances, written before any of this has run: counts at 600 or more, 0.5; contact at 600 or more under the strict
+rule, 0.25; both together with the colour fixed, 0.15 to 0.2. The joint model at the same calls reads 607 and 507, so
+stage B at its lower end already leads on contact by about 80 pictures and trails on counts by about 12.
+
+### Three designs this needs, proposed in outline
+
+**D9: the pick.** A CPU read of P1-cv's saved tries: the ceiling, and a pick on counts and contact together, with a
+blind round on the 626 under the strict rule if the learned read gains at least 10 on contact without losing 5 on
+counts. No sampling.
+
+**D10: tries on the colour-fixed sampler, with early stopping and restarts.** Waits for D2 (which late weight), D6
+(which step fixes counts and contact) and D8 (whether restarts hold up). Call budget fixed at the joint model's best of
+5, 333 calls.
+
+**D11: a layout as an input to the correction.** A retraining with its matched joint-model baseline.
+
+Full registrations follow for whichever the owner keeps.
