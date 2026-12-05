@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-05: P1-dm fails by 2 counts (508 against 520, limit 10; KID 695 to 341); autoguidance closes as a trade; P1-cz stays the single try.
+
 - 2026-12-05: D10 first part passes blind: best of 4 at late weight 0 with the counts-and-contact pick, counts 593, contact 611 of 626, KID 884 to 402; this is the best version.
 
 - 2026-12-05: P1-dk (autoguidance on steps 23 to 31 under P1-cz) passes its screen: KID 647 to 298 with counts and contact kept; blind round P1-dm registered.

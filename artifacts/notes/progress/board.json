@@ -2432,11 +2432,11 @@
       "needs": [
         "QI18"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-05T07:40:40+00:00",
-      "note": "P1-dk (autoguidance on steps 23 to 31) passes the screen: KID 647 to 298, counts 322 vs 323, contact 338 vs 346, ghosts 0.013; blind round P1-dm next"
+      "updated": "2026-12-05T08:21:30+00:00",
+      "note": "closed after two revisions: P1-dk passes the screen but fails blind (P1-dm) by 2 counts; a trade, KID halved"
     },
     {
       "id": "QI20",
@@ -2585,10 +2585,11 @@
       "needs": [
         "QI19"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-05T07:40:40+00:00"
+      "updated": "2026-12-05T08:21:30+00:00",
+      "note": "fails by 2: blind counts 508 vs 520 (limit -10), contact 539 vs 546, KID 695 to 341; autoguidance closes as a trade"
     }
   ],
   "blocks": [
