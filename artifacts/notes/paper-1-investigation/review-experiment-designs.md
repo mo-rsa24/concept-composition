@@ -744,3 +744,40 @@ paper cites them.
 own sampler (the repair at step 14 and the look-ahead call the denoiser on changing subsets of a batch) is not written,
 and is the supervisor's to wire: on every call the layout handed to the network must be the one belonging to each
 picture in that call.
+
+## 2026-12-05 07:09 UTC: D10, first part, approved by the owner: four tries at late weight 0, picked on counts and contact
+
+The owner approved this part on the two blind results the supervisor reported: D9's pick on counts and contact passed,
+and D2's late weight 0 fixed the colour in one try at a small cost in contact. The two have not been combined. The
+second part of D10 (early stopping and restarts) still waits for D6 and D8.
+
+**Question.** Do four tries at late weight 0, picked on counts and contact together, keep the contact and counts of the
+same pick on P1-ct's tries while removing the colour damage?
+
+**What is run.** P1-cz's sampler with the late weight at 0 (D2's setting) on the 626 evaluation cases, tries 1 to 3
+with P1-cv's seeds (the case's seed plus 1,000,000 times the try number); try 0 is D2's existing 626 pictures. Then
+`paper1_d9_pick.py pick` over the four tries, rule and code unchanged.
+
+**The comparison.** The same pick rule over four tries from two samplers: late weight 0 (new) against P1-ct's late
+weight 1 (D9's picked pictures, the reference). Only the late weight differs.
+
+**Identity.** Try 0 re-sampled on the first 32 cases of each count equals D2's saved pictures byte for byte.
+
+**Blind round, 626 cases, strict contact rule, both sets on one sheet.** **Pass:** counts right not more than 10 below
+the reference's, contact at least 600 and not more than 12 below the reference's, and KID on the 626 picked pictures at
+least 20 percent below the reference's with 95 percent intervals apart. **Fail:** contact below 590, or counts more
+than 15 below. **Null on quality:** KID less than 10 percent below. Anything else is inconclusive and reported as a
+trade.
+
+**Also read, deciding nothing.** Best of 1, 2 and 3 by the automatic reads; network calls per picture for each, beside
+the joint model's 333 for its best of 5, because four tries here cost more calls than that; body saturation and
+brightness against real pictures; ghost share.
+
+**Prediction.** Counts right 585 to 595 (reference 592), contact 605 to 618 (reference 622), KID 30 to 45 percent
+below the reference's, body colour at real pictures' level. A pass is likely (0.6). A surprise would be contact below
+600, which would mean the late second application makes contacts that no try without it makes.
+
+**Cost.** Three tries on the 626 at about 0.37 GPU-hours each, 1.1 GPU-hours; 16 reviewer lists.
+
+**Studies.** Late stage and selection together; the sampler. Run kind: tests a claim (the method's best version with
+the colour fixed).
