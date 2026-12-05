@@ -73,12 +73,12 @@ checks)
   log "sampler identities (layout mode with P1-cb's weights, and the default mode, against P1-cb's screen): $d ($CK/identity-*)"
   ;;
 part2)
-  prev=${2:?the previous part's job id}
+  prev=${2:?give the previous part job id}
   c=$(train_line afterany:$prev)
   log "fine-tune next part: $c ($R), after afterany:$prev"
   ;;
 screen)
-  tr=${2:?the fine-tune's last part job id}
+  tr=${2:?give the job id of the last training part}
   for id in identity-layout-same identity-centre-same; do
     f=$P/$CK/$id/same.json
     [ -e $f ] || { echo "ABORT: $f missing; the sampler identity has not run"; exit 3; }
