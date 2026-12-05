@@ -2512,6 +2512,20 @@
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-05T05:34:21+00:00"
+    },
+    {
+      "id": "QI26",
+      "label": "QI26 Discriminator check and KID floor (P1-dg)",
+      "owner": "s18",
+      "proof": "paper1-p1dg-measure",
+      "needs": [
+        "CT9"
+      ],
+      "state": "done",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-05T05:47:28+00:00",
+      "note": "discriminator separates finished pictures at 0.95 to 0.99; one-step guesses stay at 0.50; KID floor 0"
     }
   ],
   "blocks": [
@@ -3100,7 +3114,8 @@
         "QI22",
         "QI23",
         "QI24",
-        "QI25"
+        "QI25",
+        "QI26"
       ],
       "joiner": "~~~"
     }
