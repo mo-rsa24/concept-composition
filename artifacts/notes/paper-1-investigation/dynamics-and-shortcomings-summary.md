@@ -148,11 +148,12 @@ of 5 (p 2e-4) and loses counts. On picture quality it is far behind: KID 647 aga
 This is the core of what the experiments have taught. Each stage names what is decided there, what
 goes wrong, and the evidence.
 
-### Early steps (0 to about 10, noise 80 down to 10): layout and count are decided
+### Early steps (0 to about 10, noise 80 down to 10): the layout is still open
 
 | Observation | Evidence |
 |---|---|
-| Where objects go and how many there are is settled early. Changing the early steps reshuffles the whole layout | Langevin steps on the plain and the corrected sum lost 41 and 62 counts (3 Dec) |
+| Where objects go is not yet fixed: re-noising the state and continuing with fresh noise moves almost every object, in our method and in the joint model alike | D6: object positions agree with the original on 0.00 to 0.03 of forks from steps 0 to 14, 0.15 from step 18, 0.74 from step 21 and 0.96 from step 25 (96 cases, 4 draws each); counts and contact are fixed by step 21, positions by step 25 |
+| Changing the early steps reshuffles the layout | Langevin steps on the plain and the corrected sum lost 41 and 62 counts (3 Dec) |
 | Steering towards a count early barely acts | Counter steering (CT1, P1-bx): 270 against 275, bar +40. Expert-map steering at steps 6 to 14 (CT1b, P1-cp): +5 on the cases it reached |
 | The state still looks like real half-drawn pictures | A classifier trained to tell the sampler's states from noised real scenes reads about 0.6 up to step 16 (P1-cj) |
 | Two applications early are what build contact | Applying once late but twice early loses only 15 touching (P1-ck), while once everywhere loses 33 (539 against 572) |
@@ -183,7 +184,7 @@ goes wrong, and the evidence.
 
 | Transition | What happens |
 |---|---|
-| Noise to layout (steps 0 to 10) | Object positions and counts commit; later edits must be object-level, not gradient nudges |
+| Layout commits late (steps 18 to 25, noise 1.2 down to 0.1) | Positions, counts and contact lock between steps 18 and 25 under fresh noise (D6), for our method and the joint model alike, so the timing is a property of diffusion on these scenes, not of composition |
 | Blobs to objects (around step 14) | Objects become countable and movable; the repair works here |
 | Too many becomes too few | Every fix that cuts extra objects risks deleting real ones (P1-cn, P1-cs). Training the correction longer flips extra objects into missing ones (control: too many 80 → 52, too few 19 → 56) |
 | Shape to surface (steps 16 to 21) | Colour, material and the fake look appear; this is where over-correction shows |
