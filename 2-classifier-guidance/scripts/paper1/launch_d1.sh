@@ -7,7 +7,9 @@
 #                        checked byte for byte against P1-cz's rows; then the reads on the 96 recorded trajectories
 # Then, on the host (CPU): python paper1_d1_second_application.py decide --run paper1-d1-second-application/decide
 #
-#   bash launch_d1.sh
+#   bash launch_d1.sh          both jobs
+#   bash launch_d1.sh traj     job 2 only, into p1cz-states-2 (the first job 2, 100229, sampled into p1cz-states and stopped before
+#                              saving any state, because the removal tries' own denoisers had empty recorders; nothing is overwritten)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WT=$(cd "$HERE/../../.." && pwd)
@@ -25,16 +27,20 @@ OUTF=$P/launch/d1.submitted.txt
 for f in $CZ/count-3 $P/paper1-methodA-joint4-w192-u48k-centre/interaction.pt $P/paper1-g04-subsets/validation-300.txt; do
   [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }
 done
-[ ! -e $P/$R ] || { echo "ABORT: $P/$R exists; D1 writes a new folder only"; exit 3; }
+STAGE=${1:-both}
+if [ "$STAGE" = both ]; then [ ! -e $P/$R ] || { echo "ABORT: $P/$R exists; D1 writes a new folder only"; exit 3; }; fi
+[ ! -e $P/$R/p1cz-states-2 ] || { echo "ABORT: $P/$R/p1cz-states-2 exists"; exit 3; }
 mkdir -p $P/launch $P/logs
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a $OUTF; }
 log "D1 submit from $(git -C "$WT" rev-parse --short HEAD) in $WT"
 
+if [ "$STAGE" = both ]; then
 a=$(sbatch --parsable $BATCH --time=01:30:00 --job-name=$R-real $S $R \
   $X measure --part real --run $R/real)
 log "D1 real noised scenes: $a ($R/real)"
+fi
 b=$(sbatch --parsable $BATCH --time=02:30:00 --job-name=$R-traj $S $R \
-  $X states --run $R/p1cz-states \
-  + paper1_look_undo.py same-bytes --run $R/p1cz-states-same --a $P/$R/p1cz-states --b $CZ \
-  + $X measure --part trajectories --run $R/trajectories --states $R/p1cz-states)
-log "D1 P1-cz trajectories (re-run, byte check, reads): $b ($R/p1cz-states, $R/trajectories)"
+  $X states --run $R/p1cz-states-2 \
+  + paper1_look_undo.py same-bytes --run $R/p1cz-states-same --a $P/$R/p1cz-states-2 --b $CZ \
+  + $X measure --part trajectories --run $R/trajectories --states $R/p1cz-states-2)
+log "D1 P1-cz trajectories (re-run, byte check, reads): $b ($R/p1cz-states-2, $R/trajectories)"

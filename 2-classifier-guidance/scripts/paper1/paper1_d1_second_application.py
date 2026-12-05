@@ -63,10 +63,10 @@ identity and the true-scene errors live there), so the real-scene outcome is the
 is reported beside it, and a disagreement between the two is reported, not resolved here.
 
 Usage (co3 python; through paper1_gpu.sbatch on the batch partition):
-  python paper1_d1_second_application.py states --run paper1-d1-second-application/p1cz-states
+  python paper1_d1_second_application.py states --run paper1-d1-second-application/p1cz-states-2
   python paper1_d1_second_application.py measure --part real --run paper1-d1-second-application/real
   python paper1_d1_second_application.py measure --part trajectories --run paper1-d1-second-application/trajectories \
-      --states paper1-d1-second-application/p1cz-states
+      --states paper1-d1-second-application/p1cz-states-2
   python paper1_d1_second_application.py decide --run paper1-d1-second-application/decide
 """
 import argparse
@@ -167,7 +167,12 @@ def cmd_states(argv):
     folder = out / "states"
     folder.mkdir(parents=True, exist_ok=True)
     summary = {}
-    for rec in recorders:
+    # The step-18 removal tries make further denoisers on parts of the batch; their recorders see no corrector call and keep
+    # nothing. The main path's recorder is the one per count that saw corrector calls (a state at step 0).
+    main = [rec for rec in recorders if 0 in rec["states"]]
+    if sorted(rec["k"] for rec in main) != list(ps.COUNTS):
+        raise SystemExit(f"recorder: main-path recorders for counts {sorted(rec['k'] for rec in main)}, want one per count")
+    for rec in main:
         k = rec["k"]
         missing = [i for i in range(ps.STEPS) if i not in rec["states"]]
         if missing:
