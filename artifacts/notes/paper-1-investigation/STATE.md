@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-05: D12 passes blind: late autoguidance inside the four-try pick at late weight 0, counts 601, contact 620 of 626, KID 240 (D10 402); this is the best version.
+
 - 2026-12-05: P1-dm fails by 2 counts (508 against 520, limit 10; KID 695 to 341); autoguidance closes as a trade; P1-cz stays the single try.
 
 - 2026-12-05: D10 first part passes blind: best of 4 at late weight 0 with the counts-and-contact pick, counts 593, contact 611 of 626, KID 884 to 402; this is the best version.
