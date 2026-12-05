@@ -12,7 +12,8 @@
     "Supervisor prep built: artifacts/decks/paper-1-supervisor-prep/ (brief, 18 likely questions, 19 figures); Paper 1 is a neighbour of DCFM, not an extension",
     "Big run: bigger-experts set cancelled (experts are not the count bottleneck); bigger experts' own read kept; combined recipe and curve on current experts running",
     "Minimum joint set (planned, not started): 50 to 1,000 touching scenes, correction against a joint model at each size; waits for bigbatch",
-    "Paper 1 investigation: register v1 (68 rows); CFGComposer-style baseline (P1-bp, sampling only) running against the small correction"
+    "Paper 1 investigation: register v1 (68 rows); CFGComposer-style baseline (P1-bp, sampling only) running against the small correction",
+    "Faulted node mscluster129 (GPU did not answer): D4 job 3 resubmitted, node excluded in the D4, D6, D8 launchers"
   ],
   "detours_join": "P2",
   "steps": [
