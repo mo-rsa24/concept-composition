@@ -494,3 +494,72 @@ November, so contact is not sensitive to strength in this range.
 D4 (with its third family) and D6 together answer Questions 3 and 4 for about 2.9 GPU-hours and give the paper its
 early, middle and late figure. D7 answers the testable part of Question 5 for 0.5. The training proposals in Question 5
 wait for P1-bz. None of these three designs is approved.
+
+## 2026-12-05 05:29 UTC: the sampler as the thing that changes
+
+The owner asked why every design keeps the one sampler (32 deterministic Heun steps), when a different sampler could
+answer the questions directly. It can, and three of the review's questions are sampler questions in disguise.
+
+### What the record holds on samplers
+
+| Sampler | Where it was run | What came back |
+|---|---|---|
+| Langevin corrector after each Heun step (`paper1_interaction.py`, options `--corrector-steps`, `--corrector-size`) | Squares toy, 27 November | The correction's clean touching pairs rose from 0.895 to 0.996 of 256 at 20 corrector steps per noise level |
+| The same corrector | CLEVR, an early correction trained on 1,599 scenes, 626 cases, 27 November | Contact 501 with no corrector, 492 at 5 steps, 483 at 20; mostly-purple pictures 27, 20, 22. Read on contact only: KID, colour and ghosts were never read. A step-size sweep was launched on 28 November and its outcome was not reopened for this section |
+| Particles with Feynman-Kac weights | CLEVR | Every run collapses to one ancestor by step 18 to 19 (P1-bj, P1-bk) |
+| Fresh noise inside the Heun steps, restarts, other step counts | Nowhere | EXP-B-06 (step counts) is registered and not run |
+
+So the corrector has never been run on the method in use, and no stochastic sampler has been read on picture quality.
+
+### Which sampler answers which question
+
+| Question | Sampler change | What each outcome means |
+|---|---|---|
+| Question 3: do small errors add up? | Fresh noise added at each late step and removed again by the next step (the stochastic sampler of Karras et al., EDM, 2022), and restarts that jump back up in noise and descend again (Xu et al., Restart Sampling, NeurIPS 2023). Both are known to wash out error carried in the state | The fake look fades: it was carried in the state. It stays: the composed guess itself is biased at those steps, and only changing the guess (D2, D3) can help |
+| Question 2: is the second application a crude repeat of something principled? | One application everywhere, plus corrector steps at the same noise level. A corrector step re-runs the experts at the moved picture, which is what the review wrongly assumed the second application does | Contact returns without the colour damage: the second application was standing in for a corrector. Contact does not return: it does something a corrector does not |
+| Question 4: when is a property fixed? | D6's forks are single restarts. A stochastic sampler makes the same read at every step at once | Already covered by D6 |
+| Numerical error | 16, 64 and 128 steps | EXP-B-06 |
+
+### D8: fresh noise late, and a corrector in place of the second application
+
+**Question.** Does the late fake look survive a sampler that washes out carried error, and can corrector steps give
+contact without the second application?
+
+**The comparison.** Reference: P1-cz, read in the same run. Each arm changes the sampler only.
+
+| Arm | Change |
+|---|---|
+| 1 | Fresh noise at steps 16 to 31, raising the noise level by 10 percent before each step |
+| 2 | The same at 30 percent |
+| 3 | One restart: from step 25 back up to the noise level of step 21 (0.4), then down again |
+| 4 | Three such restarts |
+| 5 | One application at every step, plus 2 corrector steps per noise level on steps 0 to 15, step size 0.05 of the noise variance (the toy's value) |
+| 6 | Arm 5 with step size 0.01 |
+
+Restarts sit after step 18 so the remove edit is not triggered twice. Arms 5 and 6 are also compared with one
+application and no corrector, taken from D4's base A.
+
+**Identity.** Noise 0, zero restarts and zero corrector steps each reproduce P1-cz's 384 rows byte for byte.
+
+**Screen, 384 cases, the bar of D2.** An arm passes if its KID is at least 20 percent below the reference's with 95
+percent intervals apart, ghosts at most 0.02, counts (learned counter) not more than 10 below. Pixel contact is
+reported. **For Question 3, fixed now:** "carried in the state" if arm 2 or arm 4 passes; "in the guess" if neither
+lowers KID by 10 percent. **For Question 2:** "a corrector can replace it" if arm 5 or 6 has pixel contact at least 341
+and body brightness within 0.02 of real pictures; "it cannot" if contact is below 320 in both.
+
+**Prediction.** In the guess: arms 1 to 4 lower KID by under 10 percent, because P1-ck showed the damage follows the
+late second application step by step. Arms 5 and 6 do not reach 341; the early CLEVR read lost contact under the
+corrector. A pass on either question would be a surprise and would change the method: a restart costs under 20 percent
+more calls, while a corrector step costs three expert calls.
+
+**Cost.** Six arms on the 384. Arms 1 to 3 cost one pass each, arm 4 about 1.6, arms 5 and 6 about 1.9 each:
+about 8.4 passes at 0.23 GPU-hours, 1.9 GPU-hours.
+
+**Studies.** Late stage for arms 1 to 4, early and middle for arms 5 and 6; the sampler, and training against sampling.
+Run kind: tries a new idea (group 2).
+
+**What it does not cover.** A corrector that samples the product of the experts exactly is not a goal: on CLEVR the
+exact product can move away from the joint scenes (MATH-17). Here the corrector runs on the composed guess with the
+learned correction in it.
+
+This design is proposed, not approved.
