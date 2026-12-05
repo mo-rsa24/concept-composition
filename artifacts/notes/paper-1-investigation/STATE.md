@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-05: P1-dk (autoguidance on steps 23 to 31 under P1-cz) passes its screen: KID 647 to 298 with counts and contact kept; blind round P1-dm registered.
+
 - 2026-12-05: D2 blind: late weight 0 inconclusive (counts 512, contact 534 against a 538 pass line); reported as a trade (real colour, KID 441 against 647); P1-cz stays.
 
 - 2026-12-05: D9 passes blind: best of 4 picked on counts and contact together, contact 576 to 622 of 626, counts 592; the best version uses this pick.

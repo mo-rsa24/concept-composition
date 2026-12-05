@@ -2435,8 +2435,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-05T07:14:55+00:00",
-      "note": "P1-dj fails (KID 288, counts -22, ghosts 0.039) but moved towards the bar; revision 2 P1-dk: guidance on steps 23 to 31"
+      "updated": "2026-12-05T07:40:40+00:00",
+      "note": "P1-dk (autoguidance on steps 23 to 31) passes the screen: KID 647 to 298, counts 322 vs 323, contact 338 vs 346, ghosts 0.013; blind round P1-dm next"
     },
     {
       "id": "QI20",
@@ -2575,6 +2575,19 @@
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-05T07:10:27+00:00"
+    },
+    {
+      "id": "QI30",
+      "label": "QI30 P1-dm: late autoguidance (P1-dk) blind on the 626 against P1-cz",
+      "owner": "s18",
+      "proof": "blind read on the 626",
+      "needs": [
+        "QI19"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-05T07:40:40+00:00"
     }
   ],
   "blocks": [
@@ -3167,7 +3180,8 @@
         "QI26",
         "QI27",
         "QI28",
-        "QI29"
+        "QI29",
+        "QI30"
       ],
       "joiner": "~~~"
     }
