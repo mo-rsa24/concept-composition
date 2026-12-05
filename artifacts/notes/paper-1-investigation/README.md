@@ -27,6 +27,7 @@ Higher counts on CLEVR matter less than the mechanism, generalisation and joint-
 | `04-history-reconciliation.jsonl`, `04-history-reconciliation.md` | every Paper 1 experiment already run, running or queued, with its mechanism and outcome | history reconciler |
 | `05-master-experiment-register.jsonl`, `05-master-experiment-register.md` | every registered experiment with its question, controls, predictions and thresholds | supervisor |
 | `06-confound-matrix.md` | each confound: removed, controlled, quantified or a stated limitation | supervisor, with the adversarial review |
+| `dynamics-and-shortcomings-summary.md` | executive summary of Paper 1's shortcomings by sampling stage and by component, every CT and QI experiment in plain words, literature and textbooks to ground it; written to be discussed outside the repo | supervisor |
 | `07-dependency-map.mmd`, `.png` | which experiment waits on which | supervisor |
 | `08-progress-map.png` | the visual state of every workstream | supervisor |
 | `09-results-evidence.jsonl` | each result with the file that proves it | supervisor |
