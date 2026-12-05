@@ -53,8 +53,16 @@ the late steps only'; bar unchanged from P1-di): --guide-steps puts a step windo
   and network calls per picture = evaluations per picture (the sampler's own record, the figure P1-di's 564 and P1-cz's 352 use)
   x (5 + 3 x the counted share of evaluations in the window).
 
+P1-dk (supervisor page, 2026-12-05 07:14 UTC, entry 'P1-dj (autoguidance on steps 16 to 31) FAILS ... revision 2, P1-dk,
+registered'; bar unchanged): P1-dj with one change, the window.
+  --guide-steps 23-31   the guided guess is used only by evaluations whose sampler step is 23 to 31, by P1-dj's step rule above;
+                        every evaluation at steps 0 to 22 uses the expert's own guess d. By that rule the step-14 repair's look-ahead
+                        is unguided at 18 and guided at 23 and 28, and the step-18 removal's look-ahead is unguided at 22 and guided
+                        at 25 and 28 (paper1_layout_repair.preview_steps over 32 steps with 4 preview steps).
+  16-31 and none are unchanged; the identity is none, as for P1-dj (launch_p1dk.sh checks it again from this commit).
+
 Subcommands:
-  --placement {a,b} --guide-weight W [--guide-steps {16-31,none}] --late-weight 0.5 sample <paper1_look_undo.py sample flags>
+  --placement {a,b} --guide-weight W [--guide-steps {16-31,23-31,none}] --late-weight 0.5 sample <paper1_look_undo.py sample flags>
   choose --run <run> --learned-read <count-read.json> --grid-root <folder> --p1cz <P1-cz on the same 33 cases>
       the registered rule on the 33 check cases (see cmd_choose); writes <run>/choice.json
 
@@ -83,7 +91,8 @@ WEIGHTS = (1.0, 1.5, 2.0)                 # 1 is the identity; 1.5 and 2 the reg
 PLACEMENTS = ("a", "b")
 CALLS_PER_EVALUATION = 8                  # 3 experts + 3 guides + 2 applications of the correction
 P1CZ_CALLS_PER_EVALUATION = 5
-GUIDE_STEP_WINDOWS = {"16-31": range(16, 32), "none": range(0)}   # P1-dj's window and its identity (the empty window)
+GUIDE_STEP_WINDOWS = {"16-31": range(16, 32), "none": range(0),   # P1-dj's window and its identity (the empty window)
+                      "23-31": range(23, 32)}                      # P1-dk's window (P1-dj's step rule)
 GUIDE_STEP = {"step": None, "pictures": 0, "pictures_in_window": 0}   # set by the step wrapper for each denoiser evaluation
 CHECK_CASES = 33
 CONTACT_SLACK = 10                        # F-05's eligibility: contact at most this many below the unguided default's
@@ -93,7 +102,7 @@ RULE = ("F-05's rule (exp_f05_rival_tuning.py cmd_read) on the 33 check cases: a
         "If no setting of a placement is eligible, the rule is applied to both and the file says so. Step 1: w from {1.5, 2} per "
         "placement. Step 2: the placement, by the same rule between the two placements at their chosen w; a tie on everything goes to "
         "placement a (EDM2's own form, every guess guided).")
-USAGE = ("usage: paper1_autoguide_look_undo.py --placement {a,b} --guide-weight {1,1.5,2} [--guide-steps {16-31,none}] "
+USAGE = ("usage: paper1_autoguide_look_undo.py --placement {a,b} --guide-weight {1,1.5,2} [--guide-steps {16-31,23-31,none}] "
          "--late-weight 0.5 sample "
          "--mode b442-look-undo-both <paper1_look_undo.py sample flags>\n"
          "       paper1_autoguide_look_undo.py choose --run <run> --learned-read <json> --grid-root <folder> --p1cz <folder>")
@@ -178,6 +187,7 @@ def sha(path):
 def cmd_sample(placement, w, rest, steps=None):
     """rest: --late-weight 0.5 sample ... (paper1_halved_look_undo.py's own arguments). steps: P1-dj's --guide-steps (None: P1-di)."""
     window = None if steps is None else GUIDE_STEP_WINDOWS[steps]
+    lo = 16 if window is None or not len(window) else window.start   # the summary's step-rule wording; none keeps P1-dj's text
     for p in GUIDES.values():
         if not p.is_file():
             raise SystemExit(f"no guide at {p}; train it with p1di_guide.sbatch first")
@@ -226,7 +236,7 @@ def cmd_sample(placement, w, rest, steps=None):
             "guide_steps": steps, "window": [window.start, window.stop - 1] if len(window) else [],
             "step_rule": "the step of an evaluation is the sampler step the denoiser is called with (both Heun evaluations of step i "
                          "carry i; a repair's re-evaluation carries its step); a look-ahead is guided by the step each of its "
-                         "evaluations is made at, so one starting before step 16 is guided on its evaluations at 16 or later",
+                         f"evaluations is made at, so one starting before step {lo} is guided on its evaluations at {lo} or later",
             "wrapper": "paper1_autoguide_look_undo.py --guide-steps (P1-dj) around paper1_halved_look_undo.py --late-weight 0.5 (P1-cz)"})
         s.update({
             "pictures": pictures,
@@ -318,7 +328,7 @@ def main(argv=None):
     if len(argv) >= 6 and argv[4] == "--guide-steps":
         steps, argv = argv[5], argv[:4] + argv[6:]
         if steps not in GUIDE_STEP_WINDOWS:
-            raise SystemExit(f"--guide-steps is 16-31 (P1-dj) or none (its identity); got {steps}")
+            raise SystemExit(f"--guide-steps is 16-31 (P1-dj), 23-31 (P1-dk) or none (their identity); got {steps}")
         if argv[1] != "a":
             raise SystemExit("P1-dj's step window is registered for placement a only")
     if len(argv) < 6 or argv[0] != "--placement" or argv[2] != "--guide-weight" or argv[4] != "--late-weight":
