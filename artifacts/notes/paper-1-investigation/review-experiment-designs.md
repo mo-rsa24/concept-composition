@@ -781,3 +781,92 @@ below the reference's, body colour at real pictures' level. A pass is likely (0.
 
 **Studies.** Late stage and selection together; the sampler. Run kind: tests a claim (the method's best version with
 the colour fixed).
+
+## 2026-12-05 12:50 UTC: the owner approves two designs on top of D10's first part
+
+D10's first part passed its blind round: four tries at late weight 0, picked on counts and contact, read counts right
+593, strict contact 611 and KID 402 on the 626 evaluation cases. Against the owner's target (counts and contact each 600
+to 610, colour fixed, metal improved) counts are 7 short and metal is unread. The two designs below each change one
+thing against that passed version and are read against it separately. If both pass, combining them is a new design.
+
+### D10, second part: retry steps 16 to 21 when the half-finished picture fails the check
+
+**Why.** D6 read that object positions, counts and contact are still open at step 16 and fixed by step 21, and that a
+fork with fresh noise before step 21 behaves like a fresh try. A retry of those 5 steps costs about a sixth of a full
+32-step try, so the method can afford more chances on exactly the cases that fail.
+
+**Question.** Does retrying steps 16 to 21 on the cases that fail a check at step 21 lift counts right to 600 or more
+without losing contact or picture quality, at no more network calls than four full tries?
+
+**What is run.** The late-weight-0 sampler, one run per case. At step 21 the sampler's clean-picture estimate is read
+by the learned counter and the pixel contact rule. When the count is (k, k) and contact holds, the run finishes steps
+21 to 31. Otherwise fresh noise is added to the step-21 picture to bring it back to step 16's noise level and steps 16
+to 21 are run again (the removal with look-ahead at step 18 included), up to 8 retries. When no retry passes, the first
+attempt that had the count right is finished, else the first attempt. The repair stays at step 14.
+
+**Stage 1, the check itself, decided on automatic reads before any retry.** One try on the 626 with the step-21
+estimate saved. **Go:** the step-21 check agrees with the same two reads on the finished picture on at least 564 of the
+626 cases (90 percent), and it flags at least 70 percent of the finished pictures that fail. **Stop:** anything less;
+the result is then that a check at step 21 does not predict the finished picture, and no retry is run. Then, on 96
+cases, the share of failing cases a single retry turns into passing ones is read and reported, deciding nothing.
+
+**The comparison.** The retry method against D10's first part (best of 4 full tries). Two things differ, the number of
+chances and where a new chance starts, so each side is read on its own and the calls per picture are reported beside
+both.
+
+**Identity.** With retries set to 0 the first 32 cases of each count equal D10's try 0 byte for byte.
+
+**Blind round, 626 cases, strict contact rule, both sets on one sheet.** **Pass:** counts right at least 600 and at
+least 5 above the reference's on the same sheet, contact at least 600, KID not more than 10 percent above the
+reference's, and mean network calls per picture not above the reference's. **Fail:** counts more than 5 below the
+reference's, or contact below 590. **Null:** counts within 4 of the reference's with contact at least 590: retries buy
+what four tries already buy. Anything else is inconclusive and reported as a trade.
+
+**Prediction.** Stage 1 goes. Counts right 596 to 606, contact 605 to 615, calls per picture about half the
+reference's. A pass has a 0.4 chance. A surprise would be counts below 590, which would mean noise added to a step-21
+picture keeps its wrong layout, unlike D6's forks.
+
+**Not run here.** Moving the repair from step 14 to step 21, and retrying from the saved step-16 state in place of
+re-noising step 21's picture. Each is its own comparison.
+
+**Cost.** Stage 1 about 0.4 GPU-hours, the full run about 0.6, one blind round of 16 reviewer lists.
+
+**Studies.** Middle stage, where layout is fixed; the sampler. Run kind: tries a new idea (group 2). Sources: Xu et
+al., Restart sampling (2023); Ma et al., inference-time search (2025), both to be checked before the paper cites them.
+
+### D12: late autoguidance inside the four-try pick at late weight 0
+
+**Why.** In one try under P1-cz, autoguidance at weight 1.5 on steps 23 to 31 cut KID on the 626 from 695 to 341 and
+cost 12 counts and 7 contacts, which failed its bar by 2 counts (P1-dm). That question, whether autoguidance is free in
+one try, is closed. This asks a different one under its own bar: whether the pick over four tries absorbs that cost.
+Part of that KID gain may have been autoguidance undoing the damage of the late second application, which late weight 0
+already removes, so the gain here is not known.
+
+**Question.** With autoguidance added on steps 23 to 31, do four tries at late weight 0 picked on counts and contact
+keep counts and contact and lower KID?
+
+**What is run.** D10's first part with P1-dk's autoguidance, settings unchanged (weight 1.5, steps 23 to 31), on the
+626 cases, four tries with the same seeds, then `paper1_d9_pick.py pick`, rule and code unchanged.
+
+**The comparison.** The picked set here against D10's first part's picked set. Only autoguidance differs.
+
+**Identity.** With the autoguidance weight at 1 (off) the first 32 cases of each count equal D10's try 0 byte for byte.
+
+**Blind round, 626 cases, strict contact rule, both sets on one sheet.** **Pass:** counts right not more than 5 below
+the reference's, contact at least 600 and not more than 8 below the reference's, and KID at least 25 percent below the
+reference's with 95 percent intervals apart. **Fail:** counts more than 10 below, or contact below 595. **Null on
+quality:** KID less than 10 percent below. Anything else is inconclusive and reported as a trade.
+
+**Also read, deciding nothing.** Per picture, the reviewers answer whether any object looks like shiny metal; the share
+is set beside the same answer on 626 real scenes. This is the first read of the owner's metal target and has no bar
+because the question has not been checked against scenes whose materials are known. Body saturation and brightness
+against real pictures; best of 1, 2 and 3 by the automatic reads.
+
+**Prediction.** Counts right 586 to 594, contact 603 to 612, KID 250 to 320 against 402 (20 to 38 percent below). A
+pass has a 0.45 chance. A surprise would be no fall in KID, which would mean the earlier gain was repair of the late
+second application's damage and nothing more.
+
+**Cost.** Four tries on the 626 at about 0.37 GPU-hours each, 1.5 GPU-hours; one blind round of 16 reviewer lists.
+
+**Studies.** Late stage and selection together; the sampler. Run kind: tests a claim. Source: Karras et al.,
+autoguidance (2024), to be checked before the paper cites it.
