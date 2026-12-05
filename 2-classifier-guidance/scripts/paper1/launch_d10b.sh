@@ -14,6 +14,9 @@
 #                                  paper1-d10b-retry-626/rows-c<k>)
 #   bash launch_d10b.sh oneretry   only when stage1.json says go: one batch job, the single-retry read (--retries 1, first 32 per
 #                                  count, paper1-d10b-one-retry/rows, then its read into paper1-d10b-one-retry/read)
+#   bash launch_d10b.sh quality    one batch job: paper1_d10b_blind.py quality (KID, side reads, calls per picture on both sets)
+#   bash launch_d10b.sh sheet      CPU here: items, build, lists (the leak check), then a check that calls/ holds no CSV
+# Reader, committed before any call: python paper1_d10b_blind.py read --run paper1-d10b-blind-626
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WT=$(cd "$HERE/../../.." && pwd)
@@ -30,9 +33,12 @@ S1=paper1-d10b-stage1
 SM=paper1-d10b-smoke
 OR=paper1-d10b-one-retry
 FR=paper1-d10b-retry-626
+Q=paper1-d10b-quality
+BR=paper1-d10b-blind-626
+B=paper1_d10b_blind.py
 D2=$P/paper1-d2-late-weight-626
 OUTF=$P/launch/d10b.submitted.txt
-STAGE=${1:?stage1, read1, smoke, retry or oneretry}
+STAGE=${1:?stage1, read1, smoke, retry, oneretry, quality or sheet}
 
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no -- 2-classifier-guidance/scripts/paper1)" ] \
   || { echo "ABORT: uncommitted changes in $WT; jobs must run committed code"; exit 3; }
@@ -87,6 +93,25 @@ retry|oneretry)
     done
   fi
   ;;
+quality)
+  for k in 1 2 3; do [ -e $P/$FR/rows-c$k/d10b-retry.json ] || { echo "ABORT: count $k: the full run has not finished"; exit 3; }; done
+  [ ! -e $P/$Q/d10b-quality.json ] || { echo "ABORT: $P/$Q/d10b-quality.json exists; never overwrite"; exit 3; }
+  job=$(sbatch --parsable $BATCH --time=01:30:00 --job-name=$Q $S $Q $B quality --run $Q)
+  log "D10b quality (KID, side reads, calls per picture on both sets) from $(git -C "$WT" rev-parse --short HEAD): $job ($Q)"
+  ;;
+sheet)
+  [ -e $P/$Q/d10b-quality.json ] || { echo "ABORT: no quality read yet"; exit 3; }
+  [ ! -e $P/$BR ] || { echo "ABORT: $P/$BR exists; never overwrite"; exit 3; }
+  log "D10b blind sheet (CPU, $(hostname -s)) from $(git -C "$WT" rev-parse --short HEAD)"
+  cd "$WT"
+  export CUDA_VISIBLE_DEVICES=""
+  $PY $HERE/$B items --run $BR
+  $PY $HERE/$B build --run $BR
+  $PY $HERE/$B lists --run $BR
+  csv=$(find $P/$BR/calls -name '*.csv' | wc -l)
+  [ "$csv" = 0 ] || { echo "ABORT: $csv CSV files in $P/$BR/calls before any reviewer ran"; exit 3; }
+  log "D10b blind sheet built ($BR; no CSV in calls/)"
+  ;;
 *)
-  echo "usage: bash launch_d10b.sh stage1 | read1 | smoke | retry | oneretry"; exit 2 ;;
+  echo "usage: bash launch_d10b.sh stage1 | read1 | smoke | retry | oneretry | quality | sheet"; exit 2 ;;
 esac
