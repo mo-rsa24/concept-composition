@@ -296,6 +296,11 @@ step; add the second application at one step only. Base B: P1-ct's two applicati
 one step only. Steps 0, 5, 10, 14, 16, 18, 19, 21, 25, 29, 31. Repair on, as in the method, with the repair's edits
 logged so a changed edit is not mistaken for a changed correction.
 
+A third family separates one harmful step from many small ones: base A with the second application switched on for
+steps 16 to k, for k = 18, 21, 25 and 31. If body brightness rises in proportion to the number of late steps, the damage
+is a small bias added at every step. If most of it arrives between two neighbouring values of k, one stretch of steps
+makes it.
+
 **Reads.** Per step: the number of the 96 pictures whose contact (pixel rule), counts (learned counter), ghost flag and
 body saturation and brightness differ from the base's.
 
@@ -306,7 +311,7 @@ would be one step (most likely 10 to 14) that alone moves contact in 8 or more p
 **Decision use.** If contact is spread over steps 0 to 15 and colour over 16 to 25, the method's schedule is confirmed
 and D2 is the remaining lever. If a late step carries contact, D2's sweep gets a second switch point.
 
-**Cost.** 22 arms and 2 bases on 96 pictures at 2.1 seconds: 1.4 GPU-hours.
+**Cost.** 26 arms and 2 bases on 96 pictures at 2.1 seconds: 1.6 GPU-hours.
 
 **Studies.** All three stages; the correction, and training against sampling through base A. Run kind: measurement
 feeding a figure. Source: Li and Chen, Critical Windows (ICML 2024).
@@ -362,3 +367,130 @@ first slice of EXP-G-05.
 
 The bars, predictions and identity checks of D1, D2 and D5 are the ones written in their sections above, and are fixed
 from this entry on.
+
+## 2026-12-05 05:25 UTC: the review's Questions 3, 4 and 5, item by item
+
+The owner asked about three of the review's discussion questions. Each of their experiments is listed with the E row it
+became in the review's own programme, its verdict, and what it would take. Two checks made for this section change a
+verdict.
+
+**Check 1: the classifier curve the review reads is not built from sampler states.** P1-cj's first classifier was
+trained on the sampler's own saved states and memorised its 921 training seeds (held-out balanced accuracy 0.50). By a
+rule written before training it was replaced. The curve in the summary (about 0.6 up to step 16, 0.83 at step 19, 0.96
+at step 21) comes from the replacement, whose generated example for step i is a later state of the same trajectory
+(noise level at most half of step i's) topped up with fresh noise (`paper1_methodc_push.py`, option
+`--fake-source renoised`; `paper1-p1cj-cls-renoised/train.json`). A second replacement, built from finished pictures
+with fresh noise (`--fake-source final`, saved at `paper1-p1cj-cls-final/`), scored 0.598 over steps 4 to 24. So the
+review's "missing control" (re-noise finished pictures) is close to what was already trained, and its worry is right
+in a stronger form than it stated: the existing curve cannot date when the damage forms, because it never looked at a
+true sampler state at the early steps.
+
+**Check 2: the longer-training control has two saved checkpoints.** `paper1-p1cb-control/` holds `interaction.pt`
+(lowest validation loss) and `interaction-final.pt`. On the 384 under B442's sampler it reads counts 272, contact 335
+(B442: 275 and 356), a colour with too many objects 52 against 80, too few 56 against 19.
+
+### Question 3: is the late fake look caused by small errors adding up?
+
+| Review item | What it asks | Verdict | What the project has, and what is left |
+|---|---|---|---|
+| 4.1 Re-noise finished pictures (E13) | Does the classifier's late jump date the damage, or only the moment noise stops hiding it? | already done in part | Check 1. Left: the per-step curve of the saved `final` classifier beside the `renoised` one, a read of two saved networks on saved states, under 0.1 GPU-hours. The causal answer does not need a classifier: P1-ck switched the late second application off and the finished pictures went from 0.9975 to 0.580 |
+| 4.2 The linearised error equation | Final error is each step's error carried forward by the later steps | holds as framing | Nothing to run. D4 measures the carried-forward effect directly |
+| 4.3 Branch at one step (E14), and ACC-01 | Change one second application and follow the picture to the end | holds | Design D4, drafted above, not yet kept |
+| 4.4 ACC-02: second application over growing windows | Bias at every step, or one harmful stretch? | holds | Added to D4 as its third family (steps 16 to k) |
+| 4.4 ACC-03: inject a small error and watch it grow (E15) | Do later steps amplify or damp a deviation? | holds, covered | Design D6 below is the same experiment with noise as the injected error, read per property |
+| 4.4 ACC-04: 16, 64, 128 solver steps (E16) | Is it the size of the solver's steps? | already registered | EXP-B-06, 3 GPU-hours. The review's two conditions are right and should be added to that row: the schedule in noise units, and the repair switched off for the convergence read |
+| 4.5 A loss on the picture several steps later (E31) | Train for the consequence of a guess, by differentiating through 2 to 4 steps | defer | P1-bz uses such states without the gradient and reads in about three days. A teacher from the joint model would spend the data the paper claims to save, so it can only be a diagnostic |
+
+### Question 4: what is decided early and what late?
+
+| Review item | What it asks | Verdict | What the project has, and what is left |
+|---|---|---|---|
+| Decision time, observability time, refinement time | Three different clocks for one property | holds | The project has only the third (when a property reads correctly on the guess). D6 measures the first |
+| 5.1 A: restart a trajectory at step k with fresh noise | When does each property stop changing? | holds, new | Design D6 below |
+| 5.1 B: renders that differ in one scene variable, noised alike (E05) | At which noise level can the two be told apart at all? | holds, low value | On the coloured-shape toy it is exact and CPU only. On CLEVR it needs new renders of matched pairs, and whether the renderer runs on this cluster is not written in `environment/`: an open question for the owner. It bounds what any method could decide at a step; it improves no number |
+| 5.2 Three corrections for layout, interaction and surface (E33) | A network per stage | defer | The review itself says to test with the current correction first. Only D6 and D4 can show the stages need different signals |
+| 5.3 Split the correction by spatial scale (E21) | Is the late damage broad colour, edges or fine detail? | holds | Step a of design D3, a free read on D1's cache |
+| 5.4 Autoguidance, three variants (E24) | Guide with a weaker version | one running, one opened by D5, one waits | Guiding each expert: P1-di, running. Guiding the correction with a weaker correction was blocked for want of a weaker checkpoint; D5's corrections trained on 100 and 500 scenes are weaker versions of the same network, so this variant becomes a sampling-only experiment once D5 finishes. Restricting guidance to a noise interval waits on P1-di's first read |
+
+### Question 5: does exposure bias predict the contact lost to extra training, and will rollout training fix it?
+
+The review's own answer to the first half is no, and the record agrees: exposure bias predicts worse behaviour on
+sampler states, not specifically objects moving apart. The measured change is specific (too many 80 to 52, too few 19 to
+56, contact down 21), which reads as the longer-trained correction removing more than it should.
+
+| Review item | What it asks | Verdict | What the project has, and what is left |
+|---|---|---|---|
+| 6.3 Six rival explanations for the contact loss | Exposure bias, overfitting, growing strength, averaging, strength mismatch, the centre head | holds in part | Two of the six are cheap to test with what is saved: growing strength and strength mismatch (design D7 below). Overfitting needs a held-out loss per noise level, which `paper1-p1cb-control/updates.jsonl` may already hold |
+| 6.4 Read every saved checkpoint (E17) | Loss, strength and contact against training updates | untestable for the method's correction, testable for the control | One checkpoint of the method's correction was kept. The control kept two (check 2); D7 uses them |
+| 6.5 A: exact-answer rollout training on a toy (E28) | Does training on visited states work when the target is exactly right? | defer | Only if P1-bz reads unclear |
+| 6.5 B: structured perturbations (E29) | Train to recover from ghosts, shifts, colour drift | defer | P1-bo (plain input perturbation) is finished and unjudged; its screen shows contact kept. Structured kinds follow its verdict |
+| 6.5 C: the joint model as teacher on sampler states | A target at any state | holds as a diagnostic only | Spends the joint data the claim is about. Not for the method |
+| 6.5 D: a second network for what the first leaves wrong (E32) | A dedicated second stage | wrong as stated | On noised real scenes the first correction already minimises that loss; the leftover exists only on sampler states. Becomes P1-bz with a second head |
+| 6.6 How to read P1-bz | Five outcomes and what each means | holds | P1-bz's bar is already fixed. The review's third row needs one extra number the launcher should save: the loss on rollout states before and after |
+
+### D6: when each property of the picture is fixed
+
+**Question.** At which sampler step do the counts, the positions, the contact and the surface look stop changing, for
+the composed method and for the joint model?
+
+**Why it exists.** Every stage claim in the paper so far is about when a property reads correctly on the guess. None
+says when it can still be changed, which is what decides where a fix can act: a count repair at step 14 is too late if
+counts are fixed by step 10, and a late colour fix is safe only if contact is fixed before it. This is the forward and
+backward experiment of Sclocchi et al. (PNAS 2025), with Li and Chen's critical windows (ICML 2024) as the reading.
+
+**What is run.** 96 screen cases (32 per count). For each fork step k in 5, 10, 14, 18, 21 and 25: take the state at
+step k, add fresh Gaussian noise that returns it to the noise level of step k minus 2, and finish the sampler from
+there. Four noise draws per case and step. The floor is four fully fresh samples per case (fork at step 0).
+
+**The comparison.** Row 1, P1-cz: only the fork step changes. Row 2, the default joint model under the same forks: the
+model differs, the forks are the same. Row 2 says whether composition decides later than a model trained on joint
+scenes.
+
+**Identity.** A fork with no added noise from the saved state at step k reproduces the reference picture exactly.
+
+**Reads.** Per fork step, the share of continuations whose property equals the reference picture's: red count, blue
+count (learned counter), contact (pixel rule), every object centre within 3 pixels, and median body brightness within
+0.02. The repair's edits are logged per continuation.
+
+**Rule, fixed now.** A property counts as fixed at the first fork step where agreement is at least 0.9 and stays there.
+
+**Prediction.** Counts are fixed by step 14, contact by step 18, body brightness not before step 25. The joint model
+fixes counts and contact one fork step earlier than P1-cz. A surprise would be contact fixed before counts, or
+brightness fixed by step 18, which would mean the late second application changes a surface that is already settled.
+
+**Cost.** 384 continuations per fork step, each a part of a trajectory: about 4.5 full passes of 384 pictures at 2.1
+seconds, 1.0 GPU-hours for P1-cz, about 0.3 for the joint model.
+
+**Studies.** All three stages; the sampler, and composition against the joint model. Run kind: measurement feeding the
+paper's dynamics figure.
+
+### D7: is the contact lost to longer training a matter of strength?
+
+**Question.** Does the longer-trained correction lose contact because it is stronger or weaker than the sampler's
+two-application rule was set for, so that a rescale brings contact back?
+
+**Why it exists.** It separates two of the review's six explanations from the other four at almost no cost. If a
+rescale restores contact, longer training is usable and the paper's training-length story changes. If it does not, the
+loss is in what was learned, and P1-bz is the right test.
+
+**Step a, a free read on D1's states.** The size of the first application for `paper1-p1cb-control/interaction.pt`
+against the method's correction, per noise level.
+
+**Step b, sampling on the 384 under B442's sampler.** The control's correction at strength 0.75, 1 (the existing
+rows, the reference) and 1.25. Only the strength changes.
+
+**Bar.** **Strength explains it:** some strength reaches contact at least 346 (B442's 356 minus 10) with counts at
+least 262. **Null:** contact at most 340 at every strength. Between the two is inconclusive.
+
+**Prediction.** Null. The base correction's contact was flat between strength 1 and 1.5 in the dial probe of 30
+November, so contact is not sensitive to strength in this range.
+
+**Cost.** Two new arms on the 384, about 0.5 GPU-hours.
+
+**Studies.** Training against sampling; the correction. Run kind: measurement.
+
+### What this section recommends
+
+D4 (with its third family) and D6 together answer Questions 3 and 4 for about 2.9 GPU-hours and give the paper its
+early, middle and late figure. D7 answers the testable part of Question 5 for 0.5. The training proposals in Question 5
+wait for P1-bz. None of these three designs is approved.
