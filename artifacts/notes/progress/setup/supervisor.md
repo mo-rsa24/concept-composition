@@ -1340,6 +1340,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-06 07:09 UTC (cluster clock), Paper 1, **D19 approved by the owner in the design session (commit eff75023) and started: D15's rule with each colour's centres drawn from that colour's single-colour renders' centre histogram, read blind against D15; bar fixed in its section (pass needs KID at least 20 percent below D15's with intervals apart, counts within 5, contact within 8, copying at most 0.10).** No joint data, so not owner-reserved. Order: D19 reads before D14's blind round; if D19 passes first, D14's four sets are sampled again with D19's layouts and read against D19, pass marks unchanged.
 
+2026-12-06 08:34 UTC (cluster clock), Paper 1, **the owner approved in the design session (commit 5c51dcfb) D16's frozen-encoder second experiment, D20 (a counter trained only on single-colour renders), D21 (how often same-colour objects touch or hide each other in the single-colour renders, CPU only) and D22 (a small network reading the experts' inner features against a same-size control, on D16's sheet), and the joint-data curve as the paper's main result in stages A to D.** Started now: D21, and D20's stage 1 (training and the 0.95 per-colour agreement check on the 3,273 held-out joint renders); D20's stage 2 waits for D14's 500-scene set. D16, its frozen-encoder experiment and D22 wait for D14's 500-scene read; they train on joint subsets, part of the owner-reserved minimum-joint-set work, so the supervisor asks the owner for a direct yes before they train. Stages B to D of the curve need their own registrations.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
