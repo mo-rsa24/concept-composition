@@ -1599,8 +1599,10 @@ the curve) is now read against a joint model given layouts at the same N.
 **Question.** At 500 and 1,000 joint scenes, does the best version beat a joint model given the same layouts, tries,
 pick and counter?
 
-**What is trained.** EXP-G-06's joint model and its layout fine-tune, repeated on D14's own subsets
-(`d0-n500` and `d0-n1000`), each with and without D14's augmentation (left-right flips and shifts of up to 3
+**What is trained.** For each of D14's own subsets (`d0-n500` and `d0-n1000`), a joint model trained from scratch on
+that subset by D5's recipe (D5's 500-scene joint model is reused where its recipe matches), then EXP-G-06's layout
+fine-tune on the same subset. The base is never EXP-G-06's starting model, which saw all 6,546 scenes and would carry
+them into the rival through its weights. Each is trained with and without D14's augmentation (left-right flips and shifts of up to 3
 pixels, with the augmentation given to the network and set to none at sampling), so each of D14's four sets has a
 rival trained on exactly the same scenes the same way. D14's checkpoint rule (lowest loss on the 300 validation
 scenes) is used for both sides, so the pair differs in one thing, the model; the G-04 revision's rules apply to the
@@ -1622,7 +1624,7 @@ lower copying and better KID at full data. If it is against or inconclusive at b
 composing separately trained models at all (the joint model needs joint scenes from the start), and the paper is
 rewritten around that, with the layout input credited as the source of contact.
 
-**Cost.** About 6 GPU-hours per training from G-06's measured run, four trainings, so about 24 GPU-hours, about 0.6
+**Cost.** About 70 GPU-hours for the four base trainings and their layout fine-tunes (the supervisor's estimate), about 0.6
 sampling hours per set, and one blind round shared with D14's sheet. Run kind: the fair rival for the data claim.
 
 ## 2026-12-06 12:56 UTC: D23's sealed seeds, replaced
