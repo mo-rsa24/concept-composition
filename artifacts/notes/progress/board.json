@@ -2858,8 +2858,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-06T21:39:36+00:00",
-      "note": "128 features found (0.902 variance); blind naming running; perturbation half done"
+      "updated": "2026-12-06T21:40:39+00:00",
+      "note": "blind names written (52 sure, 70 unsure, 6 none); truths and perturbation read next"
     }
   ],
   "blocks": [
