@@ -1,0 +1,75 @@
+{
+ "design": "D31",
+ "source": "/datasets/mmolefe/poe_repair_min/paper1/paper1-methodA-joint4-w192-u48k-twocount/pack",
+ "pack": "/datasets/mmolefe/poe_repair_min/paper1/paper1-d31-pack",
+ "pairs": [
+  [
+   1,
+   1
+  ],
+  [
+   2,
+   2
+  ],
+  [
+   1,
+   2
+  ],
+  [
+   1,
+   3
+  ],
+  [
+   2,
+   1
+  ],
+  [
+   2,
+   3
+  ],
+  [
+   3,
+   1
+  ],
+  [
+   3,
+   2
+  ]
+ ],
+ "held_out_pair": [
+  3,
+  3
+ ],
+ "scenes": 10643,
+ "per_pair": {
+  "1-1": 775,
+  "1-2": 1213,
+  "1-3": 1213,
+  "2-1": 1213,
+  "2-2": 2590,
+  "2-3": 1213,
+  "3-1": 1213,
+  "3-2": 1213,
+  "3-3": 0
+ },
+ "source_folders_left_out": [
+  "count-3"
+ ],
+ "source_left_out_scenes": {
+  "count-3": 3909
+ },
+ "paths_sha256": "2e4ad0324a8481b4d3098b43dd8f88219b2dc8406f89724f2407ed83b1f4e24b",
+ "files_sha256": "ae8d90b853f9077a24bcf7596b0fafa9e0542c2247934eff749682d8bdd1c259",
+ "paths_sha256_rule": "SHA-256 of the sorted relative paths, each followed by a newline",
+ "files_sha256_rule": "SHA-256 of the sorted lines '<relative path> <SHA-256 of the file's bytes>', each followed by a newline",
+ "first_paths": [
+  "count-1-2/720010.png",
+  "count-1-2/720013.png",
+  "count-1-2/720014.png"
+ ],
+ "last_paths": [
+  "count-3-2/921750.png",
+  "count-3-2/921751.png",
+  "count-3-2/921752.png"
+ ]
+}
