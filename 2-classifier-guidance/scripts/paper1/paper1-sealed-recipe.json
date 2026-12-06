@@ -1,0 +1,290 @@
+{
+ "design": {
+  "d23": "review-experiment-designs.md, D23 (commit 30e73c11)",
+  "sealed_range": "review-experiment-designs.md, '2026-12-06 12:56 UTC: D23's sealed seeds, replaced' (commit d76f28ad)"
+ },
+ "sealed_seeds": "90000-90255",
+ "reserved_for_final_read": "91000-91255",
+ "nothing_else_may_sample": "90000-91999",
+ "checkpoints": {
+  "expert_red": {
+   "path": "/datasets/mmolefe/poe_repair_min/loop-6/m10/full/models/r-full/network-snapshot-0002000-0.100.pkl",
+   "sha256": "88d19c74c4cace862066f9f186a65689a6912c33073791795eb8509b68b9042d"
+  },
+  "expert_blue": {
+   "path": "/datasets/mmolefe/poe_repair_min/loop-6/m10/full/models/b-full/network-snapshot-0002000-0.100.pkl",
+   "sha256": "190ca33041b27f37a9d03e13cc5ba52cd2e6fdda0fd8a0d2a3c245004855fc60"
+  },
+  "expert_empty": {
+   "path": "/datasets/mmolefe/poe_repair_min/loop-6/m7/full/models/empty/network-snapshot-0002000-0.100.pkl",
+   "sha256": "5e7905efd3b723d79507dde0af9d5d63d959738a2e08ab234646101ece8fb272"
+  },
+  "guide_red": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1di-guide-red/network-snapshot-0000250-0.100.pkl",
+   "sha256": "456fa8be37a09be9618fa7cb729bcde217f937f3650ef8252ab1c0df8ad658ba"
+  },
+  "guide_blue": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1di-guide-blue/network-snapshot-0000250-0.100.pkl",
+   "sha256": "0feada94cf2d0aae90a6b8afa83fbe59da776dee001c1074dc09018c7f731959"
+  },
+  "guide_empty": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1di-guide-empty/network-snapshot-0000250-0.100.pkl",
+   "sha256": "7c1d25de1488630b69974864e023d66345acb34a2be9c183ae27588f5f33bd87"
+  },
+  "correction_with_layout_fine_tune": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-d11-layout/interaction-final.pt",
+   "sha256": "bfd5b00767a490c186388664e3c7f7d28779f485f26c0d89d0dacec953bdccb1"
+  },
+  "counter": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-p1ai-counter/counter.pt",
+   "sha256": "413e71d47aaede4adf674267662453f1f03e972a20690ceafce00b4599418935"
+  },
+  "mean_empty": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-first-lone-red/mean-empty.pt",
+   "sha256": "ea8d2b1c8b0a76ea3354914be357138066e99341f8fd6f61fb7ec0fd1fb7e5a4"
+  },
+  "centre_maps_for_training_layouts": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-pack-joint4-touching/centre-maps.pt",
+   "sha256": "135e8a18ed49fe6c6181d34ad6d77bd68a26c0f2e729c838388df851f1dd560d"
+  },
+  "held_out_names_for_training_layouts": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-methodA-joint4-w192-u48k-centre/train.json",
+   "sha256": "35a7efbc67787db6feba86cf23d604baf791dbb17936c10bc8584296b4daf0a9"
+  },
+  "d15_rule_constants": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-d15-layouts/constants.json",
+   "sha256": "d33ba10086985353b1c10839d61d22129e8fcd97fbea39547562dd9535207093"
+  },
+  "joint_model": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-joint-rival/edm2/network-snapshot-0001003-0.100.pkl",
+   "sha256": "22df9fb738cda94c6cecdc183088d0922389958182e0aabbbf3c067887ca57ca"
+  },
+  "joint_model_validation_json": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-joint-rival/validation.json",
+   "sha256": "21b4ae91a996942befb5270b47beeaeda5d11b1cf0b99b768f96c6c07cb83e92"
+  },
+  "split_626_and_centre_prior_check_seeds": {
+   "path": "/datasets/mmolefe/poe_repair_min/paper1/paper1-first-lone-red/split.json",
+   "sha256": "934474d41abec1f132d6beac12d397a37e6f1847ff0a7b01352ea9a02b7308c0"
+  }
+ },
+ "centre_prior_lone_pictures": {
+  "pictures": 768,
+  "sha256": "ec3b2e431f991ce87c8aabb297212a05b60d19e1347789875b97bec11a2860f0",
+  "rule": "SHA-256 over the bytes of paper1-first-lone-red then paper1-first-lone-blue count-<k>/<s>.png for k = 1, 2, 3 and the 626 split's check seeds (touching and apart) in seed order"
+ },
+ "code_sha256": {
+  "paper1_sample.py": "1d750575c6963fab2b22c850f8b584a51b7749ccf323caf3bb9e70a06947e651",
+  "paper1_best_sampler.py": "d7a196232fcafd9efa7255f75889b93b3ab091655d4ee148cf2c09eec3df6891",
+  "paper1_improved_sampler.py": "5919971379af4903b6de99f72e40bedd44f9c7ef83f8ce235cbf1e2e620de1c6",
+  "paper1_look_undo.py": "02bff10b01b7a68d3d1a136ab1018f20a93e50e0c15b2f605fa18eedb796fb9d",
+  "paper1_halved_look_undo.py": "eb9c85d4bbdcf05c33fe6af30ea5c277f214f8dff094c85eaae3bb2cca0edeea",
+  "paper1_autoguide_look_undo.py": "a424788de1d51cfdecce00cbcbf1a9baebbdd2a861499efd478ef7fb94026f0b",
+  "paper1_late_band.py": "28ef1f3eb980bb2f233ef039513d6676c426c689bc2e7d51d0a0cbe76cba8920",
+  "paper1_interaction.py": "3a47968546d1ac85490f12ad394264c62bef1ebdd19a5feab6bc15fbd9c20fb7",
+  "paper1_layout_repair.py": "f44918137b3a61c69fd6aa8667cd2bd365685461d3b42865af34872ad8db1d97",
+  "paper1_d11_layout.py": "0ee7c1d62907053a834c75bf8b7bd5f8e81dc5454f096d805018e8c715c4b05b",
+  "paper1_d13_layout_best.py": "af702210251d2b4458e1fee49fd566a900b153a0168942ecb513894ff70c50ee",
+  "paper1_d15_tries.py": "6b523632bf0d67129238093429e9a61020473c58be71b5391197377d34591c26",
+  "paper1_d15_rule.py": "e89a4c6eef442f0f73d7f31224d8106a24a423f3db961f3bb4cba7a34f42e83f",
+  "paper1_d9_pick.py": "e8cd81c28da811dd951cc2fd874d2b9cfdaf4ddb4a0a0069f15b107a13b635eb",
+  "paper1_count_read.py": "879524f40184cbe798bb64e399a5bc263a0c147288e07c531e9a9b40941e39c2",
+  "paper1_joint_model.py": "cf7414bb39c2decb62f58c3e28160eced379b57365e01b759e76d37529dd3891",
+  "paper1_d2_late_weight.py": "6d951a9811a98363b8d4a609f94045abb431c28bef99d25ddea6535f488d9957",
+  "investigation/exp_f04_matched_compute.py": "b294735756ba4033746f8e33817e849d7c045de683db922d25a8c60651c492e7",
+  "investigation/exp_f_common.py": "12d3ebd0f87a2b99b54d7566ee916b3d0c39fda7edd7cdb1e1d9e71e41ef15cc"
+ },
+ "settings": {
+  "sampler": {
+   "steps": 32,
+   "sigma_min": 0.002,
+   "sigma_max": 80.0,
+   "rho": 7.0,
+   "solver": "Heun, no added noise",
+   "starting_noise": "EDM2 StackedRandomGenerator, one generator per seed",
+   "batch": 128,
+   "batches": "128 per count in seed order (try 0 from the split, tries 1 to N-1 from --seeds s + 1,000,000 j)"
+  },
+  "recipes_common": {
+   "mode": "b442-look-undo-both",
+   "arm": "d13 (paper1_d13_layout_best.py)",
+   "late_weight": 0.0,
+   "late_steps": "16-31 (halved late pass at weight 0)",
+   "correction_applications": 2,
+   "autoguidance": {
+    "placement": "a",
+    "weight": 1.5,
+    "steps": "23-31"
+   },
+   "repair": "step 14, B442's planner, hold 8",
+   "removal": "step 18, removal with look-ahead (P1-ct)",
+   "halved_weights_widened_to": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0
+   ],
+   "tries": 4,
+   "pick": "paper1_d9_pick.py pick, D9's rule over 4 tries"
+  },
+  "paper_recipe": {
+   "layout_source": "rule",
+   "command": "paper1_d15_tries.py sample --source rule",
+   "layouts": "paper1_d15_rule.rule_layouts(k, try seeds); no joint scene at sampling",
+   "rule_constants": {
+    "REGION": [
+     [
+      13.388889,
+      25.027778
+     ],
+     [
+      23.790909,
+      3.6
+     ],
+     [
+      28.028571,
+      4.057143
+     ],
+     [
+      47.949367,
+      21.544304
+     ],
+     [
+      52.661765,
+      26.308824
+     ],
+     [
+      54.582278,
+      28.924051
+     ],
+     [
+      53.84,
+      30.28
+     ],
+     [
+      53.012195,
+      31.695122
+     ],
+     [
+      52.012346,
+      33.037037
+     ],
+     [
+      48.414634,
+      37.658537
+     ],
+     [
+      43.709091,
+      43.6
+     ],
+     [
+      33.473684,
+      56.22807
+     ],
+     [
+      31.205128,
+      59.0
+     ],
+     [
+      31.04878,
+      59.04878
+     ],
+     [
+      29.272727,
+      59.5
+     ],
+     [
+      27.613636,
+      59.568182
+     ],
+     [
+      25.989362,
+      58.904255
+     ],
+     [
+      18.5,
+      46.611111
+     ],
+     [
+      14.483871,
+      38.33871
+     ],
+     [
+      13.642857,
+      35.321429
+     ],
+     [
+      13.5625,
+      34.625
+     ]
+    ],
+    "MIN_SPACING": 3.715671,
+    "R_RED": 4.29674,
+    "R_BLUE": 4.370194,
+    "FACTOR": [
+     1.0,
+     1.15
+    ],
+    "BLOB": 1.5,
+    "POINT_TRIES": 1000,
+    "LAYOUT_TRIES": 1000,
+    "source_sha256": "e89a4c6eef442f0f73d7f31224d8106a24a423f3db961f3bb4cba7a34f42e83f"
+   }
+  },
+  "training_layout_recipe": {
+   "layout_source": "training",
+   "command": "paper1_d15_tries.py sample --source training",
+   "layouts": "paper1_d11_layout.layouts_for(k, try seeds): a training scene of count k (the 728 held-out scenes excluded) by a fixed shuffle (LAYOUT_SHUFFLE_SEED 11 + k), scene seed mod n"
+  },
+  "joint_five_tries": {
+   "command": "paper1_d23_sealed.py sample-joint (exp_f04_matched_compute.py tries, unchanged, its case list read from the sealed split)",
+   "network": "the default joint model, the validation's kept snapshot",
+   "label": "(k, k)",
+   "repair": "paper1_layout_repair.repaired_heun at step 14, hold 8",
+   "tries": 5,
+   "pick": "paper1_d9_pick.py pick, D9's rule over 5 tries (as D24)"
+  },
+  "pick_rule": {
+   "counter": "paper1-p1ai-counter/counter.pt, threshold 0.5, on the finished picture",
+   "contact": "paper1_sample.contact with the mean empty scene (a red pixel within 1 pixel of a blue pixel)",
+   "rule": "the first try whose learned count is (k, k) and whose pixel contact holds; the counts-only pick when none"
+  },
+  "try_seeds": "try j of case seed s is drawn from s + 1000000 j"
+ },
+ "cases": null,
+ "case_rule": {
+  "rule": "the 626's rule: paper1_sample.py lone --expert red and --expert blue (default checkpoints, batch 128) at every seed and count 1 to 3, then paper1_sample.py split with paper1-first-lone-red/mean-empty.pt; a seed is a case of count k when its two lone pictures are not apart (paper1_sample.apart: no blue foreground pixel within 1 pixel of a red one)",
+  "seeds": "90000-90255",
+  "counts": [
+   1,
+   2,
+   3
+  ],
+  "side": "touching",
+  "identity": "paper1-d23-sealed-cases/identity: the same rule on 20,000 to 20,255 must give the 626 split's touching lists exactly",
+  "split_file": "/datasets/mmolefe/poe_repair_min/paper1/paper1-d23-sealed-cases/split.json",
+  "split_set_name": "evaluation"
+ },
+ "pass_marks": {
+  "shares_on_the_626": {
+   "paper_recipe": {
+    "counts_right": 0.981,
+    "contact": 0.992
+   },
+   "training_layout_recipe": {
+    "counts_right": 0.986,
+    "contact": 0.982
+   }
+  },
+  "survives_max_fall_points": 3.0,
+  "measurable_selection_min_fall_points": 5.0
+ },
+ "seed_check": {
+  "range": "90000-91999",
+  "run_folders": "batch job 100864 (mscluster133): every summary.json up to four levels under /datasets/mmolefe/poe_repair_min/paper1 (582 files), every integer or seed range under a key path containing 'seed': 0 in range; every file named 090000 to 091999 (.png, .pt, .npy) up to four levels: 0",
+  "launch_logs": "/datasets/mmolefe/poe_repair_min/paper1/launch/*.txt: no seed in range",
+  "scripts": "git grep of every .py, .sh, .sbatch and .yaml on origin/exec/classifier-guidance-ladder (d76f28ad): no Paper 1 script names a seed in range. Outside Paper 1: 2-classifier-guidance/scripts/method_search/paper2_rows.py:161 seeds a CPU torch.Generator with 90_000 + 1_000 x pair + seed, and method_search/m9_rung2.py:191 uses box_seed 91_000 + 1_000 x pair + seed; both are Paper 2's SDXL generators (a different model and a CPU generator, not the EDM2 starting noise of a CLEVR case); the other matches are a training step in a comment and job numbers",
+  "supervisor_record": "artifacts/notes/progress/setup/supervisor.md: the range appears only in the entry that registers it"
+ }
+}
