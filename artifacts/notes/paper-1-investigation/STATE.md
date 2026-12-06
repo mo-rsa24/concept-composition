@@ -57,6 +57,8 @@ programme without a recorded reason.
   conclusions: built by the supervisor once the five records above land.
 
 ## Decisions
+- 2026-12-06: EXP-G-06 inconclusive by rule, claim does not hold: joint model with the same layout contact 624 vs D13 614 (paired p 0.0065), counts 612 vs 617, at 530 vs 1,681 calls; KID 219 vs 176 and copying 0.65 vs 0.40 favour D13. The layout carried D13's contact lead; the correction's case rests on low data.
+
 - 2026-12-06: D21: same-colour pretraining dropped (single-colour contact 0.23 against the 0.50 line; occlusion 0.12 against 0.68 in joint scenes).
 
 - 2026-12-06: owner's choice: the paper's final pictures use D19's layouts; D14 keeps D15's as registered.

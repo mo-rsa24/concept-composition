@@ -2645,11 +2645,11 @@
       "needs": [
         "QI33"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-06T11:59:16+00:00",
-      "note": "sampled; 12 blind reviewers calling; automatic reads: joint 620/625 vs D13 626/610 at a third of the calls"
+      "updated": "2026-12-06T12:03:49+00:00",
+      "note": "inconclusive, claim fails: joint+layout contact 624 vs D13 614, counts 612 vs 617, 530 vs 1,681 calls"
     },
     {
       "id": "QI35",
