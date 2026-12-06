@@ -1724,28 +1724,45 @@ kind: removes a joint-data part from the paper's recipe.
 
 ### D33: each expert weighted by place (region-wise weights, after Divide-and-Denoise)
 
-**Question.** With no correction and no joint scene, does giving each colour expert its weight by place, from the rule
-layout, draw better pictures than the hard region masks already built? Divide-and-Denoise (Gupta et al., ICML 2026,
-OpenReview 9voQUicsc2; read here only through the survey's summary) assigns experts adaptive, per-pixel weights at each
-step. If it works here, it is the curve's point at zero joint scenes.
+**Question.** With no correction and no joint scene, does letting each colour expert's region adapt during sampling,
+starting from the rule layout, draw better pictures than holding the same regions fixed? Divide-and-Denoise (Gupta,
+Barabanshchikova, Garg, Kaski and Jaakkola, ICML 2026, arXiv 2606.14756) reallocates every pixel among the experts at
+each step. If it works here, it is the curve's point at zero joint scenes. The rule as the paper states it, with page
+numbers, is in `/datasets/mmolefe/poe_repair_min/paper1/paper1-d33-rule/rule.md`.
 
-**Before building.** The paper itself is read and its weight rule written into this section as the rule to build; if
-the rule needs anything this system lacks, D33 is rewritten before any code.
+**What is taken from the paper, and what is substituted.** The composition is the region sampler's formula with soft
+weights, D_empty + Σ_i Q_i ⊙ (D_i − D_empty) for i in red and blue, with Q_red + Q_blue at most 1 at every pixel and the
+empty-scene expert taking the remainder (it stands where the paper's fictitious player stands). The update is the
+paper's Theorem 3.1, equation 4 (page 4): Q^t_ij ∝ exp(−⟨λ*, φ_ij⟩ + u_ij/β_t) · Q^{t+1}_ij, normalised over the three
+players at each pixel, with proportional fairness (each colour at least 1/2 of its total utility, Example 1), λ* from
+the dual of equation 5, and β_t = 0.01. Three substitutions, each stated in the write-up:
+- **Utilities from the empty-scene expert.** u_ij is the share of ||D_i − D_empty||² that sits at pixel j, in place of
+  the paper's same-model conditional minus unconditional score. The colour experts were trained with the count label
+  always present, so they have no unconditional output; the empty-scene expert is the shared unconditional the plain sum
+  already subtracts. The utilities are blurred with the paper's Gaussian of kernel 5 and clipped at their 99th
+  percentile before normalising (the paper does not state its clip value).
+- **The allocation starts from the layout.** Q at the first step is each colour's disks (the measured object radius
+  around D15's rule-layout centres) with a Gaussian edge of 1 pixel and a floor of 0.01 everywhere, in place of the
+  paper's uniform start. A floor is needed because the update multiplies, so a weight of exactly 0 could never grow.
+- **No guidance term.** γ = 0: the sampler is the deterministic 32-step Heun, so the paper's DDIM noise scale (to which
+  it ties γ) is 0 here, and Appendix A.3 (page 17) allows the term to be dropped.
 
 **The comparison.** Both with D15's rule layouts, one try, no pick, no repair, no removal, no correction, the same seeds:
-(a) the region sampler (each expert only inside its own mask, disks of the measured object radius around the layout's
-centres, the plain sum where masks overlap); (b) the same composition with per-pixel weights by Divide-and-Denoise's
-rule. Only the weighting differs. **Identity:** with all weights set to one, (b) reproduces the plain sum's pictures to
-within 1 grey level at seeds 0 to 7. **Read:** the 626, automatic, and a blind round of 150 cases (75 per side).
-**Better:** (b) ahead by more than 10 on counts right or contact, neither more than 5 behind. **No better:** within 10
-on both. **Worse:** (a) ahead by more than 10 on either. Reported beside it, deciding nothing: the paste of lone pictures
-on the same cases, the zero-joint-data line every method must beat.
+(a) the starting weights above held fixed for all 32 steps (a soft-edged region sampler built from the layout; the
+existing `region_denoiser` reads lone pictures' outlines and is not used); (b) the same starting weights updated at each
+step by the rule above. Only whether the weights adapt differs. **Identity:** with the utilities set to zero, (b)
+reproduces (a)'s pictures exactly at seeds 0 to 7; with every weight one and no floor, (a) reproduces the plain sum's
+pictures to within 1 grey level at seeds 0 to 7. **Read:** the 626, automatic, and a blind round of 150 cases (75 per
+side). **Better:** (b) ahead by more than 10 on counts right or contact, neither more than 5 behind. **No better:**
+within 10 on both. **Worse:** (a) ahead by more than 10 on either. Reported beside it, deciding nothing: the paste of
+lone pictures on the same cases, the zero-joint-data line every method must beat.
 
-**Prediction.** No better: hard masks already put each colour in its place, and the weights change only the borders,
-where contact is decided, by a few pixels. A surprise would be (b) above the paste on contact, since no
+**Prediction.** No better: the layout's regions already put each colour in its place, and adapting them moves only the
+borders, where contact is decided, by a few pixels. A surprise would be (b) above the paste on contact, since no
 correction-free composition here has reached it.
 
-**Cost.** Two one-try runs of 626, about 1 GPU-hour, one small blind round. Run kind: the zero-joint-data point.
+**Cost.** Two one-try runs of 626, about 1 GPU-hour (the update adds three small per-pixel solves per step, no network
+calls), one small blind round. Run kind: the zero-joint-data point.
 
 ### D34: tries pruned at step 14 (after Compositional Diffusion with Guided Search)
 
