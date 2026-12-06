@@ -57,6 +57,8 @@ programme without a recorded reason.
   conclusions: built by the supervisor once the five records above land.
 
 ## Decisions
+- 2026-12-06: D21: same-colour pretraining dropped (single-colour contact 0.23 against the 0.50 line; occlusion 0.12 against 0.68 in joint scenes).
+
 - 2026-12-06: owner's choice: the paper's final pictures use D19's layouts; D14 keeps D15's as registered.
 
 - 2026-12-06: D19 inconclusive, a trade: counts and contact kept (608, 613 vs D15's 609, 616), KID 246 vs 286 (14 percent, short of 20). D14 keeps D15's layouts.
