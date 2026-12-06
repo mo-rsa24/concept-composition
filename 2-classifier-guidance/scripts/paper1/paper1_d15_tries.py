@@ -160,7 +160,8 @@ D13_COPIED_ON_RECORD = 250
 SOURCE_NAMES = tuple(dict.fromkeys(
     d13.SOURCE_NAMES
     + ("paper1-d15-tries-626", "paper1-d15-pick", "paper1-d15-quality", "paper1-d15-copying", "paper1-d15-layouts",
-       "paper1-d15-smoke", "paper1-d13-tries-626", "paper1-d13-pick", "d13", "d15", "rule_layout", "training_layout")
+       "paper1-d15-smoke", "paper1-d13-tries-626", "paper1-d13-pick", "d13", "rule_layout", "training_layout")
+    # not "d15": the brief names the sheet folder paper1-d15-blind-626, as D13's names paper1-d13-blind-626 (D13 left "d13" out)
     + tuple(f"identity-c{k}" for k in COUNTS)
     + tuple(f"rule-try{j}-c{k}" for j in range(N_TRIES) for k in COUNTS)))
 BRIEF = da.BRIEF                # P1-da's brief word for word, as D10's and D13's sheets
