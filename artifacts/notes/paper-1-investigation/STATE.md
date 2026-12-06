@@ -57,6 +57,8 @@ programme without a recorded reason.
   conclusions: built by the supervisor once the five records above land.
 
 ## Decisions
+- 2026-12-06: D15 passes (counts 614 vs 619, contact 621 vs 613, copying 0.04 vs 0.40; KID 286 vs 176). Rule-made layouts replace training-scene layouts; D14 samples with them.
+
 
 - 2026-12-06: D13 passes blind: layout input inside the best version, counts 617, contact 615, KID 176; uses joint layouts at sampling time, so EXP-G-06 is the fair comparison.
 
