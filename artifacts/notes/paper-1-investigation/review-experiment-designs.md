@@ -1788,3 +1788,43 @@ method.
 
 **Order.** D31 first: it answers whether the paper's composition claim holds at all, and its trainings can run beside
 D30's. D32, D33 and D34 need no training and run on any free card.
+
+## 2026-12-06 19:30 UTC: D35, where and when the correction acts
+
+### D35: where and when the correction acts
+
+**Question.** At each step, is the correction spread over the picture or concentrated near the places where red meets
+blue? Finished pictures already show half the answer: on the plain sum, every object becomes a dark red-and-blue blend at
+one place (both experts, given the same starting noise, put their objects at the same places), while the best version
+draws separate red and blue objects elsewhere (sheet of seeds 20,001 to 20,004 at counts 1 to 3, plain sum from
+`paper1-first-row-plainsum` against D13's first try from `paper1-d13-tries-626`). So the correction must at some point
+decide which place belongs to which colour, a decision over the whole picture. What is not known is whether, after that,
+its work narrows to the seams. If it does, the interaction splits into two parts with different data needs: deciding
+places (given by the layout, which needs no joint scene) and drawing contact (local, and learnable from patches around
+contacts, of which a few hundred scenes hold a few thousand).
+
+**What is run.** D13's recipe, one try, on 96 touching cases of the 626 (the first 32 seeds of each count), recording at
+every one of the 32 steps the plain sum's guess, the corrected guess and their difference (the correction), and the
+correction network's last hidden layer. **Identity:** with recording on, the finished pictures equal D13's first try at
+seeds 0 to 7 exactly.
+
+**Three readings.**
+1. A sheet: the plain sum's guess, the corrected guess and the correction as a heat map, at steps 0, 8, 14, 22 and 31,
+   for 6 cases (2 per count), each beside its finished picture.
+2. One curve per step: the share of the correction's energy (its squared size summed over pixels) within d pixels of
+   the nearest red-blue contact in the finished picture (the pixel contact rule), for d from 1 to 10, beside the share of
+   picture area within d pixels (what a correction spread evenly would give).
+3. The hidden layer at pixels within 2 pixels of a contact and at pixels more than 8 away, projected with UMAP, coloured
+   by near or far and by step. Distances in the projection are not to scale; it shows grouping only.
+
+**Read, on reading 2, at d = 3.** **Local late:** at steps 22 to 31 the energy share at least 3 times the area share.
+**Global early:** at steps 0 to 8 at most 1.5 times the area share. Each is judged on its own; neither is a pass or fail
+of the method. **Both hold:** a correction that works only on the late steps, with a view capped at about 7 pixels and
+trained on patches around contacts, is designed next, and the layout carries the early steps. **Local late fails:**
+contact drawing is not a seam rule here, the patch idea is dropped, and the write-up says so.
+
+**Prediction.** Global early (about 1.0 to 1.3 times the area share at steps 0 to 8) and local late (about 4 to 8 times at
+steps 22 to 31), with the switch between steps 12 and 18, where counts settle and the step-14 repair acts.
+
+**Cost.** 96 cases at one try with recording, under 0.5 GPU-hours, and CPU for the readings. No training, no blind round.
+Run kind: tells the next design what to build.
