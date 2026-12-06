@@ -2083,11 +2083,11 @@
       "owner": "s18",
       "proof": "384 screen against Method A width 192 and the push's contact-band share, judged against the P1-cf bar",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Learned interaction term",
-      "updated": "2026-12-04T05:10:31+00:00",
-      "note": "cheaper variant; training on batch, parts 99837 to 99841 chained, started 05:10 UTC 4 December, about 43 hours to the patience stop; screen 99799 after it"
+      "updated": "2026-12-06T01:13:52+00:00",
+      "note": "passes: G1 (gradient of one learned scalar) matches Method A (counts 222 vs 223, contact 328 vs 332, purple +4); both put about 8x their share at the joins"
     },
     {
       "id": "QI7",

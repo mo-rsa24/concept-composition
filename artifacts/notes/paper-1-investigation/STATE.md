@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-06: P1-cf (CT10): the G1 head, a push that is the gradient of one learned scalar, matches Method A on counts and contact; supports writing the correction as a learned interaction energy.
+
 - 2026-12-05: P1-bz (rollout training) fails far below its control (counts 183 against 272, contact 205 against 335, too few 160) and closes; CT2 and CT3 closed.
 
 - 2026-12-05: D12 passes blind: late autoguidance inside the four-try pick at late weight 0, counts 601, contact 620 of 626, KID 240 (D10 402); this is the best version.
