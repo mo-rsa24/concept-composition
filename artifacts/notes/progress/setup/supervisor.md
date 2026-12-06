@@ -1396,6 +1396,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-06 18:34 UTC (cluster clock), Paper 1, **D33 rewritten by the design session (commit 5acc9b8e) and resumed under the owner's existing go.** The paper's update rule with three stated substitutions: utilities from D_i minus D_empty (the empty-scene expert as the shared unconditional), the allocation started from D15's layout disks (Gaussian edge 1 px, floor 0.01) instead of uniform, and a guidance weight of 0. Arm (a) holds those starting weights fixed, built from the layout; only whether the weights adapt differs. Identity: with utilities zero, (b) equals (a) exactly at seeds 0 to 7. Bars unchanged.
 
+2026-12-06 19:01 UTC (cluster clock), Paper 1, **the owner approved D35 in the design session (commit 0592079f): where and when the correction acts. Started now.** D13's recipe, one try, 96 touching cases of the 626 (first 32 seeds per count), recording at all 32 steps the plain sum's guess, the corrected guess, their difference and the correction's last hidden layer; readings and the two lines (local late: energy share within 3 px of contact at least 3 times the area share at steps 22 to 31; global early: at most 1.5 times at steps 0 to 8) as registered. Under 0.5 GPU-hours, no training, no blind round.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.

@@ -1,0 +1,91 @@
+Use deep research with web browsing. Read the papers themselves, not only their abstracts.
+
+Background
+I am a PhD student working on compositional text-to-image generation with Stable Diffusion XL (SDXL).
+Language models represent meaning well. Their attention layers carry context, word sense and concepts, and
+they count, relate and name things far better than text-to-image models do. Text-to-image models use similar
+parts (attention, a text encoder, a network trained on text and image pairs), yet they cannot reliably draw
+two different animals each clearly itself, the right number of things, or a stated relation between them.
+My question is whether a model could be trained to understand identity, counting, relation and occlusion as
+concepts, and what it would need. My hunch is that our lack of knowledge is the barrier, and I want it tested
+against the literature. My base is CO3 (arXiv 2509.25940, ICLR 2026), a training-free composition method. On
+top of it I train a small "dial": a rank-4 LoRA (a small set of extra weights) on sampling steps 6 to 16 of 50.
+Identity is the first dial, and binding, count and relation come later.
+
+Objectives
+1. Find the latest work (2024 to December 2026) on why text-to-image models fail at identity, counting,
+   relation and occlusion when language models do not, and say which causes the papers measured.
+2. Test three explanations against the evidence: (a) the training captions rarely state these things, so the
+   training signal is thin; (b) the text encoder loses which word belongs to which subject; (c) the image
+   network has no object-level representation to assign pixels to subjects.
+3. Find architectures or training schemes built so a model learns such concepts: object-centric or layout
+   models, a language model as planner or text encoder, region or slot attention, concept or token
+   supervision, and anything else the literature offers. Mark which were tested on SDXL or a comparable model.
+4. Say what such a model would need as supervision, and whether a judge exists that could tell close concepts
+   apart, since I have none for similar species.
+5. Rank at most three directions I could start within a month on one 24 GB GPU and recommend one, with a small
+   first experiment, its pass number, its fail number and its cost.
+
+What to read
+I attach four files. paper-2-story.md is the short history and its decisions. paper-2-executive-summary.md holds
+every experiment up to 1 December. paper-2-literature-review.md holds the 72 arXiv ids already reviewed.
+paper-2-record.md holds the newest results. Read all four to the end first. Then read two papers I have on file:
+LoRA-Composer (arXiv 2403.11627) and Test-Time Compositional Generalization via Concept Discovery (arXiv
+2605.07078). Search for newer work and for work these files miss.
+
+What is already known
+SDXL draws 66 of the first 74 species tested alone, so it knows identity when asked for one animal.
+CO3 draws two clear animals on 26 of 48 test pictures, and 31 of 48 when redrawn on another GPU.
+No dial has yet beaten CO3 in a blind judging. Blind judging is done by AI reviewer agents under a fixed rubric.
+No human check of them is recorded.
+No fast automatic judge agrees with the reviewers well enough. The best disagrees on 0.20 of pictures.
+A dial trained on a weak judge's score learned what the judge likes and did not help.
+A dial trained on preference pairs preferred the good picture on 16 of 16 pairs it trained on and about 9 to 10
+of 16 new pairs. With more pairs, held-out preference accuracy was 5 of 10 against a required 7 of 10.
+Pictures where each animal was drawn in its own region gave a clear plural on 8 of 8 tries, but every picture was
+damaged, and the species came from the prompt.
+Bounded Attention on CO3 drew 29 of 48 against CO3's 31. It removed hybrids and added extra animals.
+On a toy of coloured shapes, none of four dial kinds (identity, binding, count, relation) steered when trained
+alone.
+In my other paper, explicit object-level steps fixed counts: layout repair gave 405 of 626 right in blind counts
+and an object-centre head 401, against 354 for the learned correction, and the two together gave 442. Reweighting
+and nudging did not fix counts.
+Identity is mostly settled by about step 10 of 50.
+The Concept Discovery paper (2605.07078) distils a product of experts into a LoRA, on ColorMNIST and CelebA, not
+SDXL. LoRA-Composer (2403.11627) joins several customised LoRAs with layout boxes and attention limits and needs
+a layout.
+
+When something is missing
+If you cannot open an attached file, ask me to paste it, and wait.
+If you cannot open a paper, say so and mark every claim about it as from the abstract or unread.
+If a method has no public code or no result on SDXL, say so and say what porting it would involve.
+If no paper tests an explanation, say that plainly and give the closest evidence.
+If you need a fact about my setup that is not here, list the question and state the assumption used.
+
+Rules
+Check every arXiv id against the arXiv page. Never cite from memory.
+Separate what a paper measured from what you infer.
+Judge each direction against my constraints: SDXL, one 24 GB GPU, little money, and no automatic judge that can
+tell close species apart.
+Do not propose again what the files show has failed unless you name what would be different.
+Show me the shortlist of papers with one line each before you write the recommendation, and wait.
+Write in plain words and explain each method term when first used.
+
+What to hand back
+A table of papers: title, arXiv id, date, what it does, which of my three explanations it speaks to, code link,
+and whether you read the full paper.
+A table of at most three directions: what is trained, supervision needed, where it acts, evidence it carries to
+unseen concepts, cost, and main risk.
+One verdict on my hunch, as a short paragraph: how much of the barrier is knowledge, and how much is supervision,
+measurement or architecture.
+One recommendation with its reason and the strongest argument against it.
+One first experiment with its comparison, pass number, fail number and cost.
+
+What you will see
+You stop once with the shortlist and ask whether to go on.
+At the end you report: what was asked, what you read, the verdict and recommendation, what is still uncertain,
+and at most one question for me.
+A good answer either names a direction I can start within a month or says with evidence that none is ready.
+
+I will judge it from the tables and the cited pages. It is done when every cited id opens to the paper named and
+the recommended direction has a first experiment with numbers.
