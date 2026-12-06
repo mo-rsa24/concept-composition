@@ -58,6 +58,8 @@ programme without a recorded reason.
 
 ## Decisions
 
+- 2026-12-06: D13 passes blind: layout input inside the best version, counts 617, contact 615, KID 176; uses joint layouts at sampling time, so EXP-G-06 is the fair comparison.
+
 - 2026-12-06: P1-cf (CT10): the G1 head, a push that is the gradient of one learned scalar, matches Method A on counts and contact; supports writing the correction as a learned interaction energy.
 
 - 2026-12-05: P1-bz (rollout training) fails far below its control (counts 183 against 272, contact 205 against 335, too few 160) and closes; CT2 and CT3 closed.

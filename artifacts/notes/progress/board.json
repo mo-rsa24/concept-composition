@@ -2630,10 +2630,11 @@
         "QI28",
         "QI32"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-06T00:46:36+00:00"
+      "updated": "2026-12-06T02:48:41+00:00",
+      "note": "PASSES blind: counts 617 vs 600 (p 0.002), contact 615 vs 619, KID 176 vs 240; copying 0.40 (under limit); fair rival needs EXP-G-06"
     }
   ],
   "blocks": [
