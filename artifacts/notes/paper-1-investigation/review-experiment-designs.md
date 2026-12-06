@@ -1893,3 +1893,28 @@ at counts 1 and 1, two at 2 and 2, three at 3 and 3; `paper1-first-row-plainsum`
 therefore to split k shared objects into k red and k blue at separate places, which is the job the layout input does
 with no joint scene. A count of the blobs in all 626 plain-sum pictures, by colour-blind object count, would test the
 k-objects reading on every case; it is not yet run.
+
+## 2026-12-06 21:15 UTC: D35's read, D33's read, and one more reading of D35's recordings
+
+**D35 (supervisor's read).** The correction's energy within 3 pixels of contact is 8.1 times the area share at steps 0
+to 8 and 13.8 times at steps 22 to 31; per step the ratio rises from 7.1 to a peak of 16.6 at step 19. **Global early
+fails** (line: at most 1.5) and **local late holds** (line: at least 3). The design named a next build only for both
+holding or for local late failing, so neither follows: the late-only correction on contact patches is not supported by
+D35 and is not designed. The prediction (1.0 to 1.3 early, 4 to 8 late) was wrong early and low late. The reading is
+confounded early: then the correction reshapes whole objects, and the touching objects' edges are where contact pixels
+sit, so the ratio measures "on the touching objects" as much as "at the seam".
+
+**D35b, written before it is computed: the seam against other object edges.** On the same recordings, the energy within
+3 pixels of contact (per pixel of that band) divided by the energy within 3 pixels of object edges more than 6 pixels from
+any contact (per pixel of that band), per step. This compares two kinds of object edge, so whole-object reshaping cancels.
+Object outlines and contact come from the finished picture by the pixel rules D35 used. **Seam-specific late:** the ratio
+at least 3 at steps 22 to 31. **Edge-wide late:** at most 1.5 there. Between: inconclusive. The same lines are reported at
+steps 0 to 8, deciding nothing. **If seam-specific late holds,** a correction with a view capped at about 7 pixels on the
+steps after the step-14 repair, beside the existing correction on the steps before it, is designed next. **If edge-wide,**
+the correction's late work is about object edges in general (outline sharpening that a joint model also learns), and the
+patch idea is dropped. Prediction: about 3 to 5 late, about 1 to 2 early. Cost: CPU minutes on saved recordings, no run.
+
+**D33 (supervisor's read).** Better than fixed by its lines: blind contact 60 against 9 of 75, with 13 of the adapted
+pictures called blended. The fixed arm is close to broken (automatic contact 0 of 626), so the win says little about
+region weighting, and the paste of lone pictures (counts 207 to 236, contact 517 to 546 of 626) beats both: the paste
+stays the zero-joint-data line. The prediction, no better, was wrong.
