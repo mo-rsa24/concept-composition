@@ -1038,3 +1038,44 @@ sheet.
 
 **Studies.** Training and the whole system. Run kind: tests the hypothesis (the data claim, group 1). Source for
 augmentation with an augmentation input: Karras et al., EDM (2022), to be checked before the paper cites it.
+
+## 2026-12-06 05:47 UTC: D14's counter fixed before any build, and D16 approved
+
+**D14's counter.** The learned counter (`paper1-p1ai-counter/counter.pt`) was trained on rendered joint scenes from
+several packs, so D13's pick and removal at step 18 use joint data beyond the correction's. The owner chose, before any
+D14 build: each subset retrains its own counter with `paper1-p1ai`'s recipe unchanged, on the true object positions of
+that subset's scenes only, and D14's pick and removal use it. Its agreement with true counts on the 300 held-out
+validation scenes is reported beside the full counter's 0.9988, deciding nothing. The autoguidance's weaker models were
+trained on single-colour and empty renders only and stay. Every other part of D14's registration, bar included, is
+unchanged. Cost: about 1 GPU-hour more per subset.
+
+### D16: a correction started from a copy of the expert, at 500 joint scenes
+
+**Question.** At 500 joint scenes, does a correction started from a trainable copy of an expert's encoder keep more of
+the best version's result than D14's correction trained from scratch?
+
+**What is trained.** A ControlNet-style correction: a trainable copy of the red expert's encoder (its weights from
+single-colour training), taking the same inputs as the current correction, joined to the output through convolutions
+that start at zero, with the centre head and D11's layout input as in D14. Trained on `d0-n500` with D14's
+no-augmentation recipe and budget (up to 16,000 updates, lowest validation loss on the 300 held-out scenes), then the
+layout fine-tune on the same subset, and D14's 500-scene counter.
+
+**The comparison.** D16 against D14's 500-scene, no-augmentation set: only the network's start differs (the network's
+size differs with it, and this is stated as part of the change).
+
+**When it runs.** After D14's 500-scene sets have read. If D14's 500-scene set without augmentation already meets the
+target (counts right at least 607 and contact at least 605), D16 is not run.
+
+**Identity.** At update 0 the network's output equals the plain sum's (the zero joins pass nothing).
+
+**Blind round, 626 cases, strict contact rule, D16, D14's 500-scene set and D13 on one sheet.** **Supports:** counts or
+contact at least 10 above D14's 500-scene set, neither more than 5 below. **Null:** both within 5. **Against:** either
+more than 10 below. **Target met:** counts at least 607 and contact at least 605.
+
+**Prediction.** Plus 5 to 20 on counts and plus 5 to 15 on contact against the from-scratch set; target met with a
+0.3 chance. A surprise would be no gain, meaning expert features do not carry the interaction at small data.
+
+**Cost.** About 6 to 10 GPU-hours of training, 1.7 of sampling, one blind round.
+
+**Studies.** Training and the correction's architecture. Run kind: tries a new idea (group 2). Source: Zhang et al.,
+ControlNet (ICCV 2023), to be checked before the paper cites it.
