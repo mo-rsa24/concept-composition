@@ -1918,3 +1918,10 @@ patch idea is dropped. Prediction: about 3 to 5 late, about 1 to 2 early. Cost: 
 pictures called blended. The fixed arm is close to broken (automatic contact 0 of 626), so the win says little about
 region weighting, and the paste of lone pictures (counts 207 to 236, contact 517 to 546 of 626) beats both: the paste
 stays the zero-joint-data line. The prediction, no better, was wrong.
+
+**D35b (supervisor's read): inconclusive.** Energy per pixel at the seam against energy per pixel on object edges more
+than 6 pixels from contact: 2.01 at steps 22 to 31 (lines: at least 3 seam-specific, at most 1.5 edge-wide) and 1.94 at
+steps 0 to 8. Per step it holds near 1.8 to 2.0, peaks at 2.76 at step 19 and falls to 1.39 at step 31; no step reaches 3.
+57 cases, a seam band of 83 pixels and an edge band of 470 pixels per case. The correction works about twice as hard at
+the seam as on other edges, at every step, so neither named outcome holds: the patch-only correction is not designed. The
+prediction (3 to 5 late) was too high.
