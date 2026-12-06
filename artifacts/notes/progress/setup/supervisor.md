@@ -1398,6 +1398,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-06 19:01 UTC (cluster clock), Paper 1, **the owner approved D35 in the design session (commit 0592079f): where and when the correction acts. Started now.** D13's recipe, one try, 96 touching cases of the 626 (first 32 seeds per count), recording at all 32 steps the plain sum's guess, the corrected guess, their difference and the correction's last hidden layer; readings and the two lines (local late: energy share within 3 px of contact at least 3 times the area share at steps 22 to 31; global early: at most 1.5 times at steps 0 to 8) as registered. Under 0.5 GPU-hours, no training, no blind round.
 
+2026-12-06 19:32 UTC (cluster clock), Paper 1, **the owner approved D36 in the design session (commit 6c3bf4f6): open discovery in the correction's hidden layer, then perturbation.** It reads D35's recordings, so its builder starts when D35 hands back. Stage A: a 64-feature sparse autoencoder and 16 principal components on the last hidden layer, galleries named blind by reviewer agents before renderer truths are attached; stage B: the top 8 features and a random direction each zeroed and doubled on 64 cases. About 2.5 GPU-hours, no training of the method.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
