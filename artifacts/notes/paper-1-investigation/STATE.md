@@ -57,6 +57,8 @@ programme without a recorded reason.
   conclusions: built by the supervisor once the five records above land.
 
 ## Decisions
+- 2026-12-06: D25 partly: pair moved 2.5 px apart keeps 0.885 of our contact (blind 150: 0.82); the joint model given layouts keeps 0.932. The layout carries most of both methods' contact.
+
 - 2026-12-06: D24 inconclusive: joint model re-picked with our rule, our contact lead 12 (619 vs 607), down from about 110; no contact comparison with different pick rules is quoted.
 
 - 2026-12-06: EXP-G-06 inconclusive by rule, claim does not hold: joint model with the same layout contact 624 vs D13 614 (paired p 0.0065), counts 612 vs 617, at 530 vs 1,681 calls; KID 219 vs 176 and copying 0.65 vs 0.40 favour D13. The layout carried D13's contact lead; the correction's case rests on low data.
