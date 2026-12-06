@@ -570,6 +570,8 @@ def cmd_joint_train(args):
         raise SystemExit("--checkpoint-images must be a multiple of 1,024 (EDM2)")
     edm2_dir = folder / "edm2"
     edm2_dir.mkdir(exist_ok=True)
+    if joint_done(folder, images):                           # the last snapshot exists: write the record, run nothing
+        return joint_record(args, folder, images)
     cmd = [sys.executable, str(pjm.RAMP_SCRIPT), f"--outdir={edm2_dir}", f"--data={data}", "--cond=True", f"--preset={pjm.PRESET}",
            f"--duration={images}", f"--batch={JOINT_BATCH}", f"--batch-gpu={args.batch_gpu}", f"--status={status}",
            f"--snapshot={SNAPSHOT_IMAGES * 16}", f"--checkpoint={args.checkpoint_images}", f"--seed={pjm.SEED}"]
@@ -588,12 +590,23 @@ def cmd_joint_train(args):
         f.write(json.dumps(part) + "\n")
     if rc != 0:
         raise SystemExit(f"EDM2 training exited {rc}; see {edm2_dir / 'train.log'}")
-    snaps = pjm.snapshots(folder)
-    last_kimg = snaps[-1][0] if snaps else 0
-    if last_kimg * 1000 != images:
-        print(json.dumps({"part_over": True, "last_snapshot_kimg": last_kimg, "images": images,
+    if not joint_done(folder, images):
+        print(json.dumps({"part_over": True, "last_snapshot_kimg": (pjm.snapshots(folder) or [(0, None)])[-1][0], "images": images,
                           "note": "the next part continues from the latest training-state file"}), flush=True)
         return
+    joint_record(args, folder, images)
+
+
+def joint_done(folder, images):
+    """The run reached its budget: EDM2 names snapshots by thousands of images (cur_nimg // 1000), and the final training-state
+    file is written at the same count."""
+    snaps = pjm.snapshots(folder)
+    states = sorted(int(re.match(r"training-state-(\d+)\.pt", p.name).group(1)) for p in (Path(folder) / "edm2").glob("training-state-*.pt"))
+    return bool(snaps) and snaps[-1][0] == images // 1000 and bool(states) and states[-1] == images // 1000
+
+
+def joint_record(args, folder, images):
+    snaps = pjm.snapshots(folder)
     parts = [json.loads(ln) for ln in (folder / "parts.jsonl").read_text().splitlines() if ln]
     pack = json.loads((folder / "pack.json").read_text())
     record = {"design": "D5", "run": args.run, "subset": pack["subset"], "train_scenes": pack["train_scenes"],
