@@ -34,27 +34,67 @@ Read this first when resuming. Each line says where the evidence is.
 - Progress map: `08-progress-map.png`.
 - Master register version 1 (`05-master-experiment-register.*`, 68 rows), `06-confound-matrix.md`, `07-dependency-map.mmd`: the drafts approved with EXP-E-10, E-11, D-07 (method improvements, running) and D-08 (bigger experts on the improved recipe, deferred) added. The DRAFT files stay as the pre-registration record.
 
-## Running (agents)
+## Resume here after an outage
 
-- Coverage register corrections from the audit (the extractor applies AUD-001 to 005, history fixes H1 to H11, three row fixes).
-- 🔬 cheap analyses EXP-G-04 (protocol), A-04, E-02, E-04, A-03 (CPU and batch-partition sampling).
-- ⚖️ fairness checks EXP-F-02, F-04, F-05, F-06, F-08, F-09 (batch-partition sampling; blind sheets built, reviewers launched by the supervisor; F-08 includes the owner's 100 hand calls).
-- 🧬 asked for P1-bi's status (no training job found).
-- Outside adversarial review by the prep session (`artifacts/decks/paper-1-supervisor-prep/review/`).
+The records are in git and the run outputs stay on `/datasets`, so an outage of the cluster costs only the jobs that
+were running or queued. To pick up again:
 
-## Experiments already running before this programme (recorded on supervisor.md)
+1. **See what survived.** `squeue -u mmolefe` for what is still queued, then
+   `sacct -u mmolefe -S <day before the outage> -X -o JobID,JobName%45,State,End` for what ended. A job the outage
+   killed shows NODE_FAIL, FAILED or CANCELLED; a queued chain whose first job died shows DependencyNeverSatisfied.
+2. **Find the run below.** Each row names its launch log, which lists every job id with what it waits on, its pinned
+   worktree, and the command that continues it. The launchers refuse to overwrite a finished folder, so rerunning a
+   stage cannot destroy a result.
+3. **Check outputs from a batch node,** never from the login host, whose view of `/datasets` lags:
+   `sbatch -W --partition=batch --wrap "ls -la <folder>"`.
+4. **Blind rounds:** call files already written in a sheet's `calls/` survive; relaunch reviewers only for lists that
+   have no `calls-list-NN.csv` yet, then run the reader.
+5. **Excluded nodes** for every new job: mscluster135, 171, 121, 141, 129, 123, 128, 137, 139, 142.
 
-Bigger experts (P1-bb), the combined recipe and its data curve (P1-bc, P1-bd), slots with the centre
-head (P1-az), count-right experts and the decomposition read (P1-bh), the copy-of-expert correction
-(P1-bi), count adapters inside the best version (P1-be) and retrained (P1-bf), Feynman-Kac weighting,
-the classifier weight and the empty-model check (P1-bj, P1-bk, P1-bl). Their bars were written before
-any result. They are reconciled into the master register as `HIST` rows; none is stopped by this
-programme without a recorded reason.
+## Running now (6 December 2026, about 15:00 UTC)
 
-## Outstanding
+Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs in `.../paper1/logs/`, worktrees under
+`/home-mscluster/mmolefe/Playground/PhD/.worktrees/`.
 
-- Master experiment register, confound matrix, dependency map, progress map, results register,
-  conclusions: built by the supervisor once the five records above land.
+| Run (board step) | Where it is | To continue it | What its result decides |
+|---|---|---|---|
+| **D5**, minimum joint set pilot at 100 and 500 scenes (QI22) | five trainings chained, jobs 100624 to 100639, read job 100639 due about 07:00 UTC 7 December; log `d5.submitted.txt` | from worktree `d5-891cc8db`: a stopped training resumes with `paper1_d5.py corr-train --run paper1-d5-corr-nN --subset d0-nN --micro-batches 2 --resume --part-hours 22` or `joint-pack` then `joint-train --run paper1-d5-joint-X --batch-gpu 32 --part-hours 22`; pictures and read are the `PICS` arrays and `read` stage in `launch_d5.sh` | our correction against a joint model with no layout, at 100 and 500 scenes |
+| **D14**, the best version on 500 and 1,000 scenes, with and without augmentation (QI36) | corrections and layout fine-tunes training, jobs 100642 to 100655, ends 7 December 05:00 to 18:00 UTC; log `d14.submitted.txt`; layout source fixed to D15's rule (job 100667) | from worktree `p1d14-d9e60e17/2-classifier-guidance/scripts/paper1`: once all four `paper1-d14-layout-<cell>/interaction-final-sampling.pt` exist, `bash launch_d14.sh sample`, then `on-node pick`, `on-node copying`, `quality`, `on-node sheet`, reviewers, `paper1_d14_tries.py read --run paper1-d14-blind-626` | whether the correction keeps its scores on 7.6 and 15 percent of the joint data |
+| **D30**, the joint model given layouts on D14's four scene sets (QI43) | builder starting the base trainings from scratch on each subset, then the layout fine-tunes; about 70 GPU-hours; log `d30.submitted.txt` once launched | sampling, sheet and read follow D14's trainings and are shared with D14's sheet | the paper's claim: whether the correction beats a fair joint rival at small data |
+| **D23**, the frozen recipe on the sealed set (QI40) | sampling jobs 100881 (paper's recipe), 100882 (D13's recipe), 100883 (joint model) on seeds 90,000 to 90,255; log `d23.submitted.txt` | from worktree `p1d23-3f1eccb6/2-classifier-guidance/scripts/paper1`: `bash launch_d23.sh on-node pick`, then `bash launch_d23.sh on-node sheet` (24 reviewer lists), then `paper1_d23_sealed.py read --run paper1-d23-blind` | whether our numbers on the 626 survive on cases never used for tuning |
+| **D26** part 2, two more training seeds (QI42) | layout fine-tunes for seeds 1 and 2, jobs 100875 and 100876, end about 00:35 UTC 7 December; log `d26.submitted.txt` | from worktree `p1d26-1eed06e3/2-classifier-guidance/scripts/paper1`: `bash launch_d26.sh sample 1`, `sample 2`, `on-node pick 1`, `on-node pick 2`, `on-node sheet`, reviewers, `paper1_d26_seeds.py read --run paper1-d26-blind-626`; a part stopped at 23 hours continues with `bash launch_d26.sh part2 <seed> <jobid>` | how much a result moves between training seeds, the size a gain must beat |
+| **D8**, fresh noise late and a corrector in place of the second application (QI25) | noise arms 100293 and quality 100294 finished 5 December 08:19 UTC; **not yet read or judged** | read `paper1-d8-samplers` against D8's bar in the design file | whether a sampler change replaces the late second application |
+| **D20** stage 2, the single-colour counter inside the best version (QI38) | waits for D14's 500-scene set | D20's stage 2 in the design file | whether the counter needs any joint data |
+| P1-bd ablation chains | jobs 99112 to 99118 queued since 3 December behind dependencies, held so that method trainings run first | leave queued, or cancel with a recorded reason | ablations of the combined recipe |
+| RS7, Paper 2's species judge | owned by the Paper 2 session (`artifacts/notes/progress/setup/paper-2-record.md`) | that session | Paper 2 |
+
+## Waiting on the owner
+
+- **Hand calls for D26** (about 40 minutes): `/datasets/mmolefe/poe_repair_min/paper1/paper1-d26-anchors/owner/INSTRUCTIONS.md`,
+  and the older 100-picture sheet at `.../paper1-exp-f08-evaluator/owner/`. Without them no comparison between methods
+  can pass D26's reviewer-accuracy rule.
+- **A direct yes in the supervisor session** for D16, its frozen-encoder experiment, D17, D18 and D22 once D14's
+  500-scene sets read; they train on joint subsets.
+- **ChatGPT's 90-page response** to the dynamics summary is not in the repo; only the design session's verdict on each
+  of its 44 proposals is (`review-experiment-designs.md`). Saving the response into `sources/` keeps it.
+
+## Started only by a trigger
+
+- D27 (a counter trained on overlaid single-colour renders) if D20's stage 2 fails; D28 (a joint rival pretrained on
+  every single-colour render) if the simpler rival loses; D29 (the best version at 330 scenes) if D14's 500-scene set
+  meets its target.
+- EXP-G-05, the full minimum-joint-set study (about 230 GPU-hours), held until the prep review's steps 1 to 7 are done.
+- The joint-data curve's stages B to D, each registered after D14 and D16 read.
+
+## Where each kind of thing lives
+
+- Verdicts in time order: `artifacts/notes/progress/setup/supervisor.md`, newest just above `## Final review`; the
+  short list is **Decisions** below.
+- Designs, bars and predictions: `review-experiment-designs.md` beside this file.
+- The step board: `artifacts/notes/progress/board.json`; `python3 scripts/progress_board.py line` prints the status.
+- Run outputs: `/datasets/mmolefe/poe_repair_min/paper1/paper1-<run>/`.
+- The paper recipe's every checkpoint and setting, by SHA-256: `2-classifier-guidance/scripts/paper1/paper1-sealed-recipe.json`.
+- Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
 - 2026-12-06: D25 partly: pair moved 2.5 px apart keeps 0.885 of our contact (blind 150: 0.82); the joint model given layouts keeps 0.932. The layout carries most of both methods' contact.
@@ -213,14 +253,3 @@ programme without a recorded reason.
   `artifacts/decks/paper-1-supervisor-prep/review/`. No new substantial run from this programme
   launches until that review has been reconciled; CPU toys and sampling-only checks may run. The
   prep session is told the paths of `05` and the roadmap as soon as they are committed.
-
-## Next steps (updated)
-
-- Launch reviewer agents for the blind sheets the builders produce (E-02, F-02, F-04, F-08).
-- Reconcile the prep session's review into the register, then ask the owner to approve the needs-approval rows (16 rows, about 806 GPU-hours; the minimum joint set EXP-G-05 about 230).
-
-## Earlier next steps
-
-1. When the five agents report: launch the independent coverage audit; reconcile into `05` to `10`.
-2. Start the highest-value experiments that need no new approval (CPU toys, sampling-only runs on the
-   batch partition); prepare and list for the owner anything that needs new GPU-days or money.
