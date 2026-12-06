@@ -2798,11 +2798,11 @@
       "needs": [
         "QI40"
       ],
-      "state": "blocked",
+      "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-06T18:23:45+00:00",
-      "note": "stopped before code: the rule needs unconditional expert scores or cross-attention maps; back to design"
+      "updated": "2026-12-06T18:34:27+00:00",
+      "note": "rewritten (5acc9b8e): adaptive against fixed layout weights; building"
     },
     {
       "id": "QI46",
