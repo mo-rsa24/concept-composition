@@ -1828,3 +1828,41 @@ steps 22 to 31), with the switch between steps 12 and 18, where counts settle an
 
 **Cost.** 96 cases at one try with recording, under 0.5 GPU-hours, and CPU for the readings. No training, no blind round.
 Run kind: tells the next design what to build.
+
+## 2026-12-06 20:05 UTC: D36, what the correction holds, found before it is named
+
+### D36: open discovery in the correction's hidden layer, then perturbation
+
+**Question.** What parts has the trained correction learned on its own, and what does each part do to the picture? The
+method borrows the order used to understand language models: find the parts in the hidden layer without naming them in
+advance, name them afterwards by looking, and only then push on each one to see what it changes. No part is assumed:
+not a count part, not a touching part.
+
+**Stage A, discovery (no prediction about what is found).** Input: D35's recordings of the correction's last hidden layer
+(every pixel, every step, 96 touching cases). Two views of the same activations:
+1. A sparse dictionary: a sparse autoencoder with 64 features, trained on all recorded pixel activations to reconstruct
+   them with few features on at once (the method used to find interpretable features in language models). Kept only if it
+   reconstructs at least 90 percent of the activations' variance; otherwise the feature count is doubled once.
+2. The 16 leading principal components, as a plain check that the dictionary is not inventing structure.
+For each feature: a gallery of the 12 picture patches (9 by 9 pixels, from the finished picture and the step's guess)
+where it fires most, a map of where it fires over 4 whole pictures, and the steps at which it fires. **Naming is done
+blind:** reviewer agents shown only a feature's gallery write a short description of what the patches share, before any
+renderer truth is attached. **Then** each feature's activation is compared with the renderer's truths at each pixel (on a
+contact, on an object's edge, inside an object, on floor, in a shadow, which object is in front, the case's count, the
+step), and the blind description is marked as matching the truth it correlates with most, or not.
+
+**Stage B, perturbation.** The 8 features carrying the most of the correction's output (each feature's share, through
+the network's output layer) and one random direction of the same size are each, in turn, set to zero and doubled in the
+hidden layer at every step, on 64 cases (the first 64 of D35's 96), one try, D13's recipe otherwise. **Identity:** with
+no perturbation, pictures equal D35's at seeds 0 to 7 exactly. For each perturbation: the same seed's picture before and
+after, the map of changed pixels, and counts right and contact by the automatic read. **A feature counts as doing
+something** when its change in counts right or contact over the 64 cases is at least 5 cases and at least 3 times the
+random direction's change; otherwise it is recorded as having no measurable effect. That is the only bar. Every feature's
+pictures are kept, whatever its effect.
+
+**Expectation, written so a surprise is visible.** Not a prediction about the parts: at least one feature fires mostly
+within 2 pixels of contacts after step 14. A surprise would be no feature tied to contact at all, which would mean the
+correction draws contact through parts spread over the whole picture.
+
+**Cost.** Stage A: the dictionary on one card, under 1 GPU-hour, and one blind naming round of 64 small galleries. Stage
+B: 18 one-try runs of 64 cases, about 1.5 GPU-hours. Waits for D35's recordings. Run kind: understanding what was learned.
