@@ -1866,3 +1866,30 @@ correction draws contact through parts spread over the whole picture.
 
 **Cost.** Stage A: the dictionary on one card, under 1 GPU-hour, and one blind naming round of 64 small galleries. Stage
 B: 18 one-try runs of 64 cases, about 1.5 GPU-hours. Waits for D35's recordings. Run kind: understanding what was learned.
+
+## 2026-12-06 20:40 UTC: D32 stops, and what its saved errors show about the experts
+
+**D32 stops at stage 1 by its rule** (supervisor's read): the lift count agrees with the true count on 0.349 of the 3,273
+renders for red and 0.316 for blue, against a stop line of 0.85; the learned counter scores 0.998 and 1.0 on the same
+renders. The prediction was about 0.93.
+
+**Why, from `paper1-d32-lift/errors.npz`** (no new run; the denoising errors already saved, averaged over the 8 noise
+levels and 4 draws, the count with the lowest error taken as the call). Each expert's call follows the total number of
+objects in the scene, red and blue together, capped at 3, far better than its own colour's count:
+
+| Expert | Agreement with its own colour's count | Agreement with the total number of objects, capped at 3 |
+|---|---|---|
+| red | 0.443 | 0.762 |
+| blue | 0.369 | 0.872 |
+
+With one red object, the red expert calls 3 on 0.07 of renders when there is one blue object, 0.42 when there are two
+and 0.72 when there are three. Each expert was trained on scenes holding only its own colour, so nothing in its training
+separated "how many objects" from "how many objects of my colour": its count label means the number of objects.
+
+**What this explains.** In the plain sum both experts are told k, and each pulls the scene towards k objects of any
+colour; the two pulls agree on one set of k places, so the sum draws k objects, each a red-and-blue blend, where 2k
+separate objects were asked. The finished plain-sum pictures look exactly like that (seeds 20,001 to 20,004: one blend
+at counts 1 and 1, two at 2 and 2, three at 3 and 3; `paper1-first-row-plainsum`). The correction's first job is
+therefore to split k shared objects into k red and k blue at separate places, which is the job the layout input does
+with no joint scene. A count of the blobs in all 626 plain-sum pictures, by colour-blind object count, would test the
+k-objects reading on every case; it is not yet run.
