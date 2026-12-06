@@ -1581,3 +1581,46 @@ physical contact, because the generator keeps same-colour objects at least 0.25 
 - **D28 is kept.** Its pretraining was meant to teach objects and counts, not contact; D21 says single-colour renders
   cannot teach contact, so D28's rival learns contact only from the same joint subset as the correction. That makes it
   a fair rival on contact, and its prediction is unchanged.
+
+## 2026-12-06 12:04 UTC: D30, the joint model given layouts at 500 and 1,000 scenes
+
+### What EXP-G-06 showed
+
+At full data, a joint model given the same layout input, four tries with D9's pick, read blind on one sheet with
+D13: contact 624 against D13's 614 (paired 12 against 2, p 0.0065), counts 612 against 617 (13 against 8, not
+significant). Its "against" line needed more than 10 and contact is exactly +10, so it reads inconclusive by its rule;
+our claim of a lead does not hold. Beside it, deciding nothing: 530 against about 1,681 network calls per picture;
+KID 219 against 176 and copying share 0.65 against 0.40, both favouring D13. **At full data the layout, not the
+correction, carried D13's contact lead.** The review's finding 2 is measured. Every small-data result (D5, D14, D29,
+the curve) is now read against a joint model given layouts at the same N.
+
+### D30: the rival that D14 is read against
+
+**Question.** At 500 and 1,000 joint scenes, does the best version beat a joint model given the same layouts, tries,
+pick and counter?
+
+**What is trained.** EXP-G-06's joint model and its layout fine-tune, repeated on D14's own subsets
+(`d0-n500` and `d0-n1000`), each with and without D14's augmentation (left-right flips and shifts of up to 3
+pixels, with the augmentation given to the network and set to none at sampling), so each of D14's four sets has a
+rival trained on exactly the same scenes the same way. D14's checkpoint rule (lowest loss on the 300 validation
+scenes) is used for both sides, so the pair differs in one thing, the model; the G-04 revision's rules apply to the
+curve proper. Sampled with D15's rule layouts, four tries, D9's pick and the same counter as the D14 set it is paired
+with.
+
+**The comparison.** Each D14 set against its rival, read blind on one sheet. **Supports the correction at this N:**
+ahead by more than 10 on counts or contact, neither more than 5 behind, paired test p below 0.05. **Against:** the
+rival ahead by more than 10 on either. **Inconclusive:** otherwise. Reported beside it, deciding nothing: calls per
+picture, KID, copying share.
+
+**Prediction.** At 500 scenes the correction leads on counts by 10 to 40, because a 124-million-weight joint model
+trained on 500 scenes overfits while the frozen experts already draw objects, and the two are within 10 on contact,
+because the layout supplies it. At 1,000 they are within 10 on both. A surprise would be the rival ahead on counts at
+500: then frozen experts give no data advantage at all on this task.
+
+**What follows.** If D30 supports the correction at 500, the paper's claim becomes data efficiency at small N, with
+lower copying and better KID at full data. If it is against or inconclusive at both sizes, the claim left is about
+composing separately trained models at all (the joint model needs joint scenes from the start), and the paper is
+rewritten around that, with the layout input credited as the source of contact.
+
+**Cost.** About 6 GPU-hours per training from G-06's measured run, four trainings, so about 24 GPU-hours, about 0.6
+sampling hours per set, and one blind round shared with D14's sheet. Run kind: the fair rival for the data claim.
