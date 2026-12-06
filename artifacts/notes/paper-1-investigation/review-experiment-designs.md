@@ -870,3 +870,62 @@ second application's damage and nothing more.
 
 **Studies.** Late stage and selection together; the sampler. Run kind: tests a claim. Source: Karras et al.,
 autoguidance (2024), to be checked before the paper cites it.
+
+## 2026-12-06 00:42 UTC: the owner approves layout inside the best version (D13) and the joint model given the same layout (EXP-G-06)
+
+D12 is the best version: four tries at late weight 0 with autoguidance on steps 23 to 31, picked on counts and contact,
+read blind on the 626 at counts right 601, strict contact 620 and KID 240. D11's layout input passed its screen in one
+try under B442's sampler (counts right 305 against P1-cb's 272, contact 335 against 335, too few 0, too many 79), with
+two limits: without a layout its network loses 18 contacts against P1-cb, and 141 of 384 pictures are nearest to the
+scene their layout came from. EXP-G-06, the joint model fine-tuned with the same layout input, is owner-reserved and
+runs from the supervisor session on the owner's yes there; its registration is the supervisor's.
+
+### D13: the layout input inside the best version
+
+**Question.** Does giving the correction a layout lift counts right clearly above 601 in the best version, with
+contact and quality kept?
+
+**What is run.** D12's sampler and pick, unchanged in every setting (P1-ct's repair at step 14 and removal with
+look-ahead at step 18, late weight 0, autoguidance at weight 1.5 on steps 23 to 31, four tries with P1-cv's seeds,
+`paper1_d9_pick.py pick`), on the 626 evaluation cases, as two sets:
+
+- **D13:** the correction is D11's trained network with a layout given on every call. A try's layout comes from
+  `layouts_for(k, seeds)` with that try's seed (the case's seed plus 1,000,000 times the try number), so the four
+  tries get four different training scenes' layouts. The rule is D11's, unchanged.
+- **P1-cb in the same pipeline:** the correction is P1-cb's network, the start D11 was fine-tuned beside, with no
+  layout.
+
+**The comparisons.** D13 against P1-cb in the same pipeline: only the layout differs, and this is the clean read of
+what the layout does. D13 against D12: the network differs by P1-cb's extra training as well as by the layout, so this
+is a mixed comparison. It answers only whether D13 is the new best version, and the bar below is on it.
+
+**Identities.** The D12 pipeline with D12's own correction loaded as a layout network (layout input at zero) equals
+D12's try 0 byte for byte on the first 32 cases of each count. On every network call the layout row handed to each
+picture belongs to that picture's case; the sampler logs the number of mismatches, which must be 0, because the repair
+and the look-ahead call the network on changing subsets of a batch.
+
+**Blind round, 626 cases, strict contact rule, D13, P1-cb in the same pipeline and D12 on one sheet.** **Pass:**
+counts right at least 606 and at least 5 above D12's on the same sheet, contact at least 600 and not more than 8 below
+D12's, and KID not more than 15 percent above D12's. **Fail:** counts below D12's on the same sheet, or contact below
+595. **Null:** counts within 4 of D12's. Anything else is inconclusive and reported as a trade. **Copying limit:** if
+more than half of D13's picked pictures are nearest to the training scene their layout came from (D11's distance read),
+the result is reported as copying and not claimed as an improvement whatever the counts. A fall in KID is not claimed
+either way, because copied training scenes would lower KID without better pictures.
+
+**Also read, deciding nothing.** Counts paired between D13 and P1-cb in the same pipeline; too many, too few and wrong
+split for all three sets; best of 1, 2 and 3 by the automatic reads; network calls per picture.
+
+**Prediction.** D13: counts right 603 to 612, with too many the main remaining error, contact 605 to 618, KID 220 to
+280, copying share 0.25 to 0.4. P1-cb in the same pipeline: counts 595 to 602, contact 600 to 612. A pass has a 0.4
+chance. A surprise would be D13's counts below D12's, which would mean the removal at step 18 and the layout work
+against each other.
+
+**Not run here.** Choosing layouts from training scenes whose objects touch, for touching cases; giving each try the
+same layout; using D11 with no layout. Each is its own comparison.
+
+**Cost.** Two sets of four tries on the 626 with autoguidance, about 1.7 GPU-hours each, 3.4 GPU-hours; wiring the
+layout through P1-ct's sampler; one blind round of 16 reviewer lists with three sets on the sheet.
+
+**Studies.** Early and middle stages, where layout is set, inside the full method with selection. Run kind: tries a
+new idea (group 2). Sources: Li et al., GLIGEN (CVPR 2023); Binyamin et al., Make It Count (2024), both to be checked
+before the paper cites them. The layouts are joint data used at sampling time, and the paper says so.
