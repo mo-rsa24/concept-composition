@@ -16,6 +16,13 @@
 #                                     tries 1-3 from seeds s + 1,000,000 j in seed order, as D12's (d13-try<j>-c<k>)
 #                                  3. P1-cb in the same pipeline, tries j = 0..3, the same seeds and batches (p1cb-try<j>-c<k>)
 #                                Every run folder is created here before any job is submitted.
+#   bash launch_d13.sh pick      CPU here: links tries/<arm>/try-<j>/count-<k> to <arm>-try<j>-c<k>/count-<k>, then paper1_d9_pick.py
+#                                pick over each arm's four tries: D13 into paper1-d13-pick, P1-cb into paper1-d13-p1cb-pick (code
+#                                unchanged; D10 and D12 picked with the same)
+#   bash launch_d13.sh copying   CPU here: paper1_d13_tries.py copying (D11's distance read on the three picked sets; the copying limit)
+#   bash launch_d13.sh quality   one batch job: paper1_d13_tries.py quality (KID and the side reads on the three picked sets of 626)
+#   bash launch_d13.sh sheet     CPU here: items, build, lists (the leak check), recheck, then a check that calls/ holds no CSV
+# Reader, committed before any try: python paper1_d13_tries.py read --run paper1-d13-blind-626
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WT=$(cd "$HERE/../../.." && pwd)
@@ -31,10 +38,15 @@ T=paper1_d13_tries.py
 MODE="--mode b442-look-undo-both"
 R=paper1-d13-tries-626
 SM=paper1-d13-smoke
+PK=paper1-d13-pick
+PKC=paper1-d13-p1cb-pick
+CP=paper1-d13-copying
+Q=paper1-d13-quality
+BR=paper1-d13-blind-626
 D12R=$P/paper1-d12-tries-626
 OUTF=$P/launch/d13.submitted.txt
 IDENTITY_CASES=128
-STAGE=${1:?smoke or sample}
+STAGE=${1:?smoke, sample, pick, copying, quality or sheet}
 
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no -- 2-classifier-guidance/scripts/paper1)" ] \
   || { echo "ABORT: uncommitted changes in $WT; jobs must run committed code"; exit 3; }
@@ -92,6 +104,69 @@ sample)
     log "D13 count $k: identity (D12's correction as a layout network, layouts given, first $IDENTITY_CASES cases; first 32 against D12's try0-c$k byte for byte) then D13 tries 0-3 then P1-cb tries 0-3 (D12's sampler: late weight 0, a, w 1.5, steps 23-31): $job ($R/{d13,p1cb}-try<j>-c$k)"
   done
   ;;
+pick)
+  for k in 1 2 3; do
+    f=$P/$R/identity-c$k-same/identity.json
+    [ -e $f ] || { echo "ABORT: missing $f (the sample job for count $k has not finished)"; exit 3; }
+    for a in d13 p1cb; do
+      for j in 0 1 2 3; do
+        [ -e $P/$R/$a-try$j-c$k/summary.json ] || { echo "ABORT: missing $P/$R/$a-try$j-c$k/summary.json"; exit 3; }
+      done
+    done
+  done
+  for d in $P/$PK $P/$PKC $P/$R/tries; do [ ! -e $d ] || { echo "ABORT: $d exists; never overwrite"; exit 3; }; done
+  log "D13 pick (CPU, $(hostname -s)) from $(git -C "$WT" rev-parse --short HEAD)"
+  for a in d13 p1cb; do
+    for k in 1 2 3; do
+      for j in 0 1 2 3; do
+        mkdir -p $P/$R/tries/$a/try-$j
+        ln -s $P/$R/$a-try$j-c$k/count-$k $P/$R/tries/$a/try-$j/count-$k
+      done
+    done
+  done
+  cd "$WT"
+  CUDA_VISIBLE_DEVICES="" $PY $HERE/paper1_d9_pick.py pick --run $PK --tries-dir "$P/$R/tries/d13/try-{j}" --max-tries 4 $EVAL --counts 1,2,3
+  CUDA_VISIBLE_DEVICES="" $PY $HERE/paper1_d9_pick.py pick --run $PKC --tries-dir "$P/$R/tries/p1cb/try-{j}" --max-tries 4 $EVAL --counts 1,2,3
+  log "D13 pick done ($PK, $PKC)"
+  ;;
+copying)
+  for f in $P/$PK/summary.json $P/$PKC/summary.json $P/paper1-d12-pick/summary.json; do [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }; done
+  [ ! -e $P/$CP/distances.json ] || { echo "ABORT: $P/$CP/distances.json exists; never overwrite"; exit 3; }
+  mkdir -p $P/$CP
+  log "D13 copying read (CPU, $(hostname -s)) from $(git -C "$WT" rev-parse --short HEAD)"
+  cd "$WT"
+  CUDA_VISIBLE_DEVICES="" $PY $HERE/$T copying --run $CP
+  log "D13 copying read done ($CP)"
+  ;;
+quality)
+  for f in $P/$PK/summary.json $P/$PKC/summary.json $P/paper1-d12-pick/summary.json; do [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }; done
+  [ ! -e $P/$Q/d13-quality.json ] || { echo "ABORT: $P/$Q/d13-quality.json exists; never overwrite"; exit 3; }
+  mkdir -p $P/$Q
+  log "D13 quality submit from $(git -C "$WT" rev-parse --short HEAD)"
+  job=$(sbatch --parsable $BATCH --time=02:30:00 --job-name=$Q $S $Q $T quality --run $Q)
+  log "D13 quality (KID and side reads on the three picked sets): $job ($Q)"
+  ;;
+sheet)
+  for k in 1 2 3; do
+    for d in $P/$PK $P/$PKC $P/paper1-d12-pick; do
+      n=$(ls $d/both/best-of-4/count-$k/ | grep -c png)
+      m=$($PY -c "import json,sys; print(len(json.load(open(sys.argv[1]))['evaluation'][f'count-{sys.argv[2]}']['touching']))" $SPLIT $k)
+      [ "$n" = "$m" ] || { echo "ABORT: count $k: $d holds $n pictures, the split $m"; exit 3; }
+    done
+  done
+  for f in $P/$Q/d13-quality.json $P/$CP/distances.json; do [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }; done
+  [ ! -e $P/$BR ] || { echo "ABORT: $P/$BR exists; never overwrite"; exit 3; }
+  log "D13 blind sheet (CPU, $(hostname -s)) from $(git -C "$WT" rev-parse --short HEAD)"
+  cd "$WT"
+  export CUDA_VISIBLE_DEVICES=""
+  $PY $HERE/$T items --run $BR
+  $PY $HERE/$T build --run $BR
+  $PY $HERE/$T lists --run $BR
+  $PY $HERE/$T recheck --run $BR
+  csv=$(find $P/$BR/calls -name '*.csv' | wc -l)
+  [ "$csv" = 0 ] || { echo "ABORT: $csv CSV files in $P/$BR/calls before any reviewer ran"; exit 3; }
+  log "D13 blind sheet built ($BR; no CSV in calls/)"
+  ;;
 *)
-  echo "usage: bash launch_d13.sh smoke | sample"; exit 2 ;;
+  echo "usage: bash launch_d13.sh smoke | sample | pick | copying | quality | sheet"; exit 2 ;;
 esac
