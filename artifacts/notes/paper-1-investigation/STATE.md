@@ -97,6 +97,8 @@ Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs i
 - Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
+- 2026-12-06: D36: no contact feature in the correction's hidden layer (largest near-contact share 0.145, line 0.5); four object-level features carry the work (zeroing the top one loses 38 counts and 31 contacts of 64, often deleting an object); doubling does nothing.
+
 - 2026-12-06: D34 fails: tries pruned at step 14 halve the calls but lose 54 counts and 122 contacts blind (555/499 vs 609/621); contact is decided after step 14.
 
 - 2026-12-06: D35b inconclusive: seam against far object edges 2.0 at steps 22 to 31 (lines 3 and 1.5), about 2 at every step, peak 2.76 at step 19; a seam-only patch correction is not supported.
