@@ -36,6 +36,17 @@ PLAN=paper1-p1bz-ca-cb-prep/plan/plan.json    # D11's fine-tune: 13,000 updates,
 D5_N500=paper1-d5-corr-n500
 D5_N500_LAST=${D5_N500_LAST:-100628}           # D5's corr-n500 training part 2 (launch/d5.submitted.txt)
 CK=paper1-d14-checks
+# sampling and the sheet (paper1_d14_tries.py)
+PY=/home-mscluster/mmolefe/miniforge3/envs/co3/bin/python
+X=paper1_d14_tries.py
+R=paper1-d14-tries-626
+BR=paper1-d14-blind-626
+D13R=$P/paper1-d13-tries-626
+SPLIT=$P/paper1-first-lone-red/split.json
+EVAL="--split $SPLIT --set evaluation --side touching"
+MODE="--mode b442-look-undo-both"
+# count k's evaluation touching seeds plus 1,000,000 j, in seed order, comma-separated (launch_d15.sh's)
+seeds_of() { $PY -c "import json,sys; k,j=map(int,sys.argv[2:4]); s=sorted(json.load(open(sys.argv[1]))['evaluation'][f'count-{k}']['touching']); print(','.join(str(v+1000000*j) for v in s))" $SPLIT $1 $2; }
 
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no -- 2-classifier-guidance/scripts/paper1)" ] \
   || { echo "ABORT: uncommitted changes in $WT; jobs must run committed code"; exit 3; }
@@ -128,5 +139,89 @@ train)
   corr n1000-aug afterok:$CHECKS;  layout n1000-aug afterany:$LAST
   corr n500-aug afterok:$CHECKS;   layout n500-aug afterany:$LAST
   ;;
-*) echo "usage: bash launch_d14.sh checks | train <checks job id>"; exit 2;;
+source)   # after D15's blind read: the layout source and the full-data reference (paper1_d14_tries.py source)
+  mkdir -p $P/$R
+  cd "$WT"
+  CUDA_VISIBLE_DEVICES="" $PY $HERE/$X source --run $R
+  log "D14 layout source: $(cat $P/$R/layout-source.json | tr -d '\n' | cut -c1-300)"
+  ;;
+sample)   # three chains, one per count: the identity (afterok gates the rest), then the four cells' four tries
+  [ -e $P/$R/layout-source.json ] || { echo "ABORT: run 'source' first"; exit 3; }
+  for c in n1000 n1000-aug n500 n500-aug; do
+    f=$P/paper1-d14-layout-$c/interaction-final-sampling.pt; [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }
+  done
+  for s in n500 n1000; do f=$P/$CK/counter-$s/counter.pt; [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }; done
+  for k in 1 2 3; do [ -e $D13R/d13-try0-c$k/summary.json ] || { echo "ABORT: missing D13's try 0 for count $k"; exit 3; }; done
+  for k in 1 2 3; do
+    for d in identity-c$k identity-c$k-same; do [ ! -e $P/$R/$d ] || { echo "ABORT: $P/$R/$d exists; never overwrite"; exit 3; }; mkdir -p $P/$R/$d; done
+    for c in n1000 n1000-aug n500 n500-aug; do for j in 0 1 2 3; do
+      [ ! -e $P/$R/$c-try$j-c$k ] || { echo "ABORT: $P/$R/$c-try$j-c$k exists"; exit 3; }; mkdir -p $P/$R/$c-try$j-c$k
+    done; done
+  done
+  log "D14 sample from $COMMIT in $WT (run folders created: $(ls $P/$R | wc -l))"
+  for k in 1 2 3; do
+    prev=$(sbatch $BATCH --time=01:30:00 --job-name=$R-identity-c$k $G $R \
+      $X sample --identity --run $R/identity-c$k $MODE $EVAL --counts $k --limit 128 \
+      + $X identity --run $R/identity-c$k-same --count $k)
+    log "D14 count $k identity (D13's inputs through D14's wrapper, first 128; first 32 against D13's try 0 byte for byte): $prev"
+    for c in n1000 n1000-aug n500 n500-aug; do
+      CMD=($X sample --cell $c --run $R/$c-try0-c$k $MODE $EVAL --counts $k)
+      for j in 1 2 3; do CMD+=(+ $X sample --cell $c --run $R/$c-try$j-c$k $MODE --seeds $(seeds_of $k $j) --counts $k); done
+      prev=$(sbatch $BATCH --dependency=afterok:$prev --time=03:00:00 --job-name=$R-$c-c$k $G $R "${CMD[@]}")
+      log "D14 count $k cell $c tries 0-3: $prev"
+    done
+  done
+  ;;
+pick)
+  for c in n1000 n1000-aug n500 n500-aug; do for k in 1 2 3; do for j in 0 1 2 3; do
+    [ -e $P/$R/$c-try$j-c$k/summary.json ] || { echo "ABORT: missing $P/$R/$c-try$j-c$k/summary.json"; exit 3; }
+  done; done; done
+  for k in 1 2 3; do [ -e $P/$R/identity-c$k-same/identity.json ] || { echo "ABORT: identity count $k missing"; exit 3; }; done
+  [ ! -e $P/$R/tries ] || { echo "ABORT: $P/$R/tries exists; never overwrite"; exit 3; }
+  cd "$WT"
+  for c in n1000 n1000-aug n500 n500-aug; do
+    [ ! -e $P/paper1-d14-pick-$c ] || { echo "ABORT: $P/paper1-d14-pick-$c exists"; exit 3; }
+    sub=$([[ $c == n1000* ]] && echo n1000 || echo n500)
+    for k in 1 2 3; do for j in 0 1 2 3; do
+      mkdir -p $P/$R/tries/$c/try-$j; ln -s $P/$R/$c-try$j-c$k/count-$k $P/$R/tries/$c/try-$j/count-$k
+    done; done
+    CUDA_VISIBLE_DEVICES="" $PY $HERE/paper1_d9_pick.py pick --run paper1-d14-pick-$c --tries-dir "$P/$R/tries/$c/try-{j}" --max-tries 4 \
+      $EVAL --counts 1,2,3 --counter-checkpoint $P/$CK/counter-$sub/counter.pt
+  done
+  log "D14 picks done (paper1-d14-pick-<cell>)"
+  ;;
+copying)
+  [ ! -e $P/paper1-d14-copying/distances.json ] || { echo "ABORT: copying exists; never overwrite"; exit 3; }
+  mkdir -p $P/paper1-d14-copying
+  cd "$WT"
+  CUDA_VISIBLE_DEVICES="" $PY $HERE/$X copying --run paper1-d14-copying
+  log "D14 copying and memorisation read done (paper1-d14-copying)"
+  ;;
+quality)
+  [ ! -e $P/paper1-d14-quality/d14-quality.json ] || { echo "ABORT: quality exists; never overwrite"; exit 3; }
+  mkdir -p $P/paper1-d14-quality
+  job=$(sbatch $BATCH --time=03:00:00 --job-name=paper1-d14-quality $G paper1-d14-quality $X quality --run paper1-d14-quality)
+  log "D14 quality (KID and side reads, five sets): $job"
+  ;;
+sheet)
+  for f in $P/paper1-d14-quality/d14-quality.json $P/paper1-d14-copying/distances.json; do [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }; done
+  [ ! -e $P/$BR ] || { echo "ABORT: $P/$BR exists; never overwrite"; exit 3; }
+  cd "$WT"
+  export CUDA_VISIBLE_DEVICES=""
+  $PY $HERE/$X items --run $BR
+  $PY $HERE/$X build --run $BR
+  $PY $HERE/$X lists --run $BR
+  $PY $HERE/$X recheck --run $BR
+  csv=$(find $P/$BR/calls -name '*.csv' | wc -l)
+  [ "$csv" = 0 ] || { echo "ABORT: $csv CSV files in $P/$BR/calls before any reviewer ran"; exit 3; }
+  log "D14 blind sheet built ($BR; no CSV in calls/)"
+  ;;
+on-node)
+  what=${2:?source, pick, copying or sheet}
+  case "$what" in source|pick|copying|sheet) ;; *) echo "on-node runs source, pick, copying or sheet"; exit 2 ;; esac
+  job=$(sbatch --parsable --no-requeue --partition=batch --exclude=$EX --time=02:00:00 --cpus-per-task=4 \
+        --job-name=paper1-d14-$what --output=$P/logs/paper1-d14-$what-%j.log --wrap "bash $HERE/launch_d14.sh $what")
+  log "D14 $what on a batch node: $job (log $P/logs/paper1-d14-$what-$job.log)"
+  ;;
+*) echo "usage: bash launch_d14.sh checks | train <checks job id> | on-node <source|pick|copying|sheet> | sample | quality"; exit 2;;
 esac
