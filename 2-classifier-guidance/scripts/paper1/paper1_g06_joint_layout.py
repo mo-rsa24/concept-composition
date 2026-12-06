@@ -277,13 +277,19 @@ def cmd_train(args):
     start_plain, _ = ps.load_net(START_NET)
     net, _ = load_start()
     attach_layout(net)
+    net.requires_grad_(True)                                    # the snapshot is saved with gradients off; every weight trains
+    frozen = [n for n, p in net.named_parameters() if not p.requires_grad]
+    if frozen:
+        raise SystemExit(f"{len(frozen)} weights would not train, first {frozen[:3]}")
+    trainable = sum(p.numel() for p in net.parameters() if p.requires_grad)
     ema, _ = load_start()
     attach_layout(ema)
     ema.requires_grad_(False)
     opt = torch.optim.Adam(net.parameters(), lr=LR, betas=BETAS)
     gen = torch.Generator().manual_seed(DRAW_SEED)
     rgen = torch.Generator().manual_seed(DRAW_SEED + prt.ROLLOUT_SEED_OFFSET)
-    state = {"update": 0, "seconds": 0.0, "loss_curve": [], "val_curve": [], "snapshots": [], "draw_sums": []}
+    state = {"update": 0, "seconds": 0.0, "loss_curve": [], "val_curve": [], "snapshots": [], "draw_sums": [],
+             "trainable_weights": trainable}
     resume = folder / "resume.pt"
     resumed = False
     if args.resume and resume.exists():
@@ -426,6 +432,7 @@ def write_record(folder, state, args, info):
                          "ema_count": "images from the fine-tune's start", "draws": "D11's (paper1_rollout_train.draw_update, seed 0)",
                          "layout_left_out": f"first noise value below {pdl.DROP_Z} (paper1_d11_layout.keep_mask)",
                          "layout_input": "Conv2d(2, 128, 3, padding=1) at zero, added to unet.enc['64x64_conv']'s output"},
+              "trainable_weights": state.get("trainable_weights"),
               "data": info, "identity_update_0": {k: v for k, v in state.get("identity_update_0", {}).items() if k != "rows_sampled_form"},
               "validation_at_update_0": state.get("validation_at_update_0"),
               "keep_rule": "the EMA snapshot with the lowest held-out loss with each held-out scene's own layout (P1-p's rule), update 0 "
