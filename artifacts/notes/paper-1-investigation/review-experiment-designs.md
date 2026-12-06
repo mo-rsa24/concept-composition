@@ -947,3 +947,94 @@ smallest size that reaches 0.9 of the full-data joint model, by the protocol's s
 trained on the 1,000-scene subset and layouts drawn only from those scenes, read blind on the 626 against full-data
 D13 and against the full-data joint model's best of 5. The target is met if it keeps counts and contact at least 600
 each, or at least 0.9 of full-data D13's.
+
+## 2026-12-06 05:27 UTC: the owner approves D15 (layouts made by a rule) and D14 (the best version at 500 and 1,000 joint scenes, with and without augmentation)
+
+The owner's target: D13's blind result (counts right 617, strict contact 615 of 626) from 5 to 15 percent of the 6,546
+joint scenes. D15 runs first, because its result decides where D14's layouts come from.
+
+### D15: layouts made by a rule in place of training scenes
+
+**Question.** Does the best version keep its result when the layouts it is given are made by a rule, so that sampling
+uses no joint scene and nothing can be copied?
+
+**The rule.** For count k, k red and k blue centres placed uniformly at random, drawn by the try's seed, inside the
+region where objects' centres fall in the single-colour training renders, with no two centres closer than the smallest
+same-colour centre distance in those renders. For touching cases, one red and one blue centre are placed at touching
+distance: the red radius plus the blue radius, each measured from the single-colour renders' object areas, times a
+factor drawn between 1.0 and 1.15. The maps are drawn exactly as `paper1_interaction.centre_maps` draws training
+maps. The rule reads only single-colour renders, which the experts already use. Its constants are fixed in code before
+any D15 picture exists.
+
+**What is run.** D13 unchanged (D11's network, P1-ct's repair at step 14 and removal at step 18, late weight 0,
+autoguidance at weight 1.5 on steps 23 to 31, four tries, `paper1_d9_pick.py pick`) on the 626, with the rule's
+layouts in place of `layouts_for`'s.
+
+**The comparison.** D15 against D13 on one sheet: only the layout's source differs.
+
+**Identities.** With `layouts_for` restored, the first 32 cases of each count equal D13's try 0 byte for byte; the
+per-call layout mismatch count is 0. Before any sampling, a sheet of 30 rule layouts beside 30 training layouts is
+saved for the owner to look at.
+
+**Blind round, 626 cases, strict contact rule, D15 and D13 on one sheet.** **Pass:** counts right not more than 5
+below D13's on the same sheet, contact not more than 8 below, and the copying share (picked pictures nearest to any one
+training scene by D11's distance read, against the same read on D13) at most 0.10. **Fail:** counts more than 15 below
+D13's, or contact below 595. Anything else is inconclusive and reported as a trade.
+
+**Prediction.** Counts right 605 to 615, contact 605 to 618, copying share under 0.05. A pass has a 0.55 chance. A
+surprise would be counts more than 15 below, meaning the network depends on layouts that look like real scenes
+(spacing, depth order) and not only on where centres are.
+
+**Cost.** Four tries on the 626 with autoguidance, about 1.7 GPU-hours; one blind round.
+
+**Studies.** Early and middle stages, conditioning. Run kind: tests a claim (sampling needs no joint data).
+
+### D14: the best version trained on 500 and 1,000 joint scenes, with and without augmentation
+
+**Question.** How far does the best version fall when its correction and layout fine-tune see only 1,000 or 500 joint
+scenes (15 and 7.6 percent), and how much of that fall do flips and shifts of those same scenes recover?
+
+**Subsets.** The G-04 protocol's nested `d0-n500` and `d0-n1000`, with its 300 held-out validation scenes.
+
+**What is trained, per subset, with and without augmentation (four networks).** (1) The correction with its centre
+head from scratch, under the protocol's budget (up to 16,000 updates, the checkpoint with the lowest validation loss);
+D5's 500-scene correction is this network for the 500, no-augmentation cell and is reused if its recipe matches. (2) D11's
+layout fine-tune on top of it, recipe and update count unchanged, scenes and layouts from the same subset only.
+
+**Augmentation.** Each training scene, with probability 0.5, is flipped left to right and shifted by a whole number of
+pixels drawn from minus 3 to plus 3 on each axis, the edges filled by repeating the border; the centre maps are moved
+identically. The correction gets three extra numbers (flipped or not, the two shifts divided by 3) through a new input
+that starts at zero, as D11 added the layout. At sampling all three are 0. Nothing else is augmented, and no new scene is
+rendered: every training picture comes from the subset. Red and blue swapping is excluded until its colour gap is
+measured.
+
+**What is sampled.** D13's pipeline unchanged except the network, on the 626. Layouts: the rule's if D15 passed;
+otherwise drawn from the same subset by `layouts_for`.
+
+**The comparisons.** Within a size, augmentation on against off: only augmentation differs. Across sizes, each
+no-augmentation set against D13 (full data): only the data differs, provided the layout source matches; if D15 passed
+and D13 used training layouts, the comparison against D13 is mixed and D15 is the full-data reference.
+
+**Identities.** With augmentation off, the training's first update equals a plain run's on the same subset. The
+counter, the autoguidance's weaker model and every other part not listed above are D13's unchanged; the builder states
+what data each was trained on, and any joint scenes among them are counted in the data the claim reports.
+
+**Blind round, 626 cases, strict contact rule, the four sets and the full-data reference on one sheet.** Per set:
+**target met:** counts right at least 607 and contact at least 605 (within 10 of D13, the spread seen between sheets).
+**Near:** both at least 600. **Short:** either below 600. For augmentation at each size: **helps:** counts or contact
+up by at least 10, neither down by more than 5; **null:** both within 5; anything else is a trade. Also read, deciding
+nothing: the distance from each picture to its nearest training scene in the subset, and each correction's best
+validation loss, to show whether it memorised.
+
+**Prediction.** 1,000 without augmentation: counts 590 to 605, contact 595 to 610 (near). 1,000 with: plus 5 to 10.
+500 without: counts 570 to 595, contact 580 to 605. 500 with: plus 10 to 20. Augmentation helps more at 500. The target
+is met at 1,000 with augmentation with a 0.35 chance. A surprise would be 500 without augmentation within 10 of D13, which
+would mean data is not what limits the method; or augmentation helping nothing at 500, which would mean the gap is not
+memorising and the sampler side has to carry it.
+
+**Cost.** Three new corrections at about 2 GPU-hours each and four layout fine-tunes at about 2 each, about 14 GPU-hours
+of training; four sets of four tries at about 1.7 each, 6.8; about 21 GPU-hours and one blind round with five sets on the
+sheet.
+
+**Studies.** Training and the whole system. Run kind: tests the hypothesis (the data claim, group 1). Source for
+augmentation with an augmentation input: Karras et al., EDM (2022), to be checked before the paper cites it.
