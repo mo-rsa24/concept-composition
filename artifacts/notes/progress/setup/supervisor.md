@@ -1384,6 +1384,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-06 15:24 UTC (cluster clock), Paper 1, **D30's first checks job (100967) stopped on a loading error, so no training ran; fixed and resubmitted.** The update-1 check loads EDM2's training state, which pickles EDM2's own modules, and the loader did not put EDM2's folder on the path (`No module named 'dnnlib'`); the selftest and the pack had passed. Fix f05dd1b6 (the loader calls `use_edm2` first; worktree `p1d30-f05dd1b6`). The first checks folder is kept as `paper1-d30-checks-try1-no-dnnlib`; the 14 trainings held behind it (100968 to 100981, never started) were cancelled. New checks job 100986; trainings 100987 to 101000 behind it, each `afterok:100986`.
 
+2026-12-06 15:56 UTC (cluster clock), Paper 1, **D30's checks pass (job 100986, every step exit 0; 23 pass fields true, none false, under `paper1-d30-checks/`), and its three base trainings are running** (100987 n1000 on mscluster138, 100993 n1000-aug on mscluster159, 100997 n500-aug on mscluster160). D23's sampling finished (100881 in 1:56, 100882 in 1:53, 100883 in 0:24); its pick (job 101027) and then its sheet run as batch jobs.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
