@@ -2662,6 +2662,19 @@
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-06T05:28:07+00:00"
+    },
+    {
+      "id": "QI36",
+      "label": "QI36 D14: the best version on 500 and 1,000 joint scenes, with and without augmentation",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D14",
+      "needs": [
+        "QI35"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-06T05:48:27+00:00"
     }
   ],
   "blocks": [
@@ -3260,7 +3273,8 @@
         "QI32",
         "QI33",
         "QI34",
-        "QI35"
+        "QI35",
+        "QI36"
       ],
       "joiner": "~~~"
     }
