@@ -61,7 +61,7 @@ discover)
     [ -e $f ] || { echo "ABORT: missing $f"; exit 3; }
   done
   space
-  [ ! -e $P/$D ] || { echo "ABORT: $P/$D exists; never overwrite"; exit 3; }
+  [ ! -e $P/$D ] || [ -z "$(ls -A $P/$D)" ] || { echo "ABORT: $P/$D holds files; never overwrite"; exit 3; }
   mkdir -p $P/$D
   log "D36 discover from $(git -C "$WT" rev-parse --short HEAD) in $WT (run folder created)"
   job=$(sbatch --parsable $BATCH --time=01:30:00 --job-name=$D $S $D $X discover --run $D)

@@ -253,11 +253,11 @@ def load_rows(device):
         h = z["hidden"]                                                  # (32, 192, 64, 64) float16
         if h.shape != (STEPS, CH, 64, 64) or list(z["step"]) != list(range(STEPS)):
             raise SystemExit(f"{rec_path(k, s)}: hidden {h.shape}, steps {list(z['step'])[:3]}...")
+        if not np.isfinite(h).all():                                     # per case on the CPU (a check over all rows at once
+            raise SystemExit(f"{rec_path(k, s)}: non-finite hidden values")   # does not fit beside them on a 12 GB card)
         t = torch.from_numpy(h).to(device)
         X[ci * ROWS_PER_CASE:(ci + 1) * ROWS_PER_CASE] = t.permute(0, 2, 3, 1).reshape(-1, CH)
         sig.append(z["sigma"].astype(np.float64))
-    if not bool(torch.isfinite(X).all()):
-        raise SystemExit("non-finite hidden values")
     return cs, X, np.stack(sig)
 
 
