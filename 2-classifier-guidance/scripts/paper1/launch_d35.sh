@@ -75,6 +75,17 @@ sample)
   job=$(sbatch --parsable $BATCH --time=01:30:00 --job-name=$R $S $R "${CMD[@]}")
   log "D35 sample (D13's try 0 first batch per count, recording the first 32; identity at seeds 0-7; then the CPU read): $job ($R)"
   ;;
+readb)
+  # D35b (design commit 62070bcc): CPU on D35's saved recordings, as a batch job (the host's view of /datasets lags)
+  [ -e $P/$R/d35-read.json ] || { echo "ABORT: D35's read is missing"; exit 3; }
+  [ ! -e $P/$R/d35b-read.json ] || { echo "ABORT: $P/$R/d35b-read.json exists; never overwrite"; exit 3; }
+  log "D35b read from $(git -C "$WT" rev-parse --short HEAD) in $WT"
+  job=$(sbatch --parsable --no-requeue --partition=batch \
+        --exclude=mscluster135,mscluster171,mscluster121,mscluster141,mscluster129,mscluster123,mscluster128,mscluster137,mscluster139,mscluster142 \
+        --time=00:30:00 --job-name=paper1-d35b-read --output=$P/logs/%x-%j.log \
+        --wrap "cd $WT && CUDA_VISIBLE_DEVICES= $PY $HERE/$X read-b --run $R")
+  log "D35b read (seam band against far object-edge band, CPU): $job ($R)"
+  ;;
 *)
-  echo "usage: bash launch_d35.sh smoke | sample"; exit 2 ;;
+  echo "usage: bash launch_d35.sh smoke | sample | readb"; exit 2 ;;
 esac

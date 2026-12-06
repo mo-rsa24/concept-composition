@@ -553,6 +553,148 @@ def cmd_read(argv):
     print(json.dumps({"early": early, "late": late, "cases_with_contact": len(used), "umap": umap_rec}), flush=True)
 
 
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# read-b: D35b, the seam against other object edges (review-experiment-designs.md, 'D35b, written before it is computed', commit
+# 62070bcc). CPU, on D35's saved recordings; nothing is sampled. Fixed here before any number:
+#   colour masks   paper1_sample.colour_masks of the finished picture against the mean empty scene (the masks the pixel contact
+#                  rule uses): red where foreground and R - B > 0.1, blue where foreground and B - R > 0.1.
+#   contact        D35's contact pixels (contact_pixels above); dc = Euclidean distance to the nearest contact pixel.
+#   object edge    EDGE_RULE: a red pixel with at least one pixel of its 3 x 3 neighbourhood not red (red minus its 3 x 3 erosion,
+#                  pixels outside the picture counted as not red), and the same for blue; the edge set is the union of the two.
+#   far edge       edge pixels with dc > FAR_EDGE_PX (6).
+#   seam band      pixels with dc <= BAND_PX (3).
+#   edge band      pixels within BAND_PX (3) of a far-edge pixel (Euclidean). Every such pixel has dc > 3, so the bands are disjoint
+#                  (checked per case).
+#   quantity       per case and step, each band's energy per pixel as a share of the case's energy at that step (energy: squared
+#                  correction summed over channels); per step, ratio = mean over cases of the seam band's per-pixel share / mean over
+#                  cases of the edge band's per-pixel share (D35's aggregation); the median of per-case ratios beside it.
+#   cases          D35's 61 cases with a contact pixel; a case with no far-edge pixel has no edge band and is left out (counted).
+#   lines          late (steps 22 to 31), window ratio = mean over the window's steps and cases of the seam per-pixel share / the
+#                  same for the edge band: 'seam-specific late' at least SEAM_LATE_MIN (3), 'edge-wide late' at most EDGE_WIDE_MAX
+#                  (1.5), between: inconclusive. The same lines are reported at steps 0 to 8, deciding nothing.
+FAR_EDGE_PX, BAND_PX = 6, 3
+SEAM_LATE_MIN, EDGE_WIDE_MAX = 3.0, 1.5
+EDGE_RULE = ("object edge: a red pixel with at least one pixel of its 3 x 3 neighbourhood not red (red minus its 3 x 3 erosion, "
+             "outside the picture counted as not red), and the same for blue; union of the two")
+PREDICTION_B = "about 3 to 5 late, about 1 to 2 early"
+
+
+def object_edges(pic01, empty):
+    import torch
+    sys.path.insert(0, str(HERE))
+    import paper1_sample as ps
+    from scipy import ndimage
+    red, blue = ps.colour_masks(torch.from_numpy(pic01)[None], empty)
+    out = np.zeros((64, 64), bool)
+    for m in (red[0].numpy(), blue[0].numpy()):
+        out |= m & ~ndimage.binary_erosion(m, structure=np.ones((3, 3), bool), border_value=0)
+    return out
+
+
+def line_b(r):
+    return "seam-specific late" if r >= SEAM_LATE_MIN else ("edge-wide late" if r <= EDGE_WIDE_MAX else "inconclusive")
+
+
+def cmd_read_b(argv):
+    import torch
+    from PIL import Image
+    from scipy import ndimage
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run", required=True)
+    a = ap.parse_args(argv)
+    top = resolve(a.run)
+    paths = {n: top / n for n in ("d35b-read.json", "d35b-read.md", "d35b-seam-against-edges.png")}
+    for p in paths.values():
+        if p.exists():
+            raise SystemExit(f"{p} exists; refusing to overwrite")
+    d35 = json.loads((top / "d35-read.json").read_text())
+    empty = torch.load(MEAN_EMPTY, map_location="cpu")
+    seam, edge, kept, no_edge = [], [], [], []
+    for k in COUNTS:
+        for s in first_seeds(k, RECORD_ROWS):
+            pic = np.asarray(Image.open(top / f"c{k}" / f"count-{k}" / f"{s:06d}.png").convert("RGB")).astype(np.float32) / 255.0
+            con = contact_pixels(pic, empty)
+            if not con.any():
+                continue
+            dc = ndimage.distance_transform_edt(~con)
+            far = object_edges(pic, empty) & (dc > FAR_EDGE_PX)
+            name = f"count-{k}/{s:06d}"
+            if not far.any():
+                no_edge.append(name)
+                continue
+            sb = dc <= BAND_PX
+            eb = ndimage.distance_transform_edt(~far) <= BAND_PX
+            if (sb & eb).any():
+                raise SystemExit(f"{name}: the seam and edge bands overlap")
+            corr = np.load(top / f"c{k}" / "recordings" / f"count-{k}" / f"{s:06d}.npz")["correction"].astype(np.float32)
+            energy = (corr ** 2).sum(1)
+            tot = energy.reshape(STEPS, -1).sum(1)
+            seam.append((energy * sb).reshape(STEPS, -1).sum(1) / tot / sb.sum())
+            edge.append((energy * eb).reshape(STEPS, -1).sum(1) / tot / eb.sum())
+            kept.append({"case": name, "seam_band_pixels": int(sb.sum()), "edge_band_pixels": int(eb.sum()),
+                         "far_edge_pixels": int(far.sum())})
+    n_contact = len(kept) + len(no_edge)
+    if n_contact != d35["cases_with_contact"]:
+        raise SystemExit(f"{n_contact} cases with contact, D35 read {d35['cases_with_contact']}")
+    seam, edge = np.array(seam), np.array(edge)                    # (cases, 32)
+    ratio = seam.mean(0) / edge.mean(0)
+    med = np.median(seam / edge, 0)
+
+    def window(steps):
+        r = float(seam[:, list(steps)].mean() / edge[:, list(steps)].mean())
+        return {"seam_per_pixel_share": float(seam[:, list(steps)].mean()), "edge_per_pixel_share": float(edge[:, list(steps)].mean()),
+                "ratio": round(r, 4), "per_step_ratio_min": round(float(ratio[list(steps)].min()), 4),
+                "per_step_ratio_max": round(float(ratio[list(steps)].max()), 4), "line": line_b(r)}
+    late, early = window(LATE_STEPS), window(EARLY_STEPS)
+    fig, ax = plt.subplots(figsize=(8, 4.8))
+    ax.plot(range(STEPS), ratio, "o-", color="#1f4e79", label="mean seam per-pixel share / mean edge per-pixel share")
+    ax.plot(range(STEPS), med, "s:", color="#888888", ms=3, label="median of per-case ratios")
+    ax.axhline(SEAM_LATE_MIN, color="#b22222", ls="--", lw=1, label=f"seam-specific line ({SEAM_LATE_MIN:g})")
+    ax.axhline(EDGE_WIDE_MAX, color="#2e8b57", ls="--", lw=1, label=f"edge-wide line ({EDGE_WIDE_MAX:g})")
+    ax.axhline(1.0, color="k", lw=0.5)
+    ax.axvspan(-0.5, 8.5, color="#888888", alpha=0.08)
+    ax.axvspan(21.5, 31.5, color="#b22222", alpha=0.08)
+    ax.set_xlabel("sampler step (0 = noise level 80, 31 = noise level 0.002); shaded: steps 0-8 and 22-31")
+    ax.set_ylabel("correction energy per pixel: seam band / edge band")
+    ax.set_title(f"Within {BAND_PX} px of contact against within {BAND_PX} px of object edges more than {FAR_EDGE_PX} px from "
+                 f"contact ({len(kept)} cases)", fontsize=9)
+    ax.legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(paths["d35b-seam-against-edges.png"], dpi=130)
+    plt.close(fig)
+    out = {"design": "review-experiment-designs.md, D35b: the seam against other object edges (commit 62070bcc)",
+           "prediction": PREDICTION_B, "edge_rule": EDGE_RULE, "far_edge_px": FAR_EDGE_PX, "band_px": BAND_PX,
+           "colour_masks": "paper1_sample.colour_masks of the finished picture against the mean empty scene (the pixel contact rule's)",
+           "aggregation": "per case and step, band energy per pixel as a share of the case's energy at that step; ratio = mean over "
+                          "cases of the seam band's / mean over cases of the edge band's",
+           "cases_with_contact": n_contact, "cases_read": len(kept), "cases_without_far_edge": no_edge,
+           "late_steps_22_31": late, "early_steps_0_8_deciding_nothing": early,
+           "lines": {"seam-specific late": f"ratio at least {SEAM_LATE_MIN}", "edge-wide late": f"ratio at most {EDGE_WIDE_MAX}",
+                     "inconclusive": "between"},
+           "ratio_by_step": [round(float(v), 4) for v in ratio], "median_case_ratio_by_step": [round(float(v), 4) for v in med],
+           "band_pixels_mean": {"seam": float(np.mean([c["seam_band_pixels"] for c in kept])),
+                                "edge": float(np.mean([c["edge_band_pixels"] for c in kept]))},
+           "cases": kept, "figure": str(paths["d35b-seam-against-edges.png"])}
+    paths["d35b-read.json"].write_text(json.dumps(out, indent=1) + "\n")
+    md = ["# D35b: the seam against other object edges", "",
+          f"Design: review-experiment-designs.md, D35b (commit 62070bcc). D35's recordings, {len(kept)} of its {n_contact} cases with "
+          f"a contact pixel ({len(no_edge)} have no object edge more than {FAR_EDGE_PX} px from contact).", "",
+          f"Ratio: correction energy per pixel within {BAND_PX} px of contact, divided by correction energy per pixel within "
+          f"{BAND_PX} px of object edges more than {FAR_EDGE_PX} px from any contact. {EDGE_RULE}.", "",
+          "| Steps | Ratio | Per-step range | Line read |", "|---|---|---|---|",
+          f"| 22 to 31 | {late['ratio']} | {late['per_step_ratio_min']} to {late['per_step_ratio_max']} | {late['line']} |",
+          f"| 0 to 8 (deciding nothing) | {early['ratio']} | {early['per_step_ratio_min']} to {early['per_step_ratio_max']} | "
+          f"{early['line']} |", "",
+          "Per-step ratio, steps 0 to 31: " + ", ".join(f"{v:g}" for v in out["ratio_by_step"]), "",
+          f"Prediction (registered): {PREDICTION_B}.", "",
+          f"Figure: `{paths['d35b-seam-against-edges.png']}`", ""]
+    paths["d35b-read.md"].write_text("\n".join(md))
+    print(json.dumps({"late": late, "early": early, "cases_read": len(kept), "cases_without_far_edge": len(no_edge)}), flush=True)
+
+
 def cmd_umap(argv):
     """Base miniforge python (umap 0.5.12): fits the projection and draws it; prints one JSON line."""
     import umap
@@ -591,7 +733,7 @@ def main():
     argv = sys.argv[1:]
     if not argv:
         raise SystemExit("usage: paper1_d35_where.py record|identity|read|umap ...")
-    cmd = {"record": cmd_record, "identity": cmd_identity, "read": cmd_read, "umap": cmd_umap}.get(argv[0])
+    cmd = {"record": cmd_record, "identity": cmd_identity, "read": cmd_read, "read-b": cmd_read_b, "umap": cmd_umap}.get(argv[0])
     if cmd is None:
         raise SystemExit(f"unknown command {argv[0]}")
     cmd(argv[1:])
