@@ -69,7 +69,7 @@ read --run paper1-d31-blind-256 (the bar, the design's, fixed here before any ca
   the automatic reads; network calls per picture; KID; too many, too few and wrong split; controls overall and per list (below 0.85
   flagged); overlap agreement; the pixel contact rule against the calls; the prediction.
 
-  bash launch_d31_tries.sh ...   (written when sampling starts; the commands are in the hand-back of the training step)
+  bash launch_d31_tries.sh sample | pick | quality | sheet   (see its header)
   python paper1_d31_tries.py read --run paper1-d31-blind-256
 """
 import argparse
