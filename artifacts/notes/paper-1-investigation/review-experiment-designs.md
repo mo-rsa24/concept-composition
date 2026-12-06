@@ -1127,3 +1127,46 @@ about 1.7 GPU-hours of sampling. The three forms share one blind round.
 
 **Studies.** Training and the correction's form. Run kind: tries a new idea (group 2). Sources: Hu et al., LoRA (ICLR
 2022), to be checked before the paper cites it.
+
+## 2026-12-06 07:08 UTC: the owner approves D19 (rule layouts placed where objects sit in single-colour renders)
+
+D15 passed blind: rule-made layouts read counts right 614 and contact 621 against D13's 619 and 613 on one sheet, with
+the copying share down from 0.40 to 0.042. Outside its pass mark, KID rose from 176 to 286: the rule spreads centres
+evenly over the region, while objects in real scenes sit higher in the frame.
+
+### D19: rule layouts with centres drawn from where objects sit in single-colour renders
+
+**Question.** Does drawing the rule's centres from where objects actually sit recover picture quality, with counts,
+contact and the absence of copying kept, and still no joint scene used?
+
+**The rule.** D15's rule with one change. Each red centre is drawn from the distribution of object centres in the red
+single-colour renders, and each blue centre from the blue renders' distribution, both read as a two-dimensional
+histogram on the 64 by 64 grid and smoothed by a Gaussian of 1 pixel. For touching cases, the touching pair's red centre
+is drawn this way and the blue centre placed at D15's touching distance in a direction drawn uniformly, redrawn until it
+lies inside the region. D15's minimum spacing and map drawing are unchanged. The histograms and constants are fixed in
+code before any D19 picture exists, and a sheet of 30 D19 layouts beside 30 D15 layouts and 30 training layouts is saved
+for the owner to look at.
+
+**What is run.** D15 unchanged except the layout rule, on the 626.
+
+**The comparison.** D19 against D15 on one sheet: only where the centres are drawn from differs.
+
+**Identity.** With D15's rule restored, the first 32 cases of each count equal D15's try 0 byte for byte.
+
+**Blind round, 626 cases, strict contact rule, D19 and D15 on one sheet.** **Pass:** KID on the 626 at least 20 percent
+below D15's with 95 percent intervals apart, counts right not more than 5 below D15's on the same sheet, contact not
+more than 8 below, copying share at most 0.10. **Null on quality:** KID less than 10 percent below D15's. **Fail:**
+counts more than 15 below D15's, or contact below 595. Anything else is inconclusive and reported as a trade.
+
+**Prediction.** KID 200 to 250 against 286; counts and contact within 5 of D15's; copying share under 0.05. A pass has a
+0.5 chance. A surprise would be no fall in KID, meaning the quality gap comes from how objects are arranged relative to
+each other (depth order, spacing) and not from where they sit in the frame.
+
+**Its effect on D14.** If D19 passes before D14's blind round has started, D14's four sets are sampled again with D19's
+layouts and read with D19 as their full-data reference; D14's pass marks are unchanged. Otherwise D14 is read as it
+stands, with D15 as its reference.
+
+**Cost.** About 1.7 GPU-hours and one blind round; 6.8 GPU-hours more if D14 is sampled again.
+
+**Studies.** Early and middle stages, conditioning. Run kind: tests a claim (sampling needs no joint data, at full
+quality).
