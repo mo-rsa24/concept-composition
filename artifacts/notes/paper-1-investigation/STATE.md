@@ -57,6 +57,8 @@ programme without a recorded reason.
   conclusions: built by the supervisor once the five records above land.
 
 ## Decisions
+- 2026-12-06: owner's choice: the paper's final pictures use D19's layouts; D14 keeps D15's as registered.
+
 - 2026-12-06: D19 inconclusive, a trade: counts and contact kept (608, 613 vs D15's 609, 616), KID 246 vs 286 (14 percent, short of 20). D14 keeps D15's layouts.
 
 - 2026-12-06: D15 passes (counts 614 vs 619, contact 621 vs 613, copying 0.04 vs 0.40; KID 286 vs 176). Rule-made layouts replace training-scene layouts; D14 samples with them.
