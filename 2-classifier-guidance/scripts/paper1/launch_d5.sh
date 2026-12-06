@@ -7,6 +7,8 @@
 #                              straight 40-update correction against one stopped at 20 and resumed, EDM2's accumulation check, a
 #                              joint smoke training in two parts (6,144 then 12,288 images), its validation and 4 pictures, and the
 #                              read on existing picture folders
+#   bash launch_d5.sh smoke-joint  the smoke's joint half again, in paper1-d5-smoke/joint32 (after job 100609 ran out of memory at 64
+#                              images per pass), then the read on existing picture folders
 #   bash launch_d5.sh launch   the five trainings in three chains (one job running per chain, so at most three at once), each
 #                              training in two one-day parts (the second exits at once if the first finished), then each model's
 #                              pictures on the 384 and the 626, then the read
@@ -24,7 +26,7 @@ G=$HERE/paper1_gpu.sbatch
 D=paper1_d5.py
 OUTF=$P/launch/d5.submitted.txt
 MICRO=${MICRO:-2}          # the correction's chunks per update on a 12 GB card (the smoke's split check covers this number)
-BATCH_GPU=${BATCH_GPU:-64} # the joint model's images per pass (EDM2 accumulates 256 per update)
+BATCH_GPU=${BATCH_GPU:-32} # the joint model's images per pass (EDM2 accumulates 256 per update); 64 ran out of memory on a 3060 (job 100609)
 PART=22                    # one-day parts: each training part stops after this many hours and the next continues it
 
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no -- 2-classifier-guidance/scripts/paper1)" ] \
@@ -62,6 +64,19 @@ EOF
     + paper1_joint_model.py sample --run $S/joint/rows --model $P/$S/joint --seeds 20000-20003 --counts 1,3 \
     + $D read --run $S/read --no-wandb --pictures-override $P/$S/pictures-override.json)
   log "D5 smoke from $COMMIT in $WT: $id ($S, batch)"
+  ;;
+smoke-joint)
+  S=paper1-d5-smoke
+  for r in joint32 joint32/rows read; do mkdir -p $P/$S/$r; done
+  JS="--images 12288 --snapshot-at 6144,12288 --status 3072 --checkpoint-images 6144 --batch-gpu $BATCH_GPU"
+  id=$(sbatch $BATCH --time=02:00:00 --job-name=$S-joint32 $G $S \
+    $D joint-pack --run $S/joint32 --subset d0-n100 \
+    + $D joint-train --run $S/joint32 $JS --part-hours 0.04 \
+    + $D joint-train --run $S/joint32 $JS \
+    + $D joint-validate --run $S/joint32 --no-wandb \
+    + paper1_joint_model.py sample --run $S/joint32/rows --model $P/$S/joint32 --seeds 20000-20003 --counts 1,3 \
+    + $D read --run $S/read --no-wandb --pictures-override $P/$S/pictures-override.json)
+  log "D5 smoke, joint half at $BATCH_GPU per pass, from $COMMIT in $WT: $id ($S/joint32, batch)"
   ;;
 launch)
   for r in corr-n100 corr-n500 joint-n100 joint-n500 joint-full read; do mkdir -p $P/paper1-d5-$r; done
