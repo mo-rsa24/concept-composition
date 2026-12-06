@@ -2762,6 +2762,19 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-06T13:38:15+00:00",
       "note": "fine-tunes for seeds 1, 2 running (end ~00:35 UTC 7 Dec); owner anchor sheet waiting for the owner"
+    },
+    {
+      "id": "QI43",
+      "label": "QI43 D30: the joint model given layouts on D14's four scene sets",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D30",
+      "needs": [
+        "QI34"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-06T14:29:44+00:00"
     }
   ],
   "blocks": [
@@ -3367,7 +3380,8 @@
         "QI39",
         "QI40",
         "QI41",
-        "QI42"
+        "QI42",
+        "QI43"
       ],
       "joiner": "~~~"
     }
