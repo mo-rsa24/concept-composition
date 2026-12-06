@@ -1624,3 +1624,24 @@ rewritten around that, with the layout input credited as the source of contact.
 
 **Cost.** About 6 GPU-hours per training from G-06's measured run, four trainings, so about 24 GPU-hours, about 0.6
 sampling hours per set, and one blind round shared with D14's sheet. Run kind: the fair rival for the data claim.
+
+## 2026-12-06 12:56 UTC: D23's sealed seeds, replaced
+
+EXP-F-07's sealed range (60,000 to 60,255) is not sealed: P1-cj sampled seeds 60,000 to 60,341 at count 1, saved every
+step's state and trained a classifier on them, and P1-dg read the pictures. The starting noise depends on the seed
+alone, so every one of those noises has been seen at every count.
+
+**The new sealed ranges.** Seeds 90,000 to 90,255 for D23's read, and 91,000 to 91,255 for the paper's final number
+(the second sealed set D23 names). A search of the paper's scripts and the supervisor record finds no seed in the
+90,000s used (ranges in use: the 10,000s for tuning, 20,000 to 20,255 for the 626, the 30,000s for the check set,
+50,000 to 51,023, 60,000 to 61,023, 80,000 to 80,255, and the separate 8,090,000 base). **No run, probe, classifier or
+reading may sample a seed in 90,000 to 91,999 except D23 and the final read.** The cases are chosen from these seeds
+by the same rule that chose the 626 from 20,000 to 20,255, and their number per count is written into the recipe file
+before any picture of the method is sampled.
+
+**Nothing else in D23 changes.** Its pass marks are shares (counts right and contact each no more than 3 percentage
+points below the recipe's share on the 626), so they hold for whatever number of cases the rule selects.
+
+**D24, automatic read beside it (the blind round decides).** The joint model's five tries re-picked with D9's rule
+reach contact 612 against our 613, against a lead of about 110 under its counts-only pick. The prediction was a rise
+to 560 to 600 with our lead falling to 15 to 55; the automatic read says the pick rule carried nearly all of it.
