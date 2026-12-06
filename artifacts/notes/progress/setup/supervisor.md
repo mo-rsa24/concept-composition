@@ -1366,6 +1366,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-06 12:57 UTC (cluster clock), Paper 1, **D23 resumed on the fresh sealed range the design session registered: seeds 90,000 to 90,255 for D23, 91,000 to 91,255 reserved for the paper's final read, and no run may sample 90,000 to 91,999.** Cases chosen by the 626's rule, counts per k written into the recipe file before sampling; D23's share bars unchanged. The builder first checks that no earlier file used any seed in that range.
 
+2026-12-06 13:01 UTC (cluster clock), Paper 1, **D24 reads INCONCLUSIVE: with the joint model's tries picked by our rule, our contact lead shrinks from about 110 cases to 12 (ours 619, joint 607), between the no-lead line (10 or less) and the lead-stands line (20 or more).** Blind round on `paper1-d24-blind-626` (16 lists, read job 100868); our side is the paper's recipe (D15's picked pictures). Counts right: ours 610, joint 603. Deciding nothing: paired contact 19 only ours against 7 only the joint model (exact p 0.014 for ours better); counts 23 against 16 (p 0.17). Controls 52 of 60; every list's rows checked against the key. Calls per picture: joint five tries 333, ours 1,697. Prediction (joint contact 560 to 600, our lead 15 to 55) was too low for the joint model. The pick rule accounts for about 100 of the 110-case lead the record quoted; from now on no contact comparison is quoted with different pick rules on its two sides (D24's rule). Beside EXP-G-06 (the joint model given the layout too: contact 624 against D13's 614), our full-data contact lead is gone once the joint model gets both the layout and the pick.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
