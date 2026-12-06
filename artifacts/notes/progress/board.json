@@ -2620,6 +2620,20 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-05T14:04:21+00:00",
       "note": "PASSES blind: counts 601 vs 600, contact 620 vs 621, KID 402 to 240; the best version"
+    },
+    {
+      "id": "QI33",
+      "label": "QI33 D13: the layout input inside the best version",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D13",
+      "needs": [
+        "QI28",
+        "QI32"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-06T00:46:36+00:00"
     }
   ],
   "blocks": [
@@ -3215,7 +3229,8 @@
         "QI29",
         "QI30",
         "QI31",
-        "QI32"
+        "QI32",
+        "QI33"
       ],
       "joiner": "~~~"
     }
