@@ -10,7 +10,8 @@
 #   bash launch_d33.sh read       CPU here: the automatic read (paper1-d33-626/auto-read), then the sheet: items, build (refuses if
 #                                 seeds 1500 to 1504 appear in any earlier key.json or lists.json), lists (leak check), recheck, and a
 #                                 check that calls/ holds no CSV, into paper1-d33-blind-150
-#   bash launch_d33.sh on-node read   the CPU stage as a batch job (the host's view of /datasets can be stale)
+#   bash launch_d33.sh recheck    CPU here: the sheet's recheck (leak check with the current leak words) and the no-CSV check
+#   bash launch_d33.sh on-node <read|recheck>   the CPU stage as a batch job (the host's view of /datasets can be stale)
 # Reader, committed before any reviewer: python paper1_d33_regions.py read --run paper1-d33-blind-150
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -26,7 +27,7 @@ ID=paper1-d33-identity
 R=paper1-d33-626
 BR=paper1-d33-blind-150
 OUTF=$P/launch/d33.submitted.txt
-STAGE=${1:?identity, sample, read or on-node}
+STAGE=${1:?identity, sample, read, recheck or on-node}
 
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no -- 2-classifier-guidance/scripts/paper1)" ] \
   || { echo "ABORT: uncommitted changes in $WT; jobs must run committed code"; exit 3; }
@@ -73,13 +74,23 @@ read)
   [ "$csv" = 0 ] || { echo "ABORT: $csv CSV files in $P/$BR/calls before any reviewer ran"; exit 3; }
   log "D33 automatic read ($R/auto-read/auto-read.json) and blind sheet built ($BR; no CSV in calls/)"
   ;;
+recheck)
+  [ ! -e $P/$BR/check-recheck.json ] || { echo "ABORT: $P/$BR/check-recheck.json exists; never overwrite"; exit 3; }
+  log "D33 sheet recheck (CPU, $(hostname -s)) from $(git -C "$WT" rev-parse --short HEAD)"
+  cd "$WT"
+  export CUDA_VISIBLE_DEVICES=""
+  $PY $HERE/$X recheck --run $BR
+  csv=$(find $P/$BR/calls -name '*.csv' | wc -l)
+  [ "$csv" = 0 ] || { echo "ABORT: $csv CSV files in $P/$BR/calls before any reviewer ran"; exit 3; }
+  log "D33 sheet rechecked ($BR/check-recheck.json; no CSV in calls/)"
+  ;;
 on-node)
-  what=${2:?read}
-  [ "$what" = read ] || { echo "on-node runs read"; exit 2; }
+  what=${2:?read or recheck}
+  case "$what" in read|recheck) ;; *) echo "on-node runs read or recheck"; exit 2 ;; esac
   job=$(sbatch --parsable --no-requeue --partition=batch --exclude=$EXCLUDE --time=01:00:00 --cpus-per-task=4 \
-        --job-name=paper1-d33-read --output=$P/logs/paper1-d33-read-%j.log --wrap "bash $HERE/launch_d33.sh read")
-  log "D33 read on a batch node: $job (log $P/logs/paper1-d33-read-$job.log)"
+        --job-name=paper1-d33-$what --output=$P/logs/paper1-d33-$what-%j.log --wrap "bash $HERE/launch_d33.sh $what")
+  log "D33 $what on a batch node: $job (log $P/logs/paper1-d33-$what-$job.log)"
   ;;
 *)
-  echo "usage: bash launch_d33.sh identity | sample | read | on-node read"; exit 2 ;;
+  echo "usage: bash launch_d33.sh identity | sample | read | recheck | on-node <read|recheck>"; exit 2 ;;
 esac

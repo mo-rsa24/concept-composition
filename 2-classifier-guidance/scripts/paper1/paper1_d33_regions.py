@@ -143,8 +143,10 @@ N_LISTS = 3
 ADAPT_ROW, FIXED_ROW = "adapt_one_try", "fixed_one_try"
 ROWS = (ADAPT_ROW, FIXED_ROW)
 ROW_ARM = {ADAPT_ROW: "adapt", FIXED_ROW: "fixed"}
+# The bare arm words "fixed" and "adapt" are not leak words: P1-da's brief, copied word for word, says "The rule for touching, fixed
+# before any picture was shown". The row names (fixed_one_try, adapt_one_try) and every run folder name stay leak words.
 SOURCE_NAMES = ("paper1-d33-626", "paper1-d33-identity", "paper1-d33-rule", "paper1-first-row-paste", "paper1-first-row-paste-lower",
-                "auto-read", "allocation", "fixed", "adapt", "rule-count")
+                "auto-read", "allocation", "rule-count", "paper1-d33-626/fixed", "paper1-d33-626/adapt")
 
 
 def sha_file(path):
