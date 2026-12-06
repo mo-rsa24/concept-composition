@@ -96,6 +96,8 @@ Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs i
 - Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
+- 2026-12-06: D35b inconclusive: seam against far object edges 2.0 at steps 22 to 31 (lines 3 and 1.5), about 2 at every step, peak 2.76 at step 19; a seam-only patch correction is not supported.
+
 - 2026-12-06: D35: the correction concentrates near contact at every step (13.8 times the area share late, 8.1 early); local late holds, global early does not, so a late-only patch correction is not yet supported.
 - 2026-12-06: D33 better by its lines (adapt beats fixed weights, contact 60 vs 9 of 75 blind), but the paste still beats both; the zero-joint-data point stays with the paste.
 
