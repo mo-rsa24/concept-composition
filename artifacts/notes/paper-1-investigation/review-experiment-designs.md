@@ -1932,3 +1932,19 @@ the recipe. The prediction (contact 5 to 15 below) was far too mild: contact is 
 tries are what reach it. The step-14 choice read the step-14 preview with the learned counter, as the design says; the
 design's aside that the repair makes the same read was wrong (the repair reads that preview with the blob counter), and
 the choice of counter changes nothing in the verdict. The recipe's call count is a cost of reaching contact, not waste.
+
+**D36 (supervisor's read): the expectation fails.** No feature fires mostly near contact (largest near-contact share
+0.145, median 0.041, against 0.5); contact is no feature's best truth (largest correlation +0.21). Blind names matched the
+renderer's truths for 57 of 128 features, and features named "red-blue contact" are object features. Zeroing the top 4
+features meets the bar (counts and contact change, in cases of 64: feature 18 −38 and −31, 125 −5 and −27, 107 −9 and −5,
+12 −11 and −21); features 5 to 8, every doubling and the random direction do nothing.
+
+**Unregistered look at D36's saved pictures: the strong features are colour owners.** Red and blue pixel areas (red: R
+exceeds G and B by 40 grey levels; blue: B exceeds R by 30 and G by 15) in each of the 256 finished pictures of
+`paper1-d36-perturb/none/c*/count-*/`, against the same picture with a feature zeroed. Feature 18 off: blue area kept at a
+median 0.12 of its normal size and mostly gone (under 20 percent) in 142 of 256 pictures, red kept at 0.97 and gone in 8.
+Feature 125 off: red kept at 0.06 and gone in 186, blue kept at 1.48 and gone in 2. Feature 12 off: blue gone in 95, red in
+1. Feature 107 off: red kept at 0.69, gone in 14, blue untouched. Random direction: both at 1.00, none gone. This is a
+reading made after the result with thresholds chosen on the spot, so it decides nothing; it says the correction's
+strongest parts each carry one colour's objects, which matches the experts' colour-blind counting (2026-12-06 20:40 UTC
+section): the correction's main work is deciding which objects are red and which are blue.
