@@ -1079,3 +1079,51 @@ more than 10 below. **Target met:** counts at least 607 and contact at least 605
 
 **Studies.** Training and the correction's architecture. Run kind: tries a new idea (group 2). Source: Zhang et al.,
 ControlNet (ICCV 2023), to be checked before the paper cites it.
+
+## 2026-12-06 06:33 UTC: the owner approves two more forms of the correction beside D16, at 500 joint scenes
+
+Both run with D16, on its blind sheet, under D16's rule: after D14's 500-scene sets have read, and not at all if D14's
+500-scene set without augmentation already meets the target (counts right at least 607 and contact at least 605).
+Each is trained on `d0-n500` with D14's no-augmentation budget (up to 16,000 updates, the lowest loss on the 300
+held-out scenes), uses D14's 500-scene counter, and is sampled in D13's pipeline with layouts from D14's source. The
+builder states, before training, which of the correction's other parts (the centre head, the layout input, the second
+application) each form carries and how. A part a form cannot carry makes its comparison mixed, and it is reported so.
+
+### D17: the correction as low-rank adapters on both experts
+
+**What is trained.** Low-rank adapters, rank 16, on every convolution and attention projection of the red and the blue
+expert; the empty expert stays frozen. The correction is the adapted red and blue guesses minus the frozen red and blue
+guesses. The adapters are switched on only when composing. The layout enters each adapted expert through two extra input
+channels joined by a convolution that starts at zero. At update 0 the output equals the plain sum's.
+
+**What it gives up.** Each adapted expert sees only the noisy picture and its own label, never the other expert's guess.
+The record prices that: giving the correction only the sum of the experts' guesses cost 14 counts and 43 contacts on the
+626 (P1-z).
+
+**Prediction.** Against D14's 500-scene set: counts plus 0 to 15, contact minus 10 to plus 5.
+
+### D18: the correction as the gradient of one learned number
+
+**What is trained.** P1-cf's form: a head reads the three experts' inner features and outputs one number per picture;
+the correction is a learned scale times that number's gradient with respect to the picture, trained through the ordinary
+denoising loss on the composed guess. P1-cf's cheaper variant (the head reads the picture through its own small path
+beside detached expert features), which matched Method A at full data, is used unchanged.
+
+**Why.** The form can only produce directions that are a gradient, which rules out many wrong answers. It matched the
+correction trained from scratch at full data, and it has not been tried with little data.
+
+**Prediction.** Against D14's 500-scene set: counts and contact each within 10.
+
+### Comparisons and pass marks for D16, D17 and D18
+
+Each form against D14's 500-scene set without augmentation, on one blind sheet with D13: only the network's form
+differs. **Supports:** counts or contact at least 10 above, neither more than 5 below. **Null:** both within 5.
+**Against:** either more than 10 below. **Target met:** counts at least 607 and contact at least 605. A surprise would be
+D18 ahead of D16, which would mean the gradient-only constraint matters more than starting from the expert.
+
+**Cost.** D17 about 4 to 6 GPU-hours of training (back-propagation through two 124-million-weight experts). D18 up to
+about 23 GPU-hours on an RTX 3060 at P1-cf's measured rate (43.4 hours for 30,000 updates), fewer on a faster card. Each
+about 1.7 GPU-hours of sampling. The three forms share one blind round.
+
+**Studies.** Training and the correction's form. Run kind: tries a new idea (group 2). Sources: Hu et al., LoRA (ICLR
+2022), to be checked before the paper cites it.
