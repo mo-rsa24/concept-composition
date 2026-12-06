@@ -2729,11 +2729,11 @@
       "needs": [
         "QI34"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-06T13:35:42+00:00",
-      "note": "D24 inconclusive (lead 12); D23 sampling 647 sealed cases (jobs 100881-100883, ~16:00 UTC)"
+      "updated": "2026-12-06T16:06:11+00:00",
+      "note": "D23 survives (639/647 counts, 634 contact); D24 inconclusive (lead 12)"
     },
     {
       "id": "QI41",
