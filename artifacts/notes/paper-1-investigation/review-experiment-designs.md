@@ -1257,3 +1257,119 @@ about 25 tries, since its 333 calls cover five.
 **What this changes.** No published result shows any of these methods working on 500 scenes; each was shown at
 thousands or more. The assessment says so itself. The proposals stay as designs to test, ranked by what this project has
 measured, and the 3,000-scene result should be found before any scaling figure is drawn.
+
+## 2026-12-06 08:33 UTC: the owner approves the recommendations from the outside assessment, and the joint-data curve as the paper's main result
+
+### What already exists for the curve
+
+P1-ba read the earlier method (one try, correction applied twice per step, no repairs, automatic reads) trained on 1,500,
+3,000 and 7,274 joint scenes, all at 48,000 updates (`paper1-p1ba-scaling/read/count-read.json`):
+
+| Joint scenes | Counts right | Contact | Both right |
+|---|---|---|---|
+| 1,500 | 213 | 510 | 159 |
+| 3,000 | 301 | 534 | 251 |
+| 7,274 | 299 | 572 | 266 |
+
+Counts stopped rising by 3,000 scenes; contact kept rising. These are one-try automatic reads of an older method, so they
+place the curve's shape, not its height for the best version. The 7,274 run trained on the held-out scenes as well,
+which the current correction (6,546) does not.
+
+### D16, a second experiment: the copied encoder kept frozen
+
+Beside D16's trainable copy, a version in which the copied encoder stays frozen and only the zero-initialised joins,
+new per-layer scale factors and the output layers train (about 1 to 3 million weights, against about 60 million for a
+trainable encoder copy). Same subset, budget, counter and pipeline as D16; read on D16's sheet under D16's pass marks,
+against D14's 500-scene set and against D16's trainable copy. Prediction: within 10 of the trainable copy on both,
+because 500 scenes cannot fit 60 million weights well. Cost about 2 to 4 GPU-hours. Source: DiffFit (Xie et al., ICCV 2023,
+2304.06648) for training only scales and biases.
+
+### D20: a counter trained only on single-colour renders
+
+**Question.** Can a counter that never saw a joint scene count red and blue objects in composed pictures well enough to
+run the pick and the step-18 removal?
+
+**What is trained.** A small network (100,000 to 500,000 weights) that takes a picture and a colour (red or blue) and
+predicts a map of that colour's object centres, counted as its local peaks (the CenterNet idea, Zhou et al., arXiv
+1904.07850). Trained on 3,000 red, 3,000 blue and 500 empty single-colour renders with centre maps from their saved scene
+files; the other colour's renders serve as examples with no objects of the asked colour; Gaussian noise at the preview
+noise levels is added during training. No joint scene is used in training or in choosing its checkpoint.
+
+**Stage 1, decided before it enters any pipeline.** Agreement with true counts on 3,273 held-out joint renders (used
+only to evaluate): **go** at 0.95 or above per colour (the joint-trained counter reads 0.9988); also reported, deciding
+nothing, on generated pictures from D13 against the blind reviewers' counts.
+
+**Stage 2, inside the best version.** D14's best 500-scene set sampled again with this counter in the pick and the
+removal, read blind on one sheet with D14's set. **Pass:** counts not more than 5 below and contact not more than 8 below.
+**Fail:** counts more than 15 below.
+
+**Prediction.** Stage 1 about 0.97 per colour, with errors where a red and a blue object overlap, which no single-colour
+render shows. Stage 2 passes with a 0.6 chance.
+
+**Cost.** 1 to 4 GPU-hours to train, about 1.7 to sample, one blind round. Run kind: removes joint data from the method.
+
+### D21: how often objects of one colour touch or hide each other in the single-colour renders
+
+**Question.** Do the single-colour renders contain the interactions (contact and one object hiding part of another) that
+same-colour pretraining (the assessment's SD10) would need?
+
+**What is measured.** From the saved scene files and rebuilt masks of all 30,000 single-colour renders, with 2 or 3
+objects: the share in which two objects' masks are within 1 pixel (contact), and the share in which one object hides at
+least 5 percent of another (occlusion), by count; the same two shares on the 6,546 joint training scenes for red with
+blue. CPU only.
+
+**Decision, written now.** Same-colour pretraining is designed only if the single-colour share of contact is at least
+half the joint scenes' red-blue share. Otherwise it is dropped and the reason recorded.
+
+### D22: a small network that reads the experts' inner features, against a same-size network that does not
+
+**Question.** At 500 joint scenes, does reading the frozen experts' inner features let a small correction learn the
+interaction better than a network of the same size that sees only the experts' final guesses?
+
+**What is trained, on `d0-n500`.** Two networks of about 1 million weights each, both given the noisy picture, the
+three experts' final guesses, the noise level, the counts and the layout from the first update, with the centre head:
+(a) the feature network, which also reads the three experts' decoder features at 8, 16, 32 and 64 pixels, each projected
+to 32 channels per expert by a trainable 1 by 1 convolution, and predicts the residual directly; (b) the same-size
+control without the features. Same budget as D14 (up to 16,000 updates, lowest loss on the 300 validation scenes), D14's
+500-scene counter.
+
+**The comparisons.** (a) against (b): only the features differ, the clean read. Each against D14's 500-scene set (the
+9.9-million-weight correction): mixed, since size and the order of training with the layout differ, and reported so.
+
+**Sampled and read.** D13's pipeline with D14's layout source, on D16's blind sheet. **Supports:** (a) at least 10 above
+(b) on counts or contact, neither more than 5 below. **Null:** both within 5. Also reported: (a) against D14's 500 set.
+
+**Prediction.** (a) above (b) by 10 to 25 on contact and 5 to 15 on counts; (a) within 10 of D14's 500 set. A surprise
+would be (b) matching (a), which would mean the final guesses already carry what the features add.
+
+**Cost.** Two trainings of about 3 to 10 GPU-hours each, about 3.4 to sample, on D16's blind round. Run kind: tries a new
+idea. Sources: T2I-Adapter (Mou et al., AAAI 2024, 2302.08453) and ControlNet (Zhang et al., ICCV 2023, 2302.05543), both
+shown on far more data than 500.
+
+### The joint-data curve: the paper's main result, in stages
+
+**The figure.** Joint success (counts and contact both right, read blind, as a share of the 626) against the number of
+real joint training scenes on a log scale: 100, 330, 500, 1,000, 3,000 and 6,546. Three lines: the joint model with its
+fair controls, the current correction, and the best small-data correction. Each point at one try and at four tries
+picked, since four tries can hide a weaker model. Every joint-data use counted, validation included. The target line is
+D13's 607 minus 10: 597 of 626 (0.954).
+
+**Stage A, from runs already approved.** D5 (correction and joint model at 100 and 500, one try), D14 (current
+correction at 500 and 1,000, four tries), D15 (current correction at 6,546 with joint-free layouts), EXP-G-06 (joint model
+with layouts at 6,546). Gives the first points of two lines.
+
+**Stage B, the winner.** The best of D14 with augmentation, D16, D17, D18 and D22 at 500 becomes the third line, trained
+at 330, 1,000 and 3,000 too.
+
+**Stage C, the fair rival.** At each size, a joint model pretrained on the pooled single-colour renders, then trained on
+the same joint scenes, given the same layouts, the same four tries and the same pick.
+
+**Stage D, confirmation.** Three draws of the subset at 330, 500 and 1,000 (EXP-G-05's draws), validation carved from
+inside each subset, and the matched-compute comparison (joint success against measured GPU time per picture).
+
+**What would make the figure say what the screenshot draws.** The best small-data line at or above 597 by 1,000 scenes,
+with the rival line below it at every size by more than the spread between draws. **What would sink it.** The rival
+line within that spread of ours at 500 and above once it has pretraining, layouts and the same tries.
+
+**Cost, before measured rates replace it.** About 290 GPU-hours for one draw of all three lines at six sizes, about 550
+with three draws at three sizes, and one blind round per size. Stage A is already paid for.
