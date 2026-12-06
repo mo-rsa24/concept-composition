@@ -432,6 +432,7 @@ def base_record(args, folder, mode, at):
 
 
 def load_state_file(path):
+    ps.use_edm2(ps.EDM2_DIR)  # the training state pickles EDM2 objects, so dnnlib must be importable
     return torch.load(path, map_location="cpu", weights_only=False)
 
 
