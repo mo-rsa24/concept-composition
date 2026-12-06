@@ -1216,3 +1216,44 @@ each checkpoint by its loss on 300 of the 728 held-out joint scenes, which lie o
 - anything else: SD07's adapter with its control, then SD09's pretraining.
 
 None of the proposals above is registered. Registration waits for the owner's choice.
+
+## 2026-12-06 08:03 UTC: the outside assessment's figures, tables and citations, checked
+
+**Arithmetic that holds.** Figure 1's percentages match the blind counts (520, 546; 593, 611; 601, 620; 617, 615; the
+joint model's 607, 507). The data-reduction table holds (500 scenes is 7.6 percent, a 92.4 percent reduction; 1,000 is
+15.3 percent). The selection table holds: with a 75 percent single-try success, four independent tries succeed 99.61
+percent of the time, and at 65 percent, 98.5 percent. Matching about 1,700 calls per picture lets the joint model draw
+about 25 tries, since its 333 calls cover five.
+
+**Figures that need correcting before anything is built on them.**
+
+| Where | What it shows | The correction |
+|---|---|---|
+| Figure 1 | the method's steps as one ladder | The rows come from different blind sheets. On D12's sheet the four-try version read 600 and 621, not 593 and 611. Sheets differ by about 10 counts, so a ladder for the paper must be read on one sheet |
+| Figure 2 and page 3 | KID 176 for the best version | 176 used layouts from training scenes. With layouts that use no joint scene (D15), KID is 286. For the data claim, 286 is the honest number until D19 reads |
+| Page 3 | "the layout cut contact from 620 to 615, so it controls counts rather than interaction" | On one sheet the change is 619 to 615, 4 pictures, inside the roughly 10-picture spread between sheets. It is not evidence either way |
+| Page 4 | "an earlier synthetic experiment showed a contact rule trained on one red and one blue object transfers to more objects" | Not found in this project's record or in the brief. The toy result on record (P1-bg) says the whole correction is interaction and the sampling gap is exactly zero on the squares toy, which is a different finding. Treat it as unverified |
+| Page 27 | joint success somewhere from 606 to 615 | The blind read has it: 607 of 626 have both counts and contact right (0.970). The paired target within 10 of that is 597 |
+| Figure 4 | expert features at 32, 16 and 8 pixels | A 64-pixel level also exists (128 channels, read by P1-cf) |
+| Figure 10 | a full expert copy at 124M weights | A trainable copy of the encoder alone, as ControlNet copies, is about 60M. That is large for 500 scenes, which favours SD08's frozen-encoder version of D16 |
+| Figure 16 | a scaling curve with a point at 3,000 scenes | A 3,000-scene correction was trained earlier and its result was never copied back. It may give a point at no GPU cost |
+
+**Citations, checked against the papers (arXiv pages and proceedings).**
+
+| Paper | Holds? | What it actually supports here |
+|---|---|---|
+| T2I-Adapter (AAAI 2024, 2302.08453) | yes | A frozen model with a trained adapter, but about 77M weights (5M in its smallest variant) trained on about 164,000 images. It shows adapters work, not that they work on 500 scenes |
+| DiffFit (ICCV 2023, 2304.06648) | yes | Trains only biases, norms and new scale factors, about 0.12 percent of weights, on a transformer. On EDM2 that means changing the experts, so it applies only to a copy |
+| Be Decisive (SIGGRAPH 2025, 2505.21488) | yes | Small heads on frozen features predict a layout, trained on about 1,500 images. Here a render's colour gives object masks for free |
+| Liang et al. (NeurIPS 2024, 2408.13256) | yes, with a caveat | A model trained from scratch on 32 by 32 toy images. It gives no absolute count of how few compositional examples suffice, only fractions and a trend: with the factors known, data needed grows linearly with image size rather than quadratically. It motivates the small budget and does not license it |
+| Patch Diffusion (NeurIPS 2023, 2304.12526) | yes | The smallest sets are about 5,000 images; nothing below is tested. 500 scenes is ten times smaller |
+| CenterNet (arXiv 1904.07850) | no CVPR paper exists | Cite as an arXiv 2019 preprint. The idea (count objects as centre peaks) is sound for a counter |
+| MultiDiffusion (ICML 2023, 2302.08113) | yes | Training-free fusion of predictions by region masks. It needs a layout |
+| Make It Count (CVPR 2025, 2406.10210) | yes | Trains a small network to add one object mask, on about 10,000 image pairs. Its table and text disagree on the headline (50 against 28 percent, or 54 against 26) |
+| Simple Copy-Paste (CVPR 2021, 2012.07177) | yes | Pasting helps segmentation at 10 percent of COCO (up to 10 AP). It says nothing about pasted scenes as targets for a generative model |
+| ControlNet (ICCV 2023, 2302.05543) | yes | Reported robust from under 50,000 pairs, far above 500 |
+| EDM augmentation (NeurIPS 2022, 2206.00364) | yes | Augmentation with its settings given to the network and set to zero at sampling, used on 64-pixel sets. This is D14's augmentation, as registered |
+
+**What this changes.** No published result shows any of these methods working on 500 scenes; each was shown at
+thousands or more. The assessment says so itself. The proposals stay as designs to test, ranked by what this project has
+measured, and the 3,000-scene result should be found before any scaling figure is drawn.
