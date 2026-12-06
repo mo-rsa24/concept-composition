@@ -237,7 +237,12 @@ def validation_loss(net, val, layout=None, batch=128):
         xb, cb, sb = x0[i:i + batch].to(DEV), counts[i:i + batch].to(DEV), sigma[i:i + batch].to(DEV)
         xt = xb + sb.view(-1, 1, 1, 1) * noise[i:i + batch].to(DEV)
         lay = None if layout is None else layout[i:i + batch].to(DEV)
-        with pdl.conditioned(net, lay):
+        if hasattr(net, "layout_in"):
+            with pdl.conditioned(net, lay):
+                d = net(xt, sb, pj.labels6(cb, cb)).float()
+        else:                                                   # the start as paper1_sample.load_net loads it: no layout input
+            if lay is not None:
+                raise SystemExit("a layout given to a network without the layout input")
             d = net(xt, sb, pj.labels6(cb, cb)).float()
         total += float((pi.loss_weight(sb.view(-1, 1, 1, 1)) * (d - xb) ** 2).sum())
         n += xb.numel()
