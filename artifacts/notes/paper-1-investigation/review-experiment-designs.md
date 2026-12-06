@@ -1170,3 +1170,49 @@ stands, with D15 as its reference.
 
 **Studies.** Early and middle stages, conditioning. Run kind: tests a claim (sampling needs no joint data, at full
 quality).
+
+## 2026-12-06 08:01 UTC: the outside small-data assessment, item by item
+
+The owner sent an outside assistant's answer to `small-data-brief.md` (`Paper_1_Small_Data_Research_Assessment.pdf`,
+32 pages, 6 December 2026). Its main idea: make the learned part responsible for less, so that scarce joint scenes teach
+only how red and blue objects interact, while appearance, counting and layout come from the experts and the
+single-colour renders. Each proposal is checked below against what this project has measured. Its own codes (SD01 to
+SD15) are kept so the two documents can be read side by side.
+
+**Facts checked for this section.** The 30,000 single-colour training renders have saved scene files, and their object
+masks were rebuilt from them (EXP-A-04, commit cc546895), so object centres, sizes and same-colour contact can be read
+without joint data. The experts' decoder features are reachable at 8, 16, 32 and 64 pixels (P1-cf read them: 512, 384,
+256 and 128 channels). D13's blind read records counts and contact right together: 607 of 626. The G-04 protocol picks
+each checkpoint by its loss on 300 of the 728 held-out joint scenes, which lie outside every subset.
+
+| Proposal | Verdict | Why, against the record |
+|---|---|---|
+| SD01: finish the 500 and 1,000-scene runs | already running | D14 |
+| SD02: layouts made without joint scenes | already done | D15 passed: counts 614, contact 621, copying 0.042; D19 aims at its picture-quality cost |
+| SD03: joint model given the same layout | already running | EXP-G-06 |
+| SD04: a counter trained only on single-colour renders, predicting object centres (CenterNet style) | holds; new | The scene files give centre maps for all 30,000 renders. It removes the last joint data from the pick and the step-18 removal. D14 retrains the counter on each subset, which keeps the joint data inside the budget but does not remove it |
+| SD05: compare at matched inference compute | holds; a reviewer will ask | The best version uses about 1,700 network calls per picture against the joint model's 333 for best of five. Needs measured GPU time, since a call to the 9.9M correction costs less than a call to a 124M expert |
+| SD06 and SD07: a small adapter that reads the experts' inner features and predicts the residual directly, against a parameter-matched small network trained from scratch | holds; new | Differs from P1-cf and D18, which use the gradient of one number. The parameter-matched control is needed to tell "small" from "reads pretrained features" |
+| SD08: the copied encoder frozen, only new joins trained | holds | A cheap extra experiment inside D16 |
+| SD09: pretrain that adapter on single-colour renders (centres, sizes, boundaries), then adapt on 500 joint scenes | holds after SD07 | Needs SD07's adapter first. The earlier mask and depth losses added supervision during joint training; this uses single-colour data before it |
+| SD10: pretrain on same-colour interactions | needs a measurement first | How often same-colour objects touch or hide each other in the single-colour renders is unknown. It can be counted from the scene files with no GPU |
+| SD11: learn from patches at 16, 32 and 64 pixels | holds; run only if contact is the gap | The boundary-weighted loss raised contact 14 and lost 11 counts; a shared local function is a different contrast |
+| SD12: pasted single-colour objects as extra training scenes, with a loss masked away from the seams | holds as a separate regime; the owner decides | It builds joint-looking scenes from single-colour data. It is not new rendering, but the paper must report it as its own regime |
+| SD13: layouts proposed by the experts themselves, and local resampling of one object | defer | D6 found layout committed at steps 18 to 25. Retrying steps 16 to 21 failed against four full tries. D19 runs first |
+| SD14: scale the winner across 100 to 6,546 scenes | holds, last | This is EXP-G-05 with the winning method |
+| SD15: replicated, compute-matched confirmation | holds, last | |
+| Report single tries at every data size | holds | Four picked tries can hide a weaker model: at a 65 percent single-try success rate, four independent tries succeed 98.5 percent of the time. D14 reads single tries only by the automatic reads |
+| Report counts and contact right together | already done | The blind read has it (D13: 607). The paper reports it |
+| Count every use of joint data, validation included | holds, and finds a leak | D14 picks its checkpoints on 300 held-out joint scenes, so a 500-scene run touches 800 joint scenes. The final claim needs validation carved from the subset itself, or a checkpoint chosen by a fixed rule |
+| Stronger joint rivals: started from an expert, and pretrained on the pooled single-colour renders then trained on the same 500 | holds; new | Needed for the claim that keeping the experts separate beats ordinary transfer learning. Only a rival from scratch exists |
+| Spatially masked composition (MultiDiffusion) | defer | Related to spatial gating and the repairs already in the method |
+
+**Decision rule after D14's blind read, written before it exists.** Read D14's best 500-scene set:
+
+- counts at least 607 and contact at least 605: verify and go lower. Close the validation leak, replace the counter
+  (SD04), report single tries, then run 330 scenes.
+- counts below 580 and contact at least 590: counting is the gap. SD04's counter and layout reliability come first.
+- contact below 580 and counts at least 590: interaction is the gap. SD07's adapter and SD11's patches come first.
+- anything else: SD07's adapter with its control, then SD09's pretraining.
+
+None of the proposals above is registered. Registration waits for the owner's choice.
