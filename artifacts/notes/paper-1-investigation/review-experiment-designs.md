@@ -1925,3 +1925,10 @@ steps 0 to 8. Per step it holds near 1.8 to 2.0, peaks at 2.76 at step 19 and fa
 57 cases, a seam band of 83 pixels and an edge band of 470 pixels per case. The correction works about twice as hard at
 the seam as on other edges, at every step, so neither named outcome holds: the patch-only correction is not designed. The
 prediction (3 to 5 late) was too high.
+
+**D34 (supervisor's read, blind): fails.** Pruning at step 14 brings calls to 0.544 of the recipe's, but counts right fall
+to 555 against 609 and contact to 499 against 621 on one sheet; paired, contact is 0 cases only pruned against 122 only
+the recipe. The prediction (contact 5 to 15 below) was far too mild: contact is decided after step 14, and four finished
+tries are what reach it. The step-14 choice read the step-14 preview with the learned counter, as the design says; the
+design's aside that the repair makes the same read was wrong (the repair reads that preview with the blob counter), and
+the choice of counter changes nothing in the verdict. The recipe's call count is a cost of reaching contact, not waste.
