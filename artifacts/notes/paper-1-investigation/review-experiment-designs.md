@@ -1647,3 +1647,127 @@ points below the recipe's share on the 626), so they hold for whatever number of
 **D24, automatic read beside it (the blind round decides).** The joint model's five tries re-picked with D9's rule
 reach contact 612 against our 613, against a lead of about 110 under its counts-only pick. The prediction was a rise
 to 560 to 600 with our lead falling to 15 to 55; the automatic read says the pick rule carried nearly all of it.
+
+## 2026-12-06 18:10 UTC: four designs from the compositional diffusion survey, the guided-search paper and Okawa et al.
+
+The owner asked for these four after reading four papers: the compositional diffusion survey (TMLR submission, under
+review, 2026), Compositional Diffusion with Guided Search (Mishra et al., ICLR 2026), Compositional Abilities Emerge
+Multiplicatively (Okawa et al., ICML 2023 workshop) and the diffusion survey of Yang et al. (ACM Computing Surveys).
+The sampling methods those papers list that this project has already run are not repeated: SuperDiff's adaptive
+weights (P1-d, red meets blue 0 of 626), Langevin correctors (contact 501 to 492 to 483), and gating the correction to
+fixed masks (HIST-P1-a, 225 against 295).
+
+### D31: the pair no joint scene shows (3 red with 3 blue held out)
+
+**Question.** When no joint training scene shows 3 red and 3 blue together, does the correction draw them better than a
+joint model trained on the same scenes? The survey's opening claim (a single model trained on everything generalises
+poorly to configurations absent at training) and Okawa et al.'s finding (a single model's ability on an unseen
+combination arrives late and needs every concept learned) both predict that composition wins here, and every
+comparison so far was made on pairs the joint model trained on.
+
+**What is trained.** One training pack, used by both sides: every touching joint scene of the eight count pairs other
+than (3, 3), that is the equal pack's (1, 1) and (2, 2) scenes and the six unequal touching render sets of P1-s, with
+no new renders. On it: (a) the correction with the two-count input (`--two-count`, P1-s) and the layout input's
+fine-tune, by D13's recipe otherwise; (b) a joint model given layouts and both counts, trained from scratch by D5's
+recipe with EXP-G-06's layout fine-tune, as D30 trains its rivals. If the joint model's code has no two-count input, it
+is added in the same way as the correction's (two one-hots joined) before anything trains. (c) A counter retrained by
+the learned counter's recipe on the same pack, used by both sides for the step-14 repair, the step-18 removal and the
+pick; the existing counter has seen 3-and-3 scenes and would carry them into both sides.
+
+**Identity check, before any training.** A per-pair count of the pack's scenes is printed and committed: zero scenes at
+(3, 3) and the same file list (one SHA-256 over the sorted paths) for all three trainings.
+
+**Sampled.** The 256 cases of the 626 that ask for 3 red and 3 blue, D15's rule layouts, four tries, D9's pick with the
+retrained counter and the pixel contact rule. Both sides on one blind sheet.
+
+**The comparison.** The correction against the joint model on the 256 cases, read blind. **Composition generalises
+better:** the correction ahead by more than 10 on counts right or on contact, neither more than 5 behind, paired test
+p below 0.05. **Against:** the joint model ahead by more than 10 on either. **Inconclusive:** otherwise. Reported beside
+it, deciding nothing: D13 and EXP-G-06 on the same 256 cases (trained with 3 and 3 in their data, a mixed comparison
+that shows what holding the pair out cost each side), calls per picture, KID.
+
+**Prediction.** The correction leads on counts right by 20 to 60 of 256, because the experts have drawn 3 objects of
+each colour alone, while the joint model must combine "3 red" from (3, 1) and (3, 2) scenes with "3 blue" from (1, 3)
+and (2, 3) scenes. The two are within 10 on contact, because P1-aa showed contact transfers to unseen pairs (0.946 of
+the all-pairs correction's). A surprise would be the joint model ahead on counts: then the experts give no advantage
+even on a pair absent from the joint data, and the paper's composition claim has no support in this setup.
+
+**Cost.** Three trainings: the joint model about 17 GPU-hours (D30's rate), the correction and its fine-tune about 8,
+the counter about 2: about 27 GPU-hours, plus about 0.5 sampling hours and one blind round of 512 pictures. It trains a
+rival, so it needs the owner's yes typed in the supervisor session. Run kind: the test the paper's claim is built on.
+
+### D32: the pick with no trained counter (CompLift's per-expert lift)
+
+**Question.** Can the pick read counts from the frozen experts themselves, so that it needs no counter trained on joint
+scenes? CompLift (Yu and Gao, ICML 2025, arXiv 2505.13740) scores a sample by how much a condition lowers a diffusion
+model's denoising error. Here the red expert's error on a finished picture, told 1, 2 or 3, gives a red count: the count
+that lowers its error most. The blue expert gives the blue count the same way. D32 supersedes EXP-E-08's lift arm.
+
+**Stage 1, no sampling.** On the 3,273 held-out joint renders with known counts that the learned counter scores 0.9988
+on, the lift count is computed for each colour: the error averaged over 8 noise levels spread from 0.2 to 5 and 4 noise
+draws at each, with the same draws for every count. **Go:** agreement with the true count at least 0.95 for red and for
+blue. **Stop:** below 0.85 for either, and D32 ends there. **Between:** the noise levels are not re-tuned; D32 reports
+the agreement and ends. The red expert never saw a blue object, so the blue objects are what this stage measures.
+
+**Stage 2, sampling only, if stage 1 goes.** D13's saved four tries on the 626, picked two ways: D9's rule as it stands,
+and D9's rule with the counter's count read replaced by the lift count (the pixel contact rule unchanged). Only the pick
+differs; the step-14 repair and step-18 removal keep the learned counter, and the write-up says so. **Pass:** the lift
+pick within 5 of D9's pick on counts right and on contact, read blind on one sheet. **Fail:** more than 10 below on
+either. **Inconclusive:** between.
+
+**Prediction.** Stage 1 goes for 1 and 2 objects and is weakest at 3 with objects touching: overall about 0.93, just
+under the line. A surprise would be agreement above 0.98, which would make the counter unnecessary in the pick.
+
+**Cost.** Stage 1: 3,273 renders × 2 colours × 3 counts × 32 expert calls, about 630,000 calls of a 124-million-weight
+network at 64 × 64, about 2 GPU-hours. Stage 2: 626 × 4 tries × 192 calls, under 1 GPU-hour, and one blind round. Run
+kind: removes a joint-data part from the paper's recipe.
+
+### D33: each expert weighted by place (region-wise weights, after Divide-and-Denoise)
+
+**Question.** With no correction and no joint scene, does giving each colour expert its weight by place, from the rule
+layout, draw better pictures than the hard region masks already built? Divide-and-Denoise (Gupta et al., ICML 2026,
+OpenReview 9voQUicsc2; read here only through the survey's summary) assigns experts adaptive, per-pixel weights at each
+step. If it works here, it is the curve's point at zero joint scenes.
+
+**Before building.** The paper itself is read and its weight rule written into this section as the rule to build; if
+the rule needs anything this system lacks, D33 is rewritten before any code.
+
+**The comparison.** Both with D15's rule layouts, one try, no pick, no repair, no removal, no correction, the same seeds:
+(a) the region sampler (each expert only inside its own mask, disks of the measured object radius around the layout's
+centres, the plain sum where masks overlap); (b) the same composition with per-pixel weights by Divide-and-Denoise's
+rule. Only the weighting differs. **Identity:** with all weights set to one, (b) reproduces the plain sum's pictures to
+within 1 grey level at seeds 0 to 7. **Read:** the 626, automatic, and a blind round of 150 cases (75 per side).
+**Better:** (b) ahead by more than 10 on counts right or contact, neither more than 5 behind. **No better:** within 10
+on both. **Worse:** (a) ahead by more than 10 on either. Reported beside it, deciding nothing: the paste of lone pictures
+on the same cases, the zero-joint-data line every method must beat.
+
+**Prediction.** No better: hard masks already put each colour in its place, and the weights change only the borders,
+where contact is decided, by a few pixels. A surprise would be (b) above the paste on contact, since no
+correction-free composition here has reached it.
+
+**Cost.** Two one-try runs of 626, about 1 GPU-hour, one small blind round. Run kind: the zero-joint-data point.
+
+### D34: tries pruned at step 14 (after Compositional Diffusion with Guided Search)
+
+**Question.** Can the paper's recipe keep its counts and contact at a fraction of its calls by dropping weak tries
+partway, as CDGS prunes candidates during denoising? Calls per picture (about 1,700 against the joint model's 333) are
+the recipe's weakest number.
+
+**The comparison.** The paper's recipe (D15's rule layouts, four tries, D9's pick) against the same recipe that runs
+the four tries to step 14, reads each try's clean prediction there with the learned counter (the read the step-14
+repair already makes), keeps the one try with both counts right, or the first try if none, applies the repair to it
+and finishes only that one. Only the pruning differs. CDGS ranks by a likelihood score from inverted trajectories;
+the counter's read is used here because the recipe already makes it, and the write-up says so. **Identity:** with
+pruning off, the pictures equal the paper's recipe's at seeds 0 to 7 exactly. **Read:** the 626, blind, one sheet.
+**Pass:** calls per picture at most 0.6 of the recipe's, and counts right and contact each within 5 of it. **Fail:**
+either more than 10 below. **Inconclusive:** between.
+
+**Prediction.** Calls fall to about 0.45 of the recipe's, counts within 5, contact 5 to 15 below, because contact is
+decided after step 14 and four finished tries give the pick four chances at it: inconclusive or fail on contact. A
+surprise would be contact within 5, which would make the four full tries unnecessary.
+
+**Cost.** One run of 626 at about half the recipe's calls, about 1 GPU-hour, one blind round. Run kind: cost of the
+method.
+
+**Order.** D31 first: it answers whether the paper's composition claim holds at all, and its trainings can run beside
+D30's. D32, D33 and D34 need no training and run on any free card.
