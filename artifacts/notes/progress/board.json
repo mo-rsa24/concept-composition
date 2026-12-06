@@ -2648,7 +2648,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-06T05:10:44+00:00"
+      "updated": "2026-12-06T11:59:16+00:00",
+      "note": "sampled; 12 blind reviewers calling; automatic reads: joint 620/625 vs D13 626/610 at a third of the calls"
     },
     {
       "id": "QI35",
