@@ -1373,3 +1373,194 @@ line within that spread of ours at 500 and above once it has pretraining, layout
 
 **Cost, before measured rates replace it.** About 290 GPU-hours for one draw of all three lines at six sizes, about 550
 with three draws at three sizes, and one blind round per size. Stage A is already paid for.
+
+## 2026-12-06 09:24 UTC: the prep session's adversarial review, steps 1 to 5, and three designs that wait on a result
+
+The supervisor accepts the review's four critical findings
+(`artifacts/decks/paper-1-supervisor-prep/review/adversarial-review-prep-session.md`): the 626 has become a development
+set; touching-distance layouts give part of the contact; the 622 against 507 contact gap compares different pick
+rules; G-04 needs a second anchor, validation inside the budget, a refutation line and a copying gate. This section
+registers the review's cheap steps 1 to 5 as D23 to D26 and the G-04 revision, then three designs that run only when
+a named result arrives (D27 to D29). Every bar below is written before any of these runs exists. Reviewer spread on
+identical pictures is about 5 (the rule-layout pictures read 614 and 621 on their own sheet, 609 and 616 on another).
+
+### D23: the frozen recipe, read once on the sealed set (review step 1)
+
+**Question.** Do the best version's shares of counts right and contact survive on starting noises it was never
+tuned or judged on?
+
+**What is frozen.** A file committed before sampling, `paper1-sealed-recipe.json`, listing the SHA-256 of every
+checkpoint (three experts, the weaker experts used by autoguidance, the correction with its layout fine-tune, the
+counter), every sampler setting (32 Heun steps, late weight 0, autoguidance on steps 23 to 31 at weight 1.5, step-14
+repair, step-18 removal with look-ahead, four tries with D9's pick), and the layout source. Two recipes are frozen:
+**the paper's recipe**, with rule layouts (D15), which uses no joint scene at sampling; and **the training-layout
+recipe** (D13), for the record. The sealed set is EXP-F-07's cases (seeds 60,000 to 60,255). The joint model's five
+tries, picked with D9's rule (D24), are sampled on the same cases. All three go into **one** blind round on one sheet;
+the set is then spent, and a second sealed set is drawn for the paper's final number if this one decides anything.
+
+**Pass marks, on the share of cases, per recipe.** **Survives:** counts right and contact each no more than 3
+percentage points below the same recipe's share on the 626 (the paper's recipe: 0.981 counts, 0.992 contact on its
+own sheet; the training-layout recipe: 0.986 and 0.982). **Measurable selection:** either share more than 5 points
+below. **Inconclusive:** between 3 and 5. With about 256 cases and a share near 0.98, the 95 percent sampling
+interval is about ±1.7 points, so a fall past 3 points is more than chance.
+
+**Prediction.** Both recipes fall 1 to 3 points: survives. A surprise would be a fall past 5 points, since the
+recipe's choices were each a few cases wide.
+
+**Cost.** About 3 sampling hours, one blind round. Run kind: test of the evaluation itself.
+
+### D24: the joint model's own five tries, picked with our rule (review step 2)
+
+**Question.** How much of the best version's contact lead over the joint model comes from the pick rule?
+
+**What changes.** Only the pick. The joint model's five saved tries per case at full data (the best-of-five rows
+behind counts 607, contact 507) are re-picked with D9's rule: the first try whose counts are right and in which a red
+and a blue object touch, read by the same counter and contact check our tries use. No sampling. The new picks are
+read blind on one sheet with the paper's recipe's pictures for the same 626 cases.
+
+**Identity check.** Re-picking with the old counts-only rule reproduces the saved picks exactly (626 of 626).
+
+**Decision, for the paper's sentence.** **The lead stands:** ours at least 20 cases ahead on contact on the shared
+sheet. **No lead:** within 10. **Inconclusive:** 10 to 20. From now on, the paper quotes no contact comparison in
+which the two sides use different pick rules. Calls are reported beside it (the joint model's five tries cost 333
+calls, the best version's four about 1,700), and a matched-call comparison is a later run, since only five joint
+tries were saved.
+
+**Prediction.** The joint model's contact rises from 507 to between 560 and 600, and our lead falls from about 110
+to 15 to 55 cases. A surprise would be the joint model at or above us, which would make contact a pick effect.
+
+**Cost.** CPU and one blind round. Run kind: fairness check.
+
+### D25: layouts moved 2 to 3 pixels apart (review step 3)
+
+**Question.** Does the correction draw contact itself, or does it draw what the layout tells it?
+
+**What changes.** Only the layout. With the paper's recipe's rule layouts, for each case the touching red-blue pair is
+moved apart along the line joining their centres until the gap between their rims is 2.5 pixels (the rule's touching
+distance plus 2.5 pixels); every other centre is unchanged. **One try, no pick and no removal step**, since the pick
+selects touching tries and would hide the effect. Against the same seeds with unmoved layouts, also one try with no
+pick. 626 cases, read automatically for contact, with a blind read of 150 cases drawn at random (75 per layout) to
+check the automatic read.
+
+**Read.** The ratio of contact shares, moved over unmoved. **Learned:** 0.90 or above (the pictures keep touching).
+**Follows the layout:** below 0.50. **Partly:** between. The same probe runs on the joint model given layouts
+(EXP-G-06) when it exists, so that the paper can say whether ours learned contact more than the rival did.
+
+**Prediction.** About 0.6 to 0.75: partly. The correction was trained on scenes whose centres touch, so it has some
+pull towards contact, but the layout input dominates where objects go.
+
+**Cost.** Two one-try runs of 626 cases, about 1 GPU-hour together, and a small blind round. Run kind: tests what the
+result means.
+
+### D26: accuracy of the reviewers by method, and the two other training seeds (review step 4)
+
+**F-08 split by method.** EXP-F-08's agreement with the anchors (renders of known answer and the owner's hand calls)
+is reported separately for the best version's pictures and the joint model's, and for each kind of call (too few, too
+many, contact). **Rule, set now:** no comparison between two methods is quoted in the paper where the reviewers'
+accuracy on those two methods differs by more than 0.03 on that kind of call. If fewer than 50 hand-called anchors
+exist for either method, the owner hand-calls up to 50 more per method (about 40 minutes), and that is an instruction
+for the owner, not a task for a session.
+
+**F-02, the other two training seeds.** The correction's training seeds 1 and 2 (automatic counts 430 and 384 against
+seed 0's 433) are each sampled with the paper's recipe and read blind on one sheet with seed 0. **Rule, set now:** a
+gain between two versions is quoted only if it exceeds the spread between these three seeds; the paper reports the
+mean and the range across seeds.
+
+**Prediction.** Reviewer accuracy within 0.03 between methods on counts, but not on contact, where the joint model's
+1-to-2-pixel gaps were read as contact 19 times against 5 for ours (QI13). Seed range on the best version 5 to 20
+counts, smaller than the automatic one-try spread of 49, because the pick and repair absorb part of it.
+
+**Cost.** About 7 sampling hours for the two seeds, reviewer time, and up to 40 owner minutes.
+
+### The G-04 revision: what the joint-data curve must show (review step 5)
+
+These replace or add to G-04's rules for every cell of the joint-data curve (EXP-G-05 and D29). D14 keeps the bars it
+was registered with; its verdict stands as registered, and its "target met" line (within 10 of the full-data result)
+is noted here as inside the spread between sheets, so the curve reads both sides on one sheet.
+
+1. **Two targets.** T_main is 0.9 times the joint model's full-data score, as G-04 says. T_self is 0.9 times the
+   correction's own full-data score. Where a method already exceeds a target at the smallest size, its needed size is
+   reported as a lower bound, not a number.
+2. **Validation counts as joint data.** At each size N, the checkpoint is chosen on 10 percent of the N scenes (at
+   least 10), held out from training and counted inside N. The 300-scene validation set is not used for any cell of
+   the curve.
+3. **Copying gate.** A cell meets a target only if the share of pictures whose nearest training scene is closer than
+   the nearest held-out joint scene is at most 0.10.
+4. **Counter inside the budget.** The counter used for the pick and the removal is trained on single-colour renders
+   only (D20 or D27), or on at most the cell's N joint scenes, and the caption says which.
+5. **The curve, not a crossing.** Both-right share against N, with bootstrap intervals over three draws of the subset
+   and over cases.
+6. **The refutation, written now.** The data claim fails if the lower 95 percent bound of the efficiency ratio is at
+   or below 1 at every size up to 500, or if the strongest joint rival (given the same layouts, augmentation, tuning
+   budget and pick) reaches the target with no more than twice the correction's N. Correction and rival within the
+   spread between seeds at every N is inconclusive, and the curve is reported as it stands.
+
+### D27: a counter trained on single-colour renders laid over each other (runs only if D20's in-method test fails)
+
+**Trigger.** D20's stage 2 counts more than 5 below D14's 500-scene set on their shared sheet.
+
+**What changes from D20.** The training pictures. Each composite is built from one red and one blue single-colour
+render: the blue render's object pixels (from its rebuilt masks) are pasted onto the red render, the nearer object
+drawn on top using the scene files' camera depths. In half the composites one blue object is first moved so its rim
+meets a red object's rim (from the masks); in a quarter, so the two overlap by 5 to 20 percent of the smaller object's
+area. 6,000 composites, plus D20's 3,000 red, 3,000 blue and 500 empty renders; centre maps from the scene files;
+same network, noise levels and checkpoint rule as D20. No joint scene is used in training or in choosing the
+checkpoint.
+
+**Stage 1.** On the 3,273 held-out joint renders: **go** at 0.95 or above per colour and 0.96 or above on the
+renders where a red and a blue object touch (D20 read 0.913 there).
+
+**Stage 2.** D20's stage-2 bars, unchanged: inside the best version, against D14's 500-scene set on one sheet, counts
+no more than 5 below and contact no more than 8 below.
+
+**Prediction.** Stage 1 at about 0.96 on touching renders; stage 2 passes with a 0.5 chance, since pasted objects
+lack the shadows and reflections real contact makes.
+
+**Cost.** 2 to 5 GPU-hours to train, about 1.7 to sample, one blind round.
+
+### D28: a joint rival pretrained on every single-colour render (runs only if the simpler rival loses)
+
+**Trigger.** EXP-D-04 (a joint model initialised from an expert) trails the correction by more than the spread
+between seeds at 500 scenes, with both given the same layouts, augmentation and pick. If D-04 matches the correction,
+the data claim is already refuted at that size and D28 is not needed.
+
+**What is trained.** A joint model of the experts' size (EDM2-xs), first trained on all 30,000 single-colour and
+empty renders with two count inputs (red count, blue count; the absent colour's count is 0), then fine-tuned on the
+same joint subsets as the correction (500 and 1,000 scenes, the same draws), with D14's augmentation, the layout
+input from the first fine-tuning update, the G-04 revision's validation inside N, and a hyperparameter search of the
+same budget the correction had (three learning rates). Sampled with four tries and D9's pick, with the same counter.
+
+**The comparison.** Against the correction at the same N, both read blind on one sheet, under the G-04 revision.
+**Our claim holds at this N:** the correction ahead on both-right share by more than the spread between seeds and
+outside the bootstrap interval. **Refuted at this N:** the rival within that spread or ahead. Reported at both sizes.
+
+**Prediction.** The pretrained rival closes half or more of the gap D-04 left at 500 scenes, and trails by less than
+the seed spread at 1,000. A surprise would be the rival ahead at 500: that would mean single-colour pretraining, not
+frozen experts with a correction, is what carries the small-data result.
+
+**Cost.** About 20 to 40 GPU-hours for the pretraining once (to be replaced by the full-data joint model's measured
+training rate), about 5 to 10 per fine-tune, and one blind round per size.
+
+### D29: the best version at 330 joint scenes (runs only if D14's 500-scene set meets its target)
+
+**Trigger.** D14's better 500-scene set (with or without augmentation) reads counts at least 607 and contact at least
+605.
+
+**What changes from D14's winning 500-scene set.** Only the size and the rules of the G-04 revision: 330 scenes drawn
+from inside D14's 500 (so the sizes nest), of which 33 are held out to choose the checkpoint, so 297 train and 330 are
+counted; the counter is D20's or D27's if either passed its stage 2, otherwise one trained on these 330 only; rule
+layouts; the winning set's augmentation choice.
+
+**Pass marks, against D14's 500-scene set on one shared sheet.** **Target met:** counts at least 607 and contact at
+least 605, and copying share at most 0.10. **Near:** both at least 600. **Fails:** either below 590.
+
+**Prediction.** Near: counts 600 to 610, contact 600 to 612. The fall from 500 to 330 is smaller than from 6,546 to
+500, because counts stopped rising with data by 3,000 scenes in the earlier scaling read.
+
+**Cost.** About 19 GPU-hours (a quarter of D14's measured 75 for four sets), about 1.7 to sample, one blind round.
+
+### Order
+
+D24, D25 and the G-04 revision cost almost nothing and run first. D23 waits only for the recipe file. D26's seeds run
+beside D23. D27 waits on D20's stage 2, D29 on D14's 500-scene read, D28 on EXP-D-04. EXP-G-05 stays held until the
+review's steps 1 to 7 are done, as the supervisor set.
