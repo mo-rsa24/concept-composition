@@ -1564,3 +1564,20 @@ least 605, and copying share at most 0.10. **Near:** both at least 600. **Fails:
 D24, D25 and the G-04 revision cost almost nothing and run first. D23 waits only for the recipe file. D26's seeds run
 beside D23. D27 waits on D20's stage 2, D29 on D14's 500-scene read, D28 on EXP-D-04. EXP-G-05 stays held until the
 review's steps 1 to 7 are done, as the supervisor set.
+
+## 2026-12-06 09:27 UTC: what D21's result means for the waiting designs
+
+D21 drops same-colour pretraining: in single-colour renders with 2 or 3 objects, two objects lie within 1 pixel of
+each other in 0.23 of renders (0.15 over all), against the line of 0.50 (half the joint red-blue share); one object
+hides part of another in 0.12, against 0.68 for red and blue in the joint scenes. Single-colour adjacency is never
+physical contact, because the generator keeps same-colour objects at least 0.25 apart. Three facts it adds:
+
+- **Every joint training scene touches.** The joint pack kept only scenes in which a red and a blue object touch, so
+  the red-blue contact share is 1.000 by construction. The correction has never seen a joint scene without contact,
+  at any N. D25's layout-shift probe reads against this: a correction that keeps touching when the layout says apart
+  may be drawing its training prior rather than a learned interaction, and D25's write-up says so.
+- **D27 can start from the rebuilt outlines.** Full object outlines for all 26,546 scenes are at
+  `/datasets/mmolefe/poe_repair_min/paper1/paper1-d21-contact/rebuild`, which is what D27's pasted composites need.
+- **D28 is kept.** Its pretraining was meant to teach objects and counts, not contact; D21 says single-colour renders
+  cannot teach contact, so D28's rival learns contact only from the same joint subset as the correction. That makes it
+  a fair rival on contact, and its prediction is unchanged.
