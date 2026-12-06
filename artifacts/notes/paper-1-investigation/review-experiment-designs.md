@@ -929,3 +929,21 @@ layout through P1-ct's sampler; one blind round of 16 reviewer lists with three 
 **Studies.** Early and middle stages, where layout is set, inside the full method with selection. Run kind: tries a
 new idea (group 2). Sources: Li et al., GLIGEN (CVPR 2023); Binyamin et al., Make It Count (2024), both to be checked
 before the paper cites them. The layouts are joint data used at sampling time, and the paper says so.
+
+## 2026-12-06 05:10 UTC: the owner's data target: the method guided by 10 to 20 percent of the joint scenes
+
+The owner's target for the data claim: the method needs only 10 or 20 percent of the joint scenes, 655 or 1,309 of the
+6,546 training scenes, to reach the full-data result. Every version so far, D13 included, trains the correction on all
+6,546, and D13 also draws its layouts from them at sampling time.
+
+**What the registered work covers.** D5 trains the correction and the joint model at 100 and 500 scenes (1.5 and 7.6
+percent), one try with no repair, pick, autoguidance or layout. It can show the correction beats a joint model at small
+sizes, but neither size is in the target range, and it does not read the best version. The protocol's nested subsets
+include 1,000 scenes (15 percent), inside the range. EXP-G-05's full curve (50 to 1,000 scenes, three draws) gives the
+smallest size that reaches 0.9 of the full-data joint model, by the protocol's single-try metric.
+
+**What reading the target needs, proposed in outline and not registered.** (a) D5 with a third size, the protocol's
+1,000-scene subset, for both models, about 8.4 GPU-hours more. (b) The best version (D13's pipeline) with the correction
+trained on the 1,000-scene subset and layouts drawn only from those scenes, read blind on the 626 against full-data
+D13 and against the full-data joint model's best of 5. The target is met if it keeps counts and contact at least 600
+each, or at least 0.9 of full-data D13's.
