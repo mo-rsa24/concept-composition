@@ -138,8 +138,10 @@ SOURCE_NAMES = tuple(dict.fromkeys(
     d13.SOURCE_NAMES
     + ("paper1-g06-layout", "paper1-g06-tries-626", "paper1-g06-pick", "paper1-g06-pick12", "paper1-g06-quality",
        "paper1-g06-copying", "paper1-g06-screen", "paper1-g06-checks", "paper1-joint-rival", "paper1-exp-f05-rival-tuning",
-       "paper1-d13-tries-626", "paper1-d13-pick", "d13", "g06", "joint", "given", "kept")
+       "paper1-d13-tries-626", "paper1-d13-pick", "d13", "joint", "given", "kept")
     + tuple(f"given-try{j}-c{k}" for j in range(N_TRIES_EXTRA) for k in COUNTS)))
+# The bare experiment code is not a leak word: the brief names the sheet's own folder (paper1-g06-blind-626), as D13's brief named
+# paper1-d13-blind-626; it says which experiment the sheet belongs to, not which set a picture is in.
 BRIEF = da.BRIEF                # P1-da's brief word for word, as D10's and D13's sheets
 resolve = cy.resolve
 
