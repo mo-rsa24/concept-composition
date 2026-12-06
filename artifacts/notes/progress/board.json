@@ -2815,6 +2815,19 @@
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-06T18:19:40+00:00"
+    },
+    {
+      "id": "QI47",
+      "label": "QI47 D31: 3 red with 3 blue held out of joint training, correction against joint model",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D31",
+      "needs": [
+        "QI40"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-06T18:22:40+00:00"
     }
   ],
   "blocks": [
@@ -3424,7 +3437,8 @@
         "QI43",
         "QI44",
         "QI45",
-        "QI46"
+        "QI46",
+        "QI47"
       ],
       "joiner": "~~~"
     }

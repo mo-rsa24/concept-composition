@@ -1390,6 +1390,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-06 18:19 UTC (cluster clock), Paper 1, **the owner approved D31 to D34 in the design session ("Run all four", commit 95e9124e). Started now: D32 (the pick reading counts from the frozen experts' denoising error, CompLift's lift), D33 (each expert weighted by place, after Divide-and-Denoise) and D34 (tries pruned at step 14), all sampling only. D31 (3 red with 3 blue held out of joint training) trains a rival and waits for the owner's yes typed in the supervisor session.** Bars and predictions as registered.
 
+2026-12-06 18:22 UTC (cluster clock), Paper 1, **the owner gave their direct yes in the supervisor session to D31: the correction and a joint model given layouts, both trained on every touching joint scene except 3 red with 3 blue, with a counter retrained on the same scenes, read on the 256 three-and-three cases.** Bar and prediction as registered (review-experiment-designs.md line 1660, commit 95e9124e). Builder started; about 27 GPU-hours plus one blind round of 512 pictures.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
