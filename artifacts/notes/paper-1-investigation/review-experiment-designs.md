@@ -2288,3 +2288,64 @@ mirrored, the correction with and without its layout, and the confusion tables.
 the expert's features beating the picture by 0.15 or more.
 
 **Cost.** CPU fits on 16 GB of saved features, under an hour; no GPU. Run kind: mechanism evidence.
+
+## 2026-12-07 06:10 UTC: D5's read, what the joint models were stopped at, and D5b registered
+
+**D5 (supervisor's read, `paper1-d5-read/table.md`): supports the claim, at 100 scenes only.** Protocol metric M (both
+counts right by the learned counter and red meeting blue by the pixel rule, single try, no repair, no layout on either
+side), on the 626:
+
+| Scenes | Correction M | Joint model M | Difference | Paired p (correction better) | Counts right | Contact |
+|---|---:|---:|---:|---:|---|---|
+| 100 | 0.244 (153) | 0.027 (17) | 136 pictures | 1e-30 | 196 against 30 | 497 against 427 |
+| 500 | 0.155 (97) | 0.166 (104) | −7 pictures | 0.74 | 119 against 125 | 561 against 443 (p 4e-23) |
+
+The bar (the correction ahead by at least 0.05, 31 of 626, with p below 0.05, at 100 or at 500) is met at 100. At 500 M is
+level; the correction's contact lead of 118 pictures does not enter M. The full-data joint model scores M 0.465, so the
+protocol's target (0.9 times that) is 0.418, which neither size reaches. KID ×1000 on the 384: correction 849 and 866;
+joint model 3,564 at 100, 2,209 at 500, 426 at full data. No model copies its training scenes (0 of 384 generated pictures
+sit closer to a training scene than every validation scene does; 2 of 384 for the full-data joint model).
+
+**What the joint models were stopped at.** The protocol keeps the checkpoint with the lowest validation loss on 300 fixed
+scenes. For the joint model at 100 scenes that is the first saved snapshot, 64 thousand images (250 updates) of a 2
+million budget: its validation loss is 0.048 there and rises at every later snapshot, to 0.32 by the twelfth. At 500 scenes
+it is the second snapshot (128 thousand images, 0.034). The full-data joint model's is 896 thousand images. The sheet
+(`paper1-d5-read/d5-sheet-design.png`, built from `rows-626/count-2`, seeds 20000 to 20005) shows the 100-scene
+joint model drawing smudged, half-formed objects, which matches its KID. The rule was fixed in advance and applied to both
+sides (the corrections were kept at updates 2,250 and 2,750 of about 10,000), so the verdict stands as written. What it
+means: at 100 scenes, a joint model selected by its denoising loss is stopped before it can draw, while the correction
+draws with the frozen experts from its first update. Whether a later joint snapshot would have drawn and composed better is
+not read, and D5b reads it.
+
+**Also unexplained.** The correction is worse at 500 scenes than at 100 on counts right (119 against 196). P1-ba had it at
+213 and 301 at 1,500 and 3,000. With one draw per size this could be draw-to-draw spread, which D26 measured only at full
+data (range 5 on counts). EXP-G-05's three draws would settle it; D5b reports the correction's final checkpoints beside it.
+
+**Prediction check.** I predicted the 100-scene joint model would memorise (it does not; it was stopped at 64 thousand
+images) and score under 0.15 (it scored 0.027), the correction 0.25 to 0.40 (0.244), and a gap above 0.05 at 500 (level:
+the surprise I named happened).
+
+### D5b: does D5's 100-scene result survive the joint model's best snapshot
+
+**Question.** At 100 and at 500 scenes, is the correction still ahead when the joint model is scored at the snapshot that
+composes best, not the one with the lowest denoising loss?
+
+**What is read.** The protocol metric M on the 626, single try, no layout, the same seeds as D5, for the joint models at 100
+and 500 scenes at snapshots of 64, 128, 256, 512, 1,024 and 1,984 thousand images (all saved under `paper1-d5-joint-n*/edm2/`).
+Choosing the best of six on the scoring set itself favours the joint model, so this is a check against the claim, not a fair
+selection. Beside it, deciding nothing: the corrections' final checkpoints (`interaction-final.pt`) on the same 626, KID on the
+384 for each snapshot, and the nearest-training-scene distances.
+
+**Bars.** **The 100-scene result holds:** the correction's M (0.244) exceeds the best joint snapshot's M at 100 scenes by at
+least 0.05, paired p below 0.05. **It does not hold:** the best joint snapshot is within 0.05 of 0.244, or ahead. The same
+two lines are reported at 500 scenes, where D5 was already level.
+
+**Prediction.** Holds: the 100-scene joint model's validation loss climbs from 0.048 to 0.32 as it memorises its 100 scenes,
+so later snapshots copy training scenes rather than compose new ones; its best M is about 0.10. A surprise would be a later
+snapshot at 0.20 or more.
+
+**Identity.** The 64-thousand-image snapshot at 100 scenes and the 128-thousand-image snapshot at 500 reproduce D5's rows
+on the 626 picture for picture.
+
+**Cost.** 10 new snapshot reads plus 2 correction reads, about 3 GPU-hours on existing checkpoints; no training. Run kind:
+tests the hypothesis (a robustness read of D5).
