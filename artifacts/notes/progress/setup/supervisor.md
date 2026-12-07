@@ -1495,6 +1495,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-07 15:39 UTC (cluster clock), Paper 1, **D20 stage 2 reads INCONCLUSIVE, a trade: with the counter trained only on single-colour pictures in its pick and removal, the 800-scene recipe keeps its counts (604 against 602) but loses 10 contacts (613 against 623), 2 past the 8 allowed.** Read job 102024 on `paper1-d20-blind-626` (16 lists, 840 pictures; cases where both counters picked the same try appear once). Pick identity passed: with D14's counter swapped back in, the pick equals D14's n500 pick in every case. Paired contact: 1 only the single-colour counter against 11 only D14's counter; counts 14 against 12. Controls 53 of 60, five lists flagged. Bar: pass at counts at most 5 below and contact at most 8 below; fail at counts more than 15 below. Prediction (stage 2 passes at 0.6) did not hold. Reading beside it: the single-colour counter counts as well inside the pick, but misses touching objects (its stage-1 errors sat where colours touch), so the pick keeps fewer touching tries.
 
+2026-12-07 16:36 UTC (cluster clock), Paper 1, **the owner gave their direct yes in the supervisor session to D30c (a second training seed of each side's better recipe at 500 and 1,000 scenes, the joint-model trainings included), answering the supervisor's recommendation to approve D30c and hold D27. D27 stays held. Builder started.** Bars as registered (review-experiment-designs.md, D30c): supports at a size when the correction's lower seed is above the joint model's higher seed on counts right, the mean lead exceeds 10, and mean contact is no more than 5 behind.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
