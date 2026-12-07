@@ -1424,6 +1424,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-07 02:55 UTC (cluster clock), Paper 1, **the owner approved D37 (the count condition with geometry held fixed) and D38 (each expert sees only its own objects) in the design session (commit 465652b1). Both started.** D37 first checks that the renderer can re-render a scene with only colours changed and emit masks (D21 rebuilt scenes in Blender 2.78c from their scene files, so the path exists); if not, it waits. D39 to D42 are registered and not approved.
 
+2026-12-07 03:03 UTC (cluster clock), Paper 1, **the owner approved D40 (linear probes: does an expert know which objects are its own), D41 (feature 125 restored in one red object's region only) and D42 (where the count label acts in an expert's output) in the design session. D41 started now (it reuses D36's setup). D40 and D42 start when D37's renders exist (D42 needs them; D40 prefers them over the 3,273).** D39 is not approved.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
