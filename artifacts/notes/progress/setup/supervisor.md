@@ -1464,6 +1464,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-07 10:24 UTC (cluster clock), Paper 1, **D44b and D44c written by the design session (commit 0f73b4ab). D44c (CoInD's diagonal split: digit d seen with colours d and d+1, 9 with grey only; 19 seen, 81 unseen; all five networks retrained, about 6 to 8 GPU-hours) is the run the owner asked for in the supervisor session ("Add one run on CoInD's harder split ... once D44 reads"), so it is approved to start once D44 reads, its joint model included.** D44b (late weight 0 on steps 16 to 31, autoguidance at 1.5 on steps 23 to 31 with guides rerun to 250,880 images, four tries with a pick by a two-head classifier trained on seen-half pictures only, on both sides; about 3 GPU-hours) waits for the owner's yes, since the joint side's guide is a short rival training. Design prediction for D44c: against, about 0.6 chance (correction about 0.20, joint model about 0.30). CoInD's printed numbers beside it: plain conditional model 33.14 (Table 7a, p. 32), CoInD minimising its own bound 23.44 (Table 3, p. 19), CoInD 52.38 (Figure 4a, p. 8).
 
+2026-12-07 10:25 UTC (cluster clock), Paper 1, **the owner gave their direct yes in the supervisor session to D44b (the transferable parts of the recipe on both sides of Coloured MNIST, its joint-side weaker guide included), to run after D44 reads.** D44's builder takes D44b and D44c after D44's read.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
