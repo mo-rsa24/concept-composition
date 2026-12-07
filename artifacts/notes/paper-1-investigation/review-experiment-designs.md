@@ -1948,3 +1948,137 @@ Feature 125 off: red kept at 0.06 and gone in 186, blue kept at 1.48 and gone in
 reading made after the result with thresholds chosen on the spot, so it decides nothing; it says the correction's
 strongest parts each carry one colour's objects, which matches the experts' colour-blind counting (2026-12-06 20:40 UTC
 section): the correction's main work is deciding which objects are red and which are blue.
+
+## 2026-12-07 08:30 UTC: the outside review of the interpretability brief, the count finding re-read, and four designs
+
+**Source.** An outside assistant's 38-page answer to `language-model-ideas-brief.md`, uploaded as
+`Paper_1_Mechanistic_Interpretability_Verbatim_1.pdf`. Its three main citations were checked: Bradley, "Local Mechanisms of
+Compositional Generalization in Conditional Diffusion", ICML 2026 spotlight, PMLR 306:9531 to 9565, arXiv 2509.16447 (a
+CLEVR model trained on 1 to 3 objects generalises to 6 or 9 only when its conditional score is local, and enforcing locality
+in the architecture restores it); Tinaz, Fabian and Soltanolkotabi, "Emergence and Evolution of Interpretable Concepts in
+Diffusion Models", NeurIPS 2025, arXiv 2504.15473; Dahary et al., "Be Decisive: Noise-Induced Layouts for Multi-Subject
+Generation", SIGGRAPH 2025, arXiv 2505.21488. The two 2026 preprints it cites (arXiv 2605.27813 and 2606.31699) are not
+checked.
+
+**The count finding, re-read against the review's first control.** On D32's saved errors (`paper1-d32-lift/errors.npz`,
+3,273 renders, call = the count label with the lowest error averaged over 8 noise levels and 4 draws), a constant call of
+3 agrees with the total count capped at 3 on 0.842 of renders, above the red expert's 0.762 and below the blue expert's
+0.872. The agreement with the capped total therefore does not by itself show that the experts count all objects. What does
+show it is the slice where the own colour is held fixed: the red expert's mean call with exactly 1 red object is 1.69,
+2.29 and 2.70 as 1, 2 or 3 blue objects are present (518, 380 and 279 renders), and with exactly 2 red objects it is 2.57,
+2.88 and 2.96. The blue expert's mean call with 1 blue object is 1.91, 2.66 and 2.96 as red goes from 1 to 3. The other
+colour's objects raise the call, so the experts' count condition responds to objects of both colours, but these are
+whole-picture errors on renders whose geometry also changes with the count, so the mechanism (counting the other colour
+as one's own, or reacting to the extra geometry) is not separated. Agreement by noise level, own colour against capped
+total, red: 0.36 against 0.56 at noise 0.2, 0.39 against 0.83 at 0.79, 0.49 against 0.59 at 5.0; the gap is largest at
+middle noise.
+
+**What the review proposes that this project has already run.** Routing each expert's difference from the empty-scene
+expert through soft layout regions with a shared input is D33's arm (a): counts right 10 and contact 0 of 626. Object slots
+are P1-y (+22 counts, passed). A named auxiliary head that does not steer generation is P1-az (failed). Sparse features of
+the correction are D36, whose strong features each carry one colour's objects.
+
+### D37: the count condition, with geometry held fixed
+
+**Question.** When only the colours of a scene's objects change, does an expert's preferred count follow its own colour's
+count or the total? And which pixels does the extra count explain?
+
+**What is made.** 200 scenes of 3 objects each, every scene rendered four times with only the colours changed: 3 red, 2 red
+and 1 blue, 1 red and 2 blue, 3 blue (shape, size, material, position, light and camera fixed), with per-object masks. The
+supervisor first checks that the renderer that made the 3,273 can re-render a scene with colours changed and emit masks;
+if it cannot, the design waits and says so (recolouring pixels of existing renders is not a substitute, since metal and
+shadow do not recolour cleanly).
+
+**The comparison.** The red expert told 1, 2 and 3 at D32's 8 noise levels and 4 draws on each of the four versions of each
+scene; the blue expert the same. **Read 1, the call:** the red expert's mean call on the 1-red-and-2-blue version. **Own
+colour:** at most 1.6. **Total:** at least 2.4. **Mixed:** between. The blue expert is read the same way on its 1-blue
+version. Reported beside it, deciding nothing: the constant call of 3. **Read 2, where the count is spent:** the error per
+pixel inside the other colour's object masks, at label 3 against label 1, at noise 0.79 to 2.0. **Explains the other
+colour's objects as its own:** at least 20 percent lower at label 3 while the error inside its own masks changes by less
+than 10 percent. **Identity:** the 3-red version's red-expert errors match D32's pipeline on the same image to within
+floating-point rounding when that image is passed through both.
+
+**Prediction.** Mixed, about 2.2 for red, and read 2 holds: the expert treats the other colour's objects as extra objects
+of its own colour. A surprise would be own-colour counting, which would mean the blends come from shared places, not
+shared counts.
+
+**Cost.** 800 renders (CPU) and 2 experts × 3 labels × 8 noise levels × 4 draws × 800 images = 153,600 network calls,
+about 1 GPU-hour. Run kind: mechanism evidence for the paper.
+
+### D38: each expert sees only its own objects (scoped inputs)
+
+**Question.** D33's arm (a) routed each expert's output to its layout regions while both experts looked at the same noisy
+picture, and it drew almost nothing right (counts 10, contact 0 of 626). If each expert is also shown a version of the
+noisy picture with the other colour's objects removed, does it stop fighting over them?
+
+**How the view is made, with no new network.** At each step the three experts run on the shared state x as now. The red
+expert's view is x_R = x − M_B ⊙ (D_B(x) − D_E(x)): inside the blue layout regions M_B (D15's blue disks dilated by 3
+pixels, Gaussian edge 1 pixel), the blue expert's predicted object is subtracted, leaving the empty floor with the same
+noise. The blue view is the mirror. The red and blue experts then run again on their views, and the output is D33 (a)'s
+fixed routing of those second predictions: D_E(x) + W_R ⊙ (D_R(x_R) − D_E(x)) + W_B ⊙ (D_B(x_B) − D_E(x)). Five calls a step
+in place of three.
+
+**The comparison.** D33's arm (a) (shared input, routed output) against this (scoped input, the same routed output), D15's
+rule layouts, one try, no pick, no repair, no removal, no correction, the same seeds. Only the experts' input differs.
+**Identity:** with M_R and M_B set to zero, the scoped run reproduces D33 (a)'s pictures exactly at seeds 0 to 7. **Read:**
+the 626, automatic, and a blind round of 150 cases. **Scoping helps:** ahead by more than 10 on counts right or contact,
+neither more than 5 behind. **No help:** within 10 on both. **Second reading, deciding whether the zero-joint-data line
+rises:** the scoped run against the paste of lone pictures (counts 207 to 236, contact 517 to 546 of 626 in its earlier
+reads): **raised** if counts right exceed 246 with contact at least 507.
+
+**Prediction.** Scoping helps (counts about 100 to 200) but stays below the paste: the views hide the other colour's
+objects only where the layout put them, and an expert that starts an object elsewhere is not hidden from.
+
+**Cost.** One one-try run of 626 at five calls a step, about 1 GPU-hour, plus D33 (a)'s pictures reused if its code and seeds
+match (rerun otherwise). Run kind: the zero-joint-data point, and the first conditioning that acts on the experts' inputs.
+
+### D39: ownership that steers, at 500 joint scenes (waits for D38 and D30)
+
+**Question.** With 500 joint scenes, does a correction trained on top of routed experts beat the ordinary correction, and
+does a learned router beat the rule's regions? This is the review's test of an ownership map that is used to compose, as
+against one that is only predicted (P1-az).
+
+**What is trained, three corrections on D30's 500-scene subset, D30's correction recipe and seed otherwise.** (A) D30's
+existing 500-scene correction (layout input, outputs added to the plain sum), reused. (C) The same correction architecture
+trained with its base changed to the routed composition D_E + W_R ⊙ (D_R − D_E) + W_B ⊙ (D_B − D_E), W from the rule
+layout's disks as in D38. (D) As C, with W from a small router (a convolutional network of about 200,000 weights reading
+the noisy picture, the layout maps and the noise level), trained with the denoising loss plus a cross-entropy on the
+renderer's object masks over red, blue and floor, first on 2,000 red-only and 2,000 blue-only renders, then with the 500
+joint scenes. A against C changes only the base; C against D changes only where W comes from. **Identity:** one SHA-256 of
+the scene list for all three; with W set to one everywhere, C's base equals the plain sum to within 1 grey level at seeds 0
+to 7. **Read:** the 626 with the paper's recipe (four tries, D9's pick). **Routing helps:** C ahead of A by more than 10 on
+counts or contact, neither more than 5 behind. **The router helps:** D ahead of C by the same margin. Within 10: no
+difference. Reported beside it: the correction's energy inside object interiors, against A's.
+
+**Prediction.** C within 10 of A on counts and ahead on contact by 0 to 15; D within 10 of C. The 500-scene correction
+already places objects with the layout's help, so routing mostly moves work, not results. A surprise would be C or D
+reaching D13's counts (617) at 500 scenes.
+
+**Cost.** Two correction trainings at 500 scenes and a router pretraining, about 10 GPU-hours (to be checked against D30's
+logged times), and two reads of 626 at four tries. Needs the joint scenes' object masks; the supervisor checks they exist.
+Owner's yes needed. Run kind: a method for the joint-data curve.
+
+### D40: does an expert know which objects are its own (linear probes)
+
+**Question.** The review separates two failures: the experts cannot tell their colour's objects from the other's, or they
+can and their count condition ignores it. A linear reader on frozen features answers which.
+
+**What is read.** On D37's renders (if made) or else the 3,273, at noise 0.5, 1.26 and 3.16: the red expert's hidden
+features at the end of its encoder, its bottleneck and the start of its decoder (label 1, so the label adds no count), and
+the correction's last hidden layer. Linear probes, trained on 80 percent of scenes and read on the other 20 (split by
+scene, never by pixel or noise level), for the red count (1 to 3), the total capped at 3, and a per-pixel red, blue or
+floor map. **Controls:** the same probe on the noisy picture itself (downsampled to the feature map's size) and on the
+same network with random weights. **Knows but does not use:** the red-count probe on the red expert's bottleneck reaches
+at least 0.80 held-out accuracy at noise 1.26 and beats the better control by at least 0.15. **Does not represent it:**
+within 0.05 of the better control. Between: inconclusive.
+
+**Prediction.** Knows but does not use: colour is visible in the input, and the expert's count condition, trained only on
+scenes where its count was the total, has no reason to read it.
+
+**Cost.** Feature extraction on about 1,000 images at 3 noise levels and small linear fits, under 1 GPU-hour. Run kind:
+mechanism evidence.
+
+**Noted, not registered.** Matched activation patching (copy features 18 and 125 from a try that separated the colours into
+a try of the same case that blended them); an SAE with 192 and 384 features, and one per denoising stage (D36 kept 64
+because 64 held at least 90 percent of the variance); object tokens with a shared relation function (Battaglia et al.,
+Interaction Networks, NeurIPS 2016), which would follow only if D39's routing helps.
