@@ -1452,6 +1452,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-07 08:52 UTC (cluster clock), Paper 1, **the design session wrote up the owner's four outside comparisons, none approved yet: D44 Coloured MNIST against DCFM and CoInD, D45 NIH ChestX-ray14 cardiomegaly with effusion against DCFM (commit dbeffc68), D46 CelebA "smiling male" held out and D47 Shapes3D orthogonal split against CoInD (commit db150dd2).** Every joint-model baseline in them is a rival training and needs the owner's yes in the supervisor session. Data facts: NIH ChestX-ray14 is at `/datasets/mmolefe/data/nih` with the official lists (filed in environment/storage.md); Shapes3D is not on the cluster; the CelebA arrays at 64 px carry male and blond, not smiling, so D46 needs the attribute rebuilt from CelebA's own labels; Paper 3's both-findings scorer passes only 159 of 1,061 real films labelled with both, so D45 starts with a new scorer checked on real films. Not yet taken up: CLEVR's "most objects placed" target and D8.
 
+2026-12-07 08:55 UTC (cluster clock), Paper 1, **the owner gave their direct yes in the supervisor session to D44 (Coloured MNIST against DCFM and CoInD, including its joint-model baseline), and to D46 and D47 queued behind their data steps.** D44 and D46's data step (rebuilding CelebA's 64-pixel arrays with the smiling label from CelebA's own label file, local data) start now; D46's trainings follow once that data exists. D47 needs Shapes3D downloaded (`3dshapes.h5` from DeepMind's public bucket, storage.googleapis.com/3d-shapes, 267,573,662 bytes); the download waits for the owner's confirmation of that file.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
