@@ -2443,3 +2443,170 @@ owner as a retraining with snapshots saved (about 11 GPU-hours per layout fine-t
 **Cost.** Reads only: 4 checkpoints per pair for the deciding read and about 12 more per rival for the second, at about 1
 GPU-hour per checkpoint on the 384 plus the 626 reads of the chosen pairs. Roughly 30 to 50 GPU-hours for all four D14
 sets if every snapshot is read; the deciding read alone is about 16.
+
+## 2026-12-07 08:20 UTC: two comparisons against DCFM, written for the owner (no runs asked)
+
+The owner asked, through the supervisor, for written designs of two comparisons with DCFM (Morshed and Boddeti,
+"Compositional Generative Modeling from Decentralized Data", ICML 2026, arXiv 2606.10153; read from
+`artifacts/notes/progress/targets/pdfs/2606.10153.pdf`, 13 pages, page numbers as printed), to run beside D31. Each joint-model
+baseline below is a rival training and needs the owner's yes typed in the supervisor session.
+
+**What DCFM prints, with pages.**
+
+- Colored MNIST (section 6.1, pp. 6 to 7): 28 × 28 × 3 images, 10 digits × 10 colours, spread over n = 10 data holders with
+  coverage 1/2 (half the 100 combinations unseen by every holder); IID and non-IID splits, non-IID by a Dirichlet draw with
+  α = 0.1. Metrics: FID on seen combinations (FIDo) and on unseen ones (FID*), with novel precision and recall in Figure 6
+  (p. 7, plotted, no numbers). Table 1 (p. 7), FIDo / FID*, IID then non-IID:
+
+  | Method | IID FIDo | IID FID* | Non-IID FIDo | Non-IID FID* |
+  |---|---:|---:|---:|---:|
+  | FedFlow | 9.41 | 20.83 | 15.02 | 20.02 |
+  | FedFlow+L | 12.37 | 18.65 | 15.81 | 17.12 |
+  | DDM | 8.19 | 25.19 | 7.46 | 17.98 |
+  | DDM+L | 9.03 | 16.38 | 7.99 | 18.84 |
+  | DFD | 8.81 | 29.71 | 7.02 | 38.27 |
+  | DFD+L | 9.58 | 19.13 | 8.17 | 31.36 |
+  | DCFM-A | 8.53 | 11.41 | 7.33 | 9.29 |
+  | DCFM-B | 9.32 | 12.24 | 8.49 | 9.15 |
+
+  Not printed: which 50 combinations are seen, the random draw of the splits, the FID feature network, and the number of
+  images FID is computed on. Table 4 (p. 9) averages FID* over methods: 25.33 for the plain baselines, 10.35 for DCFM-A.
+- Chest X-ray (section 6.3, pp. 8 to 9): NIH ChestX-ray14 at 256 × 256, n = 4 holders, IID and non-IID; a latent flow
+  matching model on a pretrained autoencoder's latents; the 54 label combinations with at least 0.1 percent frequency are
+  the targets. Metrics: one FID (not split into seen and unseen, "as we lack sufficient ground truth data for the rare
+  combinations", p. 8), and utility U, the macro-average over the 54 combinations of a compositional recall (Eq. 18, p. 8):
+  among real test films whose labels equal exactly the combination A, the share a ResNet-18 trained only on generated films
+  calls exactly A. Figure 9 (p. 8) plots FID against U and prints no numbers; read from the plot, every method's U is under
+  0.25 (as the gaps page reads it). DCFM's code is not public (`gaps/04-exploiting-dcfm.md`, checked 2026-11-25).
+
+### D44: Colored MNIST, the correction against a joint model on the same seen half, DCFM's number beside
+
+**Question.** With half of the 100 digit-and-colour combinations seen, does a correction on frozen experts draw the unseen
+combinations better than a joint model trained on the same seen half?
+
+**Data.** MNIST's 60,000 training digits, each coloured by one of DCFM's ten colour names. DCFM does not print its RGB
+values or how a digit is coloured, so this design fixes them in the generator script before anything trains: the stroke
+(pixels above 0.5) takes the colour's RGB, the background stays black. **The seen half:** a fixed 10 × 10 table with each
+digit seen in exactly 5 colours and each colour on exactly 5 digits (a cyclic Latin pattern, rows shifted by a seeded
+permutation), written to `seen-combinations.json` before training. It meets DCFM's minimum share (0.19, Eq. 2, p. 3). DCFM's
+own draw is not published, so the match is to the description only. Training images: every training digit coloured with
+one of its digit's 5 seen colours, uniformly. Real reference for the unseen half: MNIST's 10,000 test digits, each coloured
+with one of its digit's 5 unseen colours.
+
+**The systems, all trained on the seen half only, on pooled data.**
+
+1. **Experts:** a digit expert (told the digit), a colour expert (told the colour), and an unconditioned model, the EDM2-xs
+   recipe at 28 × 28 (padded to 32). The plain sum is D_digit + D_colour − D_uncond.
+2. **The correction** on those frozen experts, told the digit and the colour, trained on the seen half's joint images
+   (Paper 1's recipe, no layout: a digit has no second object to place).
+3. **The joint model:** one EDM2-xs network told digit and colour through two separate embeddings added together, so it can
+   in principle reach unseen pairs. This is the standard baseline, and a rival training.
+
+Holders: DCFM spreads the data over 10 holders that never pool it. Here every system trains on pooled data. DCFM's setting is
+harder in that respect, so a comparison with DCFM's printed rows differs in two things at once, the method and the data
+access, and is mixed. The comparisons that carry the paper are between the three systems above.
+
+**Reads, on the 50 unseen combinations, 100 pictures each (5,000), seeds fixed before sampling.**
+
+- **Both attributes right (the decision read).** A digit classifier trained on grayscale MNIST training digits only (colour
+  removed, so it never sees an unseen pair), and the colour by a pixel rule: the mean RGB of the stroke pixels mapped to the
+  nearest of the ten colours. **Scorer check, before any generated picture is read:** on the 10,000 real coloured test
+  digits of unseen pairs, both right on at least 0.97. A scorer below that is fixed before the read.
+- FID on the unseen half: Inception features (pictures upscaled to 299 by bilinear resampling), 5,000 generated against
+  5,000 of the real unseen-pair test images, with the floor (FID between two disjoint real halves of 5,000) beside it. FID on
+  the seen half the same way.
+- Copying share by D5b's measure against the seen-half training images.
+
+**Comparison and bars.** The correction against the joint model, on the share of the 5,000 with both attributes right, with
+a bootstrap over the 50 combinations. **Supports the correction:** ahead by at least 0.05 with the 95 percent interval
+above 0, and its unseen FID no more than 10 percent above the joint model's. **Against:** the joint model ahead by at least
+0.05. **Null:** otherwise. Beside it, deciding nothing: the plain sum on the same reads (what the correction adds), and the
+copying share of each system, with the D14 and D30 rule (above 0.10, a system's result cannot carry the claim).
+
+**DCFM's row.** The table prints DCFM-A's 11.41 and the plain baselines' 16 to 30 beside our unseen FID, marked as a
+different split draw, an unstated FID pipeline and decentralised data. The paper may say the numbers sit on a scale with
+DCFM's, not that one beats the other. A claim of "better than DCFM" would need DCFM's split and FID settings, which only the
+authors can give; asking them is the owner's call.
+
+**Identity.** With the correction's output set to zero, the sampler reproduces the plain sum's pictures exactly at 8 seeds.
+
+**Prediction.** Colour is a global attribute of one object, where a plain product already works well (CoInD's setting), so
+the plain sum gets both right on about 0.7 of the unseen pictures, the correction about 0.85, and the joint model with
+separate embeddings about 0.8: the correction leads by about 0.05, at the edge of the bar. Unseen FID about 10 to 20 on this
+pipeline for all three. A surprise would be the plain sum at 0.95 or above: then this benchmark cannot show what a
+correction adds, and it serves only as a check that the method works where products already do.
+
+**Cost (inferred, scaled from the 64-pixel CLEVR expert's 77 minutes for 2 million images).** Three experts and the joint
+model at most 1.3 GPU-hours each, the correction about 2, the classifier and sampling under 1: about 6 to 8 GPU-hours, of
+which the joint model (about 1.3) is the rival training. Run kind: tests the hypothesis on a second domain.
+
+### D45: NIH chest X-rays, cardiomegaly with effusion, the correction on Paper 3's experts
+
+**What exists already (checked on 2026-12-07).**
+
+- **The data is on the cluster:** `/datasets/mmolefe/data/nih`, 43 GB, 112,120 films with `Data_Entry_2017.csv`,
+  `train_val_list.txt` and `test_list.txt` (25,596 films). This repo's storage map does not list it; the supervisor may add
+  it to `environment/storage.md`.
+- **Counts, computed from `Data_Entry_2017.csv` and the official lists:** cardiomegaly with effusion, 611 films (479
+  patients) on the train-and-validation list and 452 on the test list (1,063 in all); cardiomegaly without effusion 1,096
+  and 617; effusion without cardiomegaly 8,048 and 4,206; no finding 50,500 and 9,861. Of the 611, 361 are PA views and 250
+  AP.
+- **Paper 3 has already built the parts** (`/datasets/mmolefe/paper3-hippocampus`, read from its `MASTER_PLAN.md`,
+  `EXPERIMENTS.md` and `RESULTS_MANIFEST.md`, not rerun): a VAE at 512 pixels, single-finding latent diffusion experts
+  trained on deconfounded splits (cardiomegaly without effusion, effusion without cardiomegaly), the final cardiomegaly
+  expert `ckpts_arm1_cleancardio/model_step0100000`, a plain product of the two, and a "both present" gate (Gate 3: heart
+  to chest width ratio above 0.5 and a blunted costophrenic angle). Its master plan reports the cardiomegaly expert under
+  drawing an enlarged heart (mean ratio 0.499 against 0.535 on real films) and a plain-product Gate 3 rate of 0.125. Its
+  monolithic joint model (its D12) is listed as active; whether a trained checkpoint exists is not checked.
+
+So "can the X-ray generator train on about 611 films" does not arise for our method: the experts train on single-finding
+films (thousands), and only the correction sees joint films. It does arise for the joint-model rival.
+
+**Gate 3 cannot score this comparison.** On Paper 3's own per-film table of the 1,063 real films labelled with both
+findings (`results/exp01_dynamics/per_film_ctr_cp.csv`), Gate 3 passes 159 of 1,061 scored (0.15; PA 51 of 525, AP 108 of
+536): the angle rule finds blunting on 197 of them. A plain product at 0.125 is then level with real films, and a scorer
+that passes 15 percent of true cases cannot tell a method that draws both findings from one that does not.
+
+**The scorer, fixed and checked before any generated film is read.** Two binary classifiers (cardiomegaly present,
+effusion present), DenseNet-121 from ImageNet weights at 512 pixels, trained on the train-and-validation list only, by
+patient. Real films labelled with both are allowed in their training (as the CLEVR counter saw joint scenes), and the
+caption says so. On the official test list the thresholds are set so each single-finding group is called "both" on at most
+0.15 of films, and **the scorer is usable only if** real films labelled with both are then called "both" on at least 0.60
+and no-finding films on at most 0.05. If it falls short, D45 reports the check and stops. Paper 3's
+`presence_classifier_finetuned.pt` is checked against the same lines first; it is used instead if it passes and its
+training films are known to exclude the test list.
+
+**The comparison.** On Paper 3's frozen experts and VAE, the plain product against the plain product with a correction
+trained on the 611 joint films of the train-and-validation list (latents, Paper 1's recipe without layout), sampled from
+the same 1,000 seeds. Only the correction differs. Read by the scorer on all 1,000, with the real test films' "both" rate
+as the reference.
+
+**Bars.** **Supports:** the correction raises the "both" rate by at least 0.10, with the Newcombe 95 percent interval of
+the difference above 0, and reaches at least 0.8 times the real films' rate. **Null:** within 0.05. **Inconclusive:**
+otherwise. Reported beside it, deciding nothing: the heart-to-chest ratio and angle per film (Paper 3's instruments), the
+copying share against the 611 by D5b's measure, an anatomy check (lung segmentation succeeds, as in Paper 3's tooling), and
+a single-combination utility in DCFM's form (Eq. 18): a ResNet-18 trained only on generated films of the four groups,
+tested on the real test list, its recall on cardiomegaly with effusion. That number is not DCFM's U, which averages 54
+combinations, and the table says so.
+
+**The joint-model rival (owner's yes).** Paper 3's D12 checkpoint if it exists and was trained without the test list;
+otherwise a joint latent model told both labels, trained on the 611 plus the single-finding films, kept by D30b's
+two-choice rule under the copying gate. It is read on the same lines against the correction.
+
+**Prerequisites, before any run.** (1) Which patients Paper 3's experts and VAE trained on: its Gate 0 verdict reports 235
+of its 317 reserved test patients present in its training latents, so the experts may have seen official test-list
+patients, and any test-list film whose patient appears in their training is dropped from every read. (2) Paper 3's sampler
+and plain-product settings, taken from its `scripts/generate.py`, unchanged.
+
+**Prediction.** Plain product "both" rate about 0.2 by the new scorer, correction about 0.35, real test films about 0.65:
+the correction helps but stays short of 0.8 of real, because the cardiomegaly expert under draws the heart and a
+correction trained on 611 films cannot fully make that up. A surprise would be the correction reaching 0.8 of real: then
+611 joint films are enough for the X-ray claim.
+
+**Cost (inferred: no X-ray throughput is recorded in this repo's environment).** Scorer about 2 GPU-hours; correction
+about 4 (the latent grid at 512 pixels is 64 × 64, as CLEVR's correction works at 64); 2,000 latent samples about 1 to 2;
+the rival, if it must be trained, a latent model at about 10 to 20. Without the rival about 8 GPU-hours. Run kind: tests the
+hypothesis in a second domain, and gives the paper its DCFM-facing X-ray row.
+
+**What neither design gives.** A like-for-like "better than DCFM": both of DCFM's settings are decentralised, its splits
+and FID settings are unpublished, and its X-ray utility averages 54 combinations where D45 reads one.
