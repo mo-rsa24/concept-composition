@@ -2610,3 +2610,134 @@ hypothesis in a second domain, and gives the paper its DCFM-facing X-ray row.
 
 **What neither design gives.** A like-for-like "better than DCFM": both of DCFM's settings are decentralised, its splits
 and FID settings are unpublished, and its X-ray utility averages 54 combinations where D45 reads one.
+
+## 2026-12-07 08:50 UTC: CoInD's held-out CelebA and Shapes3D splits, beside D44 and D45
+
+The owner asked, through the supervisor, to add CoInD's two held-out settings to the DCFM write-up. CoInD is Gaudi et al.,
+"Compositional generation with conditionally independent marginals", ICLR 2025, arXiv 2503.01145, read from
+`artifacts/notes/progress/targets/pdfs/2503.01145.pdf` (33 pages, page numbers as printed). Its code is public
+(`github.com/sachit3022/compositional-generation`), so unlike DCFM its splits and scorer can be matched, and CoInD itself can
+be rerun as a rival.
+
+**The claim these two can carry, and its limit.** Both are pictures of one thing with several attributes: a face that is
+smiling and male, one scene whose floor, wall and object each take a colour, size, shape and angle. There is nothing to
+place, so the correction runs without a layout and without the region repair. The claim is that a correction trained on
+the seen combinations of frozen attribute experts carries over to unseen combinations of attributes of one thing. That is a
+different claim from Paper 1's touching objects, and the paper says so wherever these rows appear. A second difference: an
+attribute expert here is trained on every seen image labelled by its attribute, so it inherits the seen data's correlations
+(on CelebA, every smiling face it sees is female). Paper 1's CLEVR experts each saw their own colour alone. These two settings
+therefore also test the correction when the experts carry a confound.
+
+**What CoInD prints, with pages.**
+
+- Metrics (pp. 2 to 3, p. 7, appendix D.6 and D.7 pp. 23 to 24). Conformity score CS (percent): a single ResNet-18 with one
+  head per attribute, trained on all combinations (full support), reads each generated image; an image scores 1 when every
+  attribute matches the request; CS averages this over the test requests. Its classifier accuracies (Figure 10, p. 24):
+  CelebA male 98.2 and smiling 92.1 percent, every Shapes3D attribute 100. JSD (appendix D.7, Eq. 35, p. 24) measures how far
+  a model's own implied joint over two attributes departs from the product of its marginals; it needs a model that gives
+  class probabilities from its scores, and is not defined for our composed system as it stands. R² (p. 7): the
+  variance-weighted coefficient of determination between a generated Shapes3D image and the one real image with the
+  requested attributes.
+- **CelebA, smiling male held out** (Table 2, p. 9; settings appendix D.5 p. 23, models p. 22): trained on every
+  smiling-by-male combination except smiling and male; 128 × 128 images in Stable Diffusion 3's latent space, 500,000 steps;
+  FID on the smiling-male subset from 10,000 samples (p. 22).
+
+  | Method | JSD | Joint "smiling male": CS | FID | "smiling" ∧ "male": CS | FID |
+  |---|---:|---:|---:|---:|---:|
+  | LACE | | | | 24.20 | 80.40 |
+  | Composed GLIDE | 2.44 | 2.51 | 61.21 | 10.55 | 95.41 |
+  | CoInD (λ = 100) | 1.82 | 8.63 | 43.97 | 8.79 | 43.76 |
+
+  The caption says CoInD outperforms the baselines on CS and FID in every task. On the ∧ composition's CS, LACE's 24.20 is
+  above CoInD's 8.79, and every method gets both attributes right on under a quarter of its samples.
+- **Shapes3D, orthogonal partial support** (Figure 6a, p. 9; split from Schott et al.'s public code, appendix D.5 p. 23):
+  six attributes (floor hue 10 values, wall hue 10, object hue 10, scale 8, shape 4, orientation 15; Figure 10c, p. 24),
+  evaluated on unseen combinations only:
+
+  | Support | Method | JSD | ∧: R² | ∧: CS | ¬: R² | ¬: CS |
+  |---|---|---:|---:|---:|---:|---:|
+  | Uniform | LACE | | 0.97 | 91.19 | 0.85 | 50.00 |
+  | Uniform | Composed GLIDE | 0.302 | 0.94 | 83.75 | 0.91 | 48.43 |
+  | Uniform | CoInD (λ = 1.0) | 0.215 | 0.98 | 95.31 | 0.92 | 55.46 |
+  | Orthogonal | LACE | | 0.88 | 62.07 | 0.70 | 30.10 |
+  | Orthogonal | Composed GLIDE | 0.503 | 0.86 | 51.56 | 0.61 | 34.63 |
+  | Orthogonal | CoInD (λ = 1.0) | 0.287 | 0.97 | 91.10 | 0.92 | 53.90 |
+
+  The number of test requests and the sampler (DDIM, 100 steps, p. 22) are stated; the number of samples per request is not.
+  The ¬ (negation) rows have no counterpart in our method and are not compared.
+
+### D46: CelebA, smiling male held out
+
+**Data (checked 2026-12-07).** CelebA is on the cluster under `/datasets/mmolefe/celeba` (`flwrlabs-celeba` parquet shards
+with the 40 attributes; 64-pixel arrays in `arrays64/` carrying male and blond only, from another study). A rerun of its
+`code/prep.py` with `Smiling` in place of `Blond_Hair` gives the arrays this needs. Seen: the official training split minus
+every smiling male. Real reference for the held-out pair: the smiling males of the validation and test splits (count
+printed by the prep script).
+
+**Resolution.** 64 pixels in pixel space, the project's EDM2-xs recipe. CoInD works at 128 in a latent space, so FID is not
+comparable with its printed column and is reported for our own systems only. CS is read beside CoInD's, marked as a
+different resolution and a re-trained classifier.
+
+**The systems, trained on the seen combinations only.** (1) A smiling expert (told smiling or not), a male expert (told male
+or not) and an unconditioned model; the plain sum is D_smile + D_male − D_uncond. (2) The correction on them, told both
+attributes, no layout, no region repair. (3) The joint model, one EDM2-xs network told both attributes through separate
+embeddings (the standard baseline and a rival training). (4) Offered, not part of the bars: CoInD itself from its public
+code at 64 pixels, the matched rival (also a rival training).
+
+**Reads, 10,000 samples asked for smiling male, fixed seeds.** **CS (decision read):** a ResNet-18 with a male head and a
+smiling head trained on the full training split, as CoInD's is (p. 23 to 24). **Scorer check, before any generated image is
+read:** on the real held-out smiling males, both heads right on at least 0.85. FID against the real smiling males. Copying
+share by D5b's measure against the seen training images. The plain sum on the same reads, deciding nothing.
+
+**Bars.** The correction against the joint model on CS, with a 95 percent bootstrap interval over samples. **Supports the
+correction:** ahead by at least 0.05 with the interval above 0, and FID no more than 10 percent above the joint model's.
+**Against:** the joint model ahead by at least 0.05. **Null:** otherwise. A system with copying share above 0.10 cannot
+carry the claim (the D14 and D30 rule).
+
+**Identity.** The correction's output at zero reproduces the plain sum's samples exactly at 8 seeds.
+
+**Prediction.** Low numbers all round, as in CoInD's table: the smiling expert has seen only smiling women, so the plain sum
+draws smiling women or unsmiling men; CS about 0.10 for the plain sum, about 0.15 for the correction, about 0.08 for the joint
+model. The correction leads by about 0.05, at the edge of the bar, because nothing in its training shows a smiling male. A
+surprise would be the correction above 0.30: then the correction undoes a confound it never saw broken.
+
+**Cost (inferred, faces need more training images than CLEVR scenes).** Three experts and the joint model at 64 pixels,
+about 3 to 6 GPU-hours each; the correction about 2; prep, classifier and reads about 2. About 16 to 28 GPU-hours, of which
+the joint model (3 to 6) is the rival training, and CoInD's rerun another 3 to 6 if chosen. Run kind: tests the hypothesis on
+attribute composition with confounded experts.
+
+### D47: Shapes3D, orthogonal partial support
+
+**Data.** Shapes3D (480,000 images at 64 pixels, one image for each combination of the six attributes) is not on the
+cluster; it is a public download (`3dshapes.h5`, DeepMind) that the supervisor would fetch to `/datasets/mmolefe/shapes3d`.
+The split is Schott et al.'s composition split from its public code (`bethgelab/InDomainGeneralizationBenchmark`), the one
+CoInD uses, taken unchanged; its training and test sizes are printed by the split script before anything trains, and the
+test requests are its held-out combinations, 5,000 of them drawn by a fixed seed if there are more.
+
+**The systems, trained on the split's training images only.** (1) Six attribute experts (each told its own attribute) and an
+unconditioned model; the plain sum is the six experts minus five times the unconditioned one. (2) The correction told all
+six attributes, no layout and no region repair. (3) The joint model told all six through separate embeddings (rival
+training). (4) Offered: CoInD from its public code on the same split (rival training).
+
+**Reads, one sample per test request.** **CS (decision read):** a six-head ResNet-18 trained on all 480,000 images, as CoInD's
+(p. 23 to 24), checked first at 0.99 or above on 10,000 real images. R² against each request's unique real image. Copying
+share by D5b's measure against the training images. The plain sum on the same reads, deciding nothing.
+
+**Bars.** As D46: the correction against the joint model on CS, **supports** if ahead by at least 0.05 with the interval
+above 0 and R² no more than 0.02 lower; **against** if the joint model leads by 0.05; **null** otherwise; the copying rule
+applies. CoInD's printed orthogonal row (CS 91.10, R² 0.97) is printed beside ours, marked as the same split and classifier
+design but a different network and sampler.
+
+**Identity.** As D46, plus the split check: the training and test sets' attribute combinations do not overlap, counted.
+
+**Prediction.** Each attribute lives in its own part of the picture (floor, wall, object), so a plain sum already composes
+well: CS about 0.65 (between LACE's 62.07 and Composed GLIDE's 51.56, which are both plain products), the correction about
+0.90, the joint model about 0.55. A surprise would be the plain sum at 0.90 or above, which would leave the correction
+nothing to add here.
+
+**Cost (inferred).** Seven experts and the joint model at 64 pixels, at most 1.3 GPU-hours each, the correction about 2, the
+classifier and reads about 1: about 12 GPU-hours, of which the joint model (about 1.3) is the rival training. Download and
+split under 1 CPU-hour. Run kind: tests the hypothesis on attribute composition.
+
+**Order among D44 to D47 (recommended).** D47 first (cheapest, matched split and scorer, a printed rival row on the same
+split), then D44, then D46, then D45 (its scorer check may stop it).
