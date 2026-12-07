@@ -1426,6 +1426,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-07 03:03 UTC (cluster clock), Paper 1, **the owner approved D40 (linear probes: does an expert know which objects are its own), D41 (feature 125 restored in one red object's region only) and D42 (where the count label acts in an expert's output) in the design session. D41 started now (it reuses D36's setup). D40 and D42 start when D37's renders exist (D42 needs them; D40 prefers them over the 3,273).** D39 is not approved.
 
+2026-12-07 03:05 UTC (cluster clock), Paper 1, **D26 part 2 read: the paper's recipe varies little between training seeds. Blind on one sheet of the 626 (23 lists, read job 101319): counts right 612, 609, 614 for seeds 0, 1, 2 (mean 611.7, range 5); contact 619, 612, 618 (mean 616.3, range 7); both right mean 602.0, range 11.** The rule set before the run applies from now on: a gain between two versions is quoted only if it exceeds this spread, and the paper reports mean and range across seeds. Controls 52 of 60, eight lists flagged (single control misses). Prediction (seed range 5 to 20 counts) held at its low end. Reading beside it: the spread across seeds (5 counts, 7 contact) is the same size as the reviewer spread on identical pictures measured with D15 and D19 (about 5), and as D24's remaining contact lead (12) and D14's target margin, so those differences sit at or near the noise floor. D26 part 1 (reviewer accuracy by method) still waits for the owner's hand calls.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
