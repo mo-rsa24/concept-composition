@@ -459,10 +459,11 @@ def cmd_corr_check(args):
     out = {}
     nets, encoder = load_experts()
     seen = np.load(DATA / "seen-train.npz")
+    seen_imgs, seen_s, seen_m = seen["images"], seen["smiling"], seen["male"]   # each read once
     g = torch.Generator().manual_seed(7)
-    idx = torch.randint(len(seen["images"]), (8,), generator=g)
-    x0 = to_float(seen["images"][idx.numpy()]).to(DEV)
-    s, m = torch.from_numpy(seen["smiling"][idx.numpy()]), torch.from_numpy(seen["male"][idx.numpy()])
+    idx = torch.randint(len(seen_imgs), (8,), generator=g)
+    x0 = to_float(seen_imgs[idx.numpy()]).to(DEV)
+    s, m = torch.from_numpy(seen_s[idx.numpy()]), torch.from_numpy(seen_m[idx.numpy()])
     # 1. start identity on the GPU at five noise levels
     torch.manual_seed(CORR_SEED)
     model = Correction(CORR_WIDTH).to(DEV).eval()
@@ -681,7 +682,7 @@ def cmd_pack_check(args):
     sys.path.insert(0, str(ps.EDM2_DIR))
     from training.dataset import ImageFolderDataset
     seen = np.load(DATA / "seen-train.npz")
-    sm, ma = seen["smiling"], seen["male"]
+    imgs, sm, ma = seen["images"], seen["smiling"], seen["male"]   # each read once: an NpzFile re-reads its array on every access
     out = {}
     infos = {}
     for w in WHICH:
@@ -697,7 +698,7 @@ def cmd_pack_check(args):
         with zipfile.ZipFile(PACKS / f"{w}.zip") as z:
             infos[w] = [(i.filename, i.CRC, i.file_size) for i in z.infolist() if i.filename.endswith(".png")]
     ds = ImageFolderDataset(path=str(PACKS / "smile.zip"), use_labels=False)
-    bad = sum(int(not np.array_equal(ds[i][0].transpose(1, 2, 0), seen["images"][i])) for i in range(len(ds)))
+    bad = sum(int(not np.array_equal(ds[i][0].transpose(1, 2, 0), imgs[i])) for i in range(len(ds)))
     out["smile_pictures_equal_arrays"] = {"different": bad, "passed": bad == 0}
     out["four_zips_same_pictures"] = {"passed": all(infos[w] == infos["smile"] for w in WHICH)}
     out["all_passed"] = all(v["passed"] for v in out.values() if isinstance(v, dict))
@@ -1045,15 +1046,15 @@ def cmd_read(args):
                                                    "bootstrap": f"{BOOTSTRAP_RESAMPLES} resamples of the 10,000 seeds, paired by seed, "
                                                                 f"generator seed {BOOTSTRAP_SEED}"}
     held = np.load(DATA / "heldout-real.npz")
+    held_imgs, split = held["images"], held["split"]            # each read once
     net = fid_inception()
-    f_real = fid_features(net, held["images"])
-    split = held["split"]
+    f_real = fid_features(net, held_imgs)
     out["fid_real_reference"] = {"valid_vs_test": round(fid(f_real[split == "valid"], f_real[split == "test"]), 3),
                                  "faces": [int((split == "valid").sum()), int((split == "test").sum())]}
     for k, im in pics.items():
         out["systems"][k]["fid"] = round(fid(fid_features(net, im), f_real), 3)
     seen = np.load(DATA / "seen-train.npz")["images"]
-    d_ref, _ = nearest_train(held["images"], seen)
+    d_ref, _ = nearest_train(held_imgs, seen)
     threshold = float(d_ref.min())
     out["copying_reference"] = {"heldout_real_nearest_seen_min": round(threshold, 5),
                                 "heldout_real_nearest_seen_median": round(float(np.median(d_ref)), 5)}
