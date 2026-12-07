@@ -2132,3 +2132,9 @@ colour's objects) and for object-level conditioning in place of one scene-wide c
 **Cost.** Two extra label values on D37's images, about 0.5 GPU-hour. Waits for D37's renders. Run kind: mechanism evidence.
 
 D40, D41 and D42 are approved by the owner (typed in the design session, 2026-12-07). D39 is not approved.
+
+**D26 part 2 (supervisor's read, blind, one sheet).** The paper's recipe with the correction trained at seeds 0, 1 and 2:
+counts right 612, 609 and 614 of 626 (range 5), contact 619, 612 and 618 (range 7), both right 602 on average (range 11).
+From here no gain smaller than this spread is quoted as a gain. Bars of "more than 10" in D37 to D42 sit at the edge of it:
+a result that clears such a bar by under 5 cases is reported as at the edge of training-seed spread, and D39, which
+compares trainings, is read with both of its compared corrections trained at two seeds if it is approved.
