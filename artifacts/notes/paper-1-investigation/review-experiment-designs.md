@@ -2243,3 +2243,48 @@ expert.
 
 **Cost.** 200 scenes × 2 experts × 2 labels × 3 noise levels × 4 draws = 9,600 network calls on existing renders, under 10
 GPU-minutes. Run kind: mechanism evidence for the paper.
+
+## 2026-12-07 05:30 UTC: D40's read, why its probe could not pass, and D40b registered
+
+**D40 (supervisor's read, `paper1-d40-probes/read.md`): inconclusive as written.** The red-count probe (1 to 3 red objects
+in a 3-object scene) on the red expert's bottleneck at noise 1.26 scores 0.458 held-out accuracy on 120 images from 40
+held-out scenes (chance 0.333). The noisy picture scores 0.567 and the same network with random weights 0.558, so the margin
+is −0.108: neither "knows" (at least 0.80 and 0.15 above the better control) nor "does not represent it" (within 0.05)
+holds. Every expert layer reads at or below its controls at every noise level. The correction with its layout reads the red
+count at 0.99 to 1.00, which is expected, since the layout has one bump per red object; with the layout withheld it reads
+0.958 at noise 0.50 (control 0.617) and 0.667 at 1.26 (control 0.567). The probe for the total capped at 3 could not be
+run: every D37 image holds 3 objects.
+
+**Why no probe here could reach 0.80.** The probe is a ridge regression onto one-hot class targets, scored by the largest
+output. For an ordered target this hides the middle class: the confusion tables in `read.json` show the picture control
+calling the true count of 2 correctly on 1 of 40 held-out images at the bottleneck read (random weights 2 of 40, the trained
+expert 6 of 40). A probe that never names the middle class is capped near 0.67, below the 0.80 line, so the "knows" outcome
+was out of reach for the controls as much as for the expert. The pixel-map probe has the same form plus a floor class
+covering most pixels, and its picture control sits at 0.333 balanced accuracy, chance, even at noise 0.50, where colour is
+plain to see; those rows say nothing about the networks. What D40 does show: no expert layer beats its controls on the
+red count with this probe, and the correction without its layout does at low noise.
+
+### D40b: the same read with a probe that can name every class
+
+**Question.** D40's, unchanged.
+
+**What changes.** Only the probe: multinomial logistic regression (softmax over the classes), with the same z-scoring, the
+same split (seed 40001, 160 scenes to fit, 40 held out, all versions of a scene on one side), the same regularisation grid
+chosen by the same cross-validation inside the fitting scenes, on the features D40 saved
+(`paper1-d40-probes/features/`). The pixel-map probe also weights each class by the inverse of its share of the fitting
+pixels. No new features are extracted.
+
+**Probe check, before any read counts.** On the noisy-picture control at noise 0.50, the red-count probe must reach at least
+0.90 held-out accuracy, and the pixel-map probe at least 0.80 balanced accuracy. Colour is plainly visible there, so a probe
+that misses these is still unable to read it, and D40b then reports nothing beyond the check.
+
+**Bars.** D40's, unchanged: **knows but does not use** if the red-count probe on the red expert's bottleneck at noise 1.26
+reaches at least 0.80 and beats the better control by at least 0.15; **does not represent it** if within 0.05 of the better
+control; between, inconclusive. Reported beside it, deciding nothing: every other layer and noise level, the blue expert
+mirrored, the correction with and without its layout, and the confusion tables.
+
+**Prediction.** Does not represent it: the expert's bottleneck reads the red count about as well as the noisy picture does
+(within 0.05), because D37 and D42 show the expert's count responding to shapes regardless of colour. A surprise would be
+the expert's features beating the picture by 0.15 or more.
+
+**Cost.** CPU fits on 16 GB of saved features, under an hour; no GPU. Run kind: mechanism evidence.
