@@ -154,7 +154,8 @@ ON_RECORD = {"d13_blind_on_its_own_sheet": {"counts_right": 617, "contact_strict
 SOURCE_NAMES = tuple(dict.fromkeys(
     d13.SOURCE_NAMES
     + ("paper1-d14-tries-626", "paper1-d15-tries-626", "paper1-d15-pick", "paper1-d14-quality", "paper1-d14-copying",
-       "paper1-d14-checks", "paper1-d13-tries-626", "paper1-d13-pick", "paper1-d5-corr-n500", "d13", "d14", "d15", "d5",
+       "paper1-d14-checks", "paper1-d13-tries-626", "paper1-d13-pick", "paper1-d5-corr-n500", "d13", "d15", "d5",  # "d14" left out: the brief names its own sheet folder paper1-d14-blind-626, as D15 left out "d15"
+      
        "full_data", "thousand_scenes", "five_hundred_scenes", "n1000", "n500", "d0-n500", "d0-n1000", "rule_layout", "aug")
     + tuple(f"paper1-d14-{w}-{c}" for w in ("pick", "layout", "corr") for c in CELLS)
     + tuple(f"identity-c{k}" for k in COUNTS)
