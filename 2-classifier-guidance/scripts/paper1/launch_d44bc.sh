@@ -72,10 +72,10 @@ bc-fix)
   J5=$(sub paper1-d44c-colour-uncond 12:00:00 "" $A $C edm2-train --run $T/colour --model colour --part-hours $PART \
        + $A $C edm2-train --run $T/uncond --model uncond --part-hours $PART)
   log "D44c colour expert, unconditioned model from $COMMIT in $WT: $J5"
-  G=$(sub paper1-d44b-guides 03:00:00 "" $B guide-train --run paper1-d44b-guides/digit --model digit \
+  JG=$(sub paper1-d44b-guides 03:00:00 "" $B guide-train --run paper1-d44b-guides/digit --model digit \
       + $B guide-train --run paper1-d44b-guides/colour --model colour + $B guide-train --run paper1-d44b-guides/uncond --model uncond \
       + $B guide-train --run paper1-d44b-guides/joint --model joint + $B guide-diagnostic --run paper1-d44b-diagnostic)
-  log "D44b guides finished and compared, the identity (b) diagnostic, from $COMMIT in $WT: $G"
+  log "D44b guides finished and compared, the identity (b) diagnostic, from $COMMIT in $WT: $JG"
   J8=$(sub paper1-d44c-corr 14:00:00 $J4:$J5 $A $C wait --run $T/corr --models digit,colour,uncond --hours 1 \
        + $A $C corr-train --run $T/corr --resume --part-hours $PART + $A $C identity --run $S/identity \
        + $A $C sample --run $S/plain --system plain --set unseen + $A $C sample --run $S/plain --system plain --set seen \
