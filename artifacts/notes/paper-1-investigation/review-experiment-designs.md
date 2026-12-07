@@ -2349,3 +2349,74 @@ on the 626 picture for picture.
 
 **Cost.** 10 new snapshot reads plus 2 correction reads, about 3 GPU-hours on existing checkpoints; no training. Run kind:
 tests the hypothesis (a robustness read of D5).
+
+## 2026-12-07 07:20 UTC: D5b's read, and how copying enters D14, D30 and D31
+
+**D5b (supervisor's read, `paper1-d5b-snapshots/table.md`; owner's yes recorded in commit e632a953): D5's 100-scene result
+does not hold.** Scored at every saved snapshot, the joint model trained on 100 scenes reaches M 0.960 at 1,024 thousand
+images (601 of 626) and the one on 500 scenes 0.850 at 1,984 thousand (532), against the correction's 0.244 and 0.155.
+Paired p for the joint model being better: 2e-127 and 7e-113. Identity: the kept snapshots reproduce D5's 626 pictures 626
+of 626. The prediction (best joint M about 0.10, because later snapshots copy) was wrong on the number and right on the
+copying, and the copying is the reason the number is high: a copied training scene of the asked counts scores as both right
+and touching, so M cannot tell copying from composing on cases whose combinations appear in training. D5 and D5b had no
+copying gate; that is a gap in my design, and both verdicts stand as written.
+
+**What the snapshots copy.** A generated picture is counted as a near-copy when its distance to the nearest training scene
+(root-mean-square over pixels, 0 to 1 scale) is below the smallest such distance among 300 real held-out scenes. Out of 384:
+
+| Model | Thousand images | Near-copies | M on the 626 |
+|---|---:|---:|---:|
+| joint, 100 scenes | 64 / 128 / 256 / 512 / 1,024 / 1,984 | 0 / 128 / 337 / 371 / 377 / 375 | 0.027 / 0.284 / 0.839 / 0.915 / 0.960 / 0.954 |
+| joint, 500 scenes | 64 / 128 / 256 / 512 / 1,024 / 1,984 | 1 / 0 / 47 / 183 / 289 / 333 | 0.030 / 0.166 / 0.233 / 0.449 / 0.725 / 0.850 |
+| correction, 100 scenes | kept / final | 0 / 24 | 0.244 / 0.233 |
+| correction, 500 scenes | kept / final | 0 / 0 | 0.155 / 0.358 |
+
+The copies are exact to the eye (`paper1-d5b-snapshots/d5b-copies.png`: four pictures from the 1,024-thousand-image snapshot
+at distance 0.003 beside their training scenes, and the correction's pictures for the same noise at 0.070 to 0.078). The
+joint model's M rises only as its copying rises (`d5b-copy.png`). Read descriptively, chosen after seeing the table and so
+deciding nothing: among snapshots that copy at most 10 percent of the time, the joint model's best M is 0.027 at 100 scenes
+and 0.166 at 500, against the correction's 0.244 (kept) and 0.358 (final, 500 scenes). The correction's own keep rule also
+stopped it early at 500 scenes: its final checkpoint has 268 counts right against the kept one's 119, with no copying.
+
+**The copying measure for everything below.** D5b's measure above, computed on the 384 against the set's own training
+scenes. The G-04 revision's rule 3 (a picture's nearest training scene closer than its nearest held-out joint scene) is not
+used: with 500 or 1,000 training scenes against 300 held-out ones, a new picture is more often nearer a training scene by
+chance alone, so that rule would count novel pictures as copies. **Copying share** is near-copies divided by 384.
+
+**How copying enters D14 and D30 (decided before either sheet is read).** Their bars and verdicts are read exactly as
+registered and reported first. Then: (1) every set on both sides reports its copying share, its M and its counts and contact
+beside the verdict; (2) a set with copying share above 0.10 cannot carry the paper's data claim in either direction: if it
+wins, the read says it wins by copying, and if the correction's set is the one above 0.10, its result is not used for the
+claim either; (3) because D5 and D5b show the lowest-validation-loss rule stopping a joint model trained from scratch before
+it draws, a D30 rival kept by that rule that loses is reported as "kept before it could draw" when its KID on the 384 is
+more than twice the full-data joint model's (426), and its loss is not counted as a win for the correction. D30b below reads
+the comparison that can carry the claim.
+
+### D30b: D14 against its rival, each at its best checkpoint that does not copy
+
+**Question.** At 500 and 1,000 joint scenes, with layouts, tries, pick and counter matched as in D30, does the correction beat
+the joint model when each side is taken at its best checkpoint that copies at most 10 percent of the time?
+
+**What is read.** For each of D14's four sets and its D30 rival, every saved checkpoint (the correction's and its layout
+fine-tune's every 1,000 updates; the joint model's layout fine-tune at every saved snapshot) is scored on the 384 by the
+protocol's automatic M with D13's recipe, and its copying share is measured. Each side's checkpoint is the one with the
+highest M on the 384 among those with copying share at most 0.10 (ties to the earlier checkpoint). The pair is then read on
+the 626, automatic first, and blind on one sheet. Selecting on the 384 and reading on the 626 keeps the choice off the
+scoring set.
+
+**Bars.** D30's, unchanged: **supports the correction at this N** if ahead by more than 10 on counts right or contact,
+neither more than 5 behind, paired p below 0.05; **against** if the rival is ahead by more than 10 on either;
+**inconclusive** otherwise. A side with no checkpoint at or under 0.10 copying is reported as having none, and the pair is
+not read.
+
+**Prediction.** At 500 the correction leads on counts by 20 to 60 and the two are within 10 on contact; at 1,000 the lead on
+counts is 0 to 30. A surprise would be the rival ahead on counts at 500 while copying at most 10 percent of the time: then the
+data advantage is gone, and the paper's claim is the one D31 tests.
+
+**What it needs from the trainings now running.** Checkpoints kept at the cadence above, not only the lowest-loss one. If
+D14 and D30 keep only one checkpoint, D30b needs those trainings re-run with saving on, and its cost is theirs again (about 90
+GPU-hours); if they keep them, it is reads only, about 1 GPU-hour per checkpoint scored on the 384.
+
+**D31 is where copying cannot score.** It holds out every scene with 3 red and 3 blue, so a model that copies training
+scenes cannot produce one with the right counts. D31's read stays as registered, with copying share reported beside it; it is
+the cleanest test of the paper's claim that remains.
