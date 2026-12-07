@@ -1,0 +1,104 @@
+Use deep research with web browsing. Read the attached code and results, then the papers themselves.
+
+Background
+I am a PhD student working on compositional text-to-image generation. My second paper asks whether
+small trainable "dials" (rank-4 LoRAs, small sets of extra weights) can each control one property of a
+composed picture: identity (each object clearly its own shape), binding (the right colour on the right
+object), count (the right number of objects) and relation (the right spacing between objects). The
+hope is that each dial works alone, leaves the others unchanged, and that several dials can be turned at
+once. Before trying this on Stable Diffusion XL I test it on a toy: 16 by 16 pictures of squares and
+diamonds in four flat colours, one to three objects per picture, with an exact reader that measures
+every picture from its pixels. Every label on the toy is known exactly. The four toy dials failed, and I
+want to know why and what to try, using the literature.
+
+Objectives
+1. Read the toy code and results in full and find out why no dial steered. Say which causes the files
+   support, and check the code for bugs or design faults that could explain the numbers.
+2. For each of the four dials, name the best way to train it from exact labels (the true shapes, colours,
+   counts, positions and object masks), and say what loss it uses and why.
+3. Say whether rank 4 on every layer is a sound place for such a dial, or whether the dial should act on
+   specific layers, a specific noise range, the conditioning, or something else.
+4. Find methods for training several dials so that they do not interfere when turned on together, and say
+   which ones fit a toy this small.
+5. Rank at most three training recipes for the four dials and recommend one, with a first experiment, its
+   pass number, its fail number and its cost on one 24 GB GPU.
+
+What to read
+I attach these files. Read all of them to the end first.
+dials_toy.py holds the four dial recipes, the stages and every bar (see the constants near line 79).
+toy_model.py holds the base network, the dial layers, the soft reader and the stacking correction.
+toy_canvas.py holds the canvases, the conditions and the exact reader.
+toy_co3.py holds the toy composition base, a product of one expert per object with a corrector.
+squares_toy.py holds the U-Net and sampler pieces that toy_model.py imports.
+results.json holds every number the toy produced (86 KB).
+paper-2-executive-summary.md holds the whole Paper 2 story and the toy results in a table.
+paper-2-record.md holds the plan for the next toy test, with its bars and prediction.
+Then search for newer work and for work these files miss. Methods to check where they bear on the
+problem: LoRA.rar, ZipLoRA, Orthogonal Adaptation for multi-concept customisation, Concept Sliders,
+LoRACLR, TokenCompose, Diffusion-DPO, DreamSync, and anything on composing adapters without interference.
+
+What is already known
+Each toy picture is 16 by 16 RGB. The training pictures never hold a square and a diamond together, and
+never hold a yellow square or a green diamond, so those two combinations test binding (toy_canvas.py).
+The conditional base network (width 128, self-attention, 40,000 updates) draws exactly the asked objects
+on 0.976 of 1,024 fresh canvases (supervisor entry 2026-11-28 05:15 UTC, in the executive summary).
+The toy composition base multiplies one expert per object and adds a Langevin corrector. It is not the
+full CO3 method, because it leaves out CO3's resampling (toy_co3.py). It drew the right count and the
+wrong colours: on 287 of its 293 misses one colour was drawn twice.
+Each dial is a rank-4 adapter on every convolution and linear layer of the frozen network. A dial at
+strength 0 is the frozen model exactly (toy_model.py).
+Identity and binding dials were trained by gradient through a soft colour and shape reading of the
+model's own decoded estimate, with targets placed where the model had drawn its objects. Count and
+relation dials were trained on the frozen model's own draws that hit the target. No dial was trained on
+the toy's exact labels (dials_toy.py, header).
+Success at strength 1 against a bar of 0.85, on the conditional base then on the toy composition base:
+identity 0.160 then 0.304, binding 0.602 then 0.001, count 0.448 then 0.168, relation 0.506 then 0.221.
+The binding dial's own measure was 0 at every strength on the conditional base. The identity dial on the
+conditional base was worse than the frozen model (supervisor entries 2026-11-28 and 2026-11-29 12:10 UTC).
+Only the count dial and the relation dial rose steadily with strength on the conditional base. The count
+dial beat a random dial of the same size. The relation dial beat it by 0.183 against a required 0.20.
+Interference between two dials was 0.04 or less on both bases, against a bar of 0.10, because single
+dials rarely succeeded, so stacking could not be tested. The stacking correction ran out of memory on a
+24 GB card and was not rerun.
+The same idea on Stable Diffusion XL, trained on the model's own drawings, also failed so far: a dial
+trained on a weak judge's score, a dial trained on preference pairs, and fine-tuning on good pictures only
+did not beat the base method on animal pairs (the executive summary lists each).
+The next test I have written, before any run: train each dial on exact labelled canvases in place of the
+model's own draws, with the same rank, the same noise window, the same held-out test conditions and the
+same bars (paper-2-record.md, entry 2026-12-07 04:20 UTC). My prediction is that identity and binding
+reach 0.85, count and relation do not, and at least one stacked pair interferes at 0.10 or more.
+
+When something is missing
+If you cannot open an attached file, ask me to paste it, and wait.
+If you cannot open a paper, say so and mark every claim about it as from the abstract or unread.
+If a method has no public code, say so and say what porting it to this toy would involve.
+If you need a fact about my setup that is not here, list the question and state the assumption you use.
+
+Rules
+Check every arXiv id against the arXiv page. Never cite from memory.
+Separate what the code and results show from what you infer.
+Do not propose again what the files show has failed unless you name what would be different.
+Judge each recipe against my limits: this toy, one 24 GB GPU, minutes to an hour per run, and bars that
+are fixed before the run. Never suggest moving a bar after seeing a result.
+Show me the shortlist of papers with one line each before you write the recommendation, and wait.
+Write in plain words and explain each method term when first used.
+
+What to hand back
+A short diagnosis: why each of the four dials failed, with the line of code or the number that shows it.
+A table of papers: title, arXiv id, date, what it does, which dial it speaks to, code link, and whether
+you read the full paper.
+A table of at most three recipes: what each dial trains on, the loss, where it acts, what it assumes
+about labels, cost and main risk.
+One recommendation with its reason and the strongest argument against it.
+One first experiment with its comparison, pass number, fail number and cost.
+
+What you will see
+You stop once with the shortlist and ask whether to go on.
+At the end you report: what was asked, what you read, the diagnosis and recommendation, what is still
+uncertain, and at most one question for me.
+A good answer either names a recipe I can run on the toy within a day or says with evidence that none is
+ready.
+
+I will judge it from the diagnosis, the tables and the cited pages. It is done when every cited id opens
+to the paper named, each failed dial has a cause tied to a line or a number, and the recommended recipe
+has a first experiment with numbers.

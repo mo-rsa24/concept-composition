@@ -2869,10 +2869,11 @@
       "needs": [
         "QI44"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-07T02:55:26+00:00"
+      "updated": "2026-12-07T04:33:36+00:00",
+      "note": "call follows the total (2.72, 2.96), mostly 3; read 2 not met"
     },
     {
       "id": "QI51",
@@ -2896,10 +2897,10 @@
       "needs": [
         "QI50"
       ],
-      "state": "todo",
+      "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-07T03:03:11+00:00"
+      "updated": "2026-12-07T04:33:36+00:00"
     },
     {
       "id": "QI53",
@@ -2923,10 +2924,10 @@
       "needs": [
         "QI50"
       ],
-      "state": "todo",
+      "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-07T03:03:11+00:00"
+      "updated": "2026-12-07T04:33:36+00:00"
     }
   ],
   "blocks": [
