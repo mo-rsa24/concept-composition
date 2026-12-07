@@ -16,8 +16,10 @@
 #                 (about 12 hours of sampling at D44's measured speed; each combination's tries are saved as drawn, so a rerun resumes)
 #   bash launch_d44bc.sh bc-rest J1 J2 J3 J4   the jobs after J4, given the first four ids (used once, after the first layout's
 #             later jobs were cancelled before starting because J6's time limit was too short)
-#   bash launch_d44bc.sh cb   (after D44c's read) D44b's three parts on D44c's networks, read separately: two guide jobs, then
-#             identity (a), sampling and the read
+#   bash launch_d44bc.sh b-sample   D44b with its guides built from the 0.100 EMA stored in D44's own training-state at 250,880
+#             images (the supervisor's decision after the reruns failed identity (b)): one job, guides, identity (b) and (a), samples, read
+#   bash launch_d44bc.sh cb   (after D44c's read) D44b's three parts on D44c's networks, read separately: one job, the pick, guides
+#             built from D44c's stored state, identities, samples, read
 #
 # Every command skips what is already finished and overwrites nothing. Run from a worktree pinned at the committed code.
 set -euo pipefail
@@ -37,7 +39,7 @@ PART=${PART:-10}
 mkdir -p $P/launch $P/logs
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a $OUTF; }
 COMMIT=$(git -C "$WT" rev-parse --short HEAD)
-[ "${1:-}" = bc-rest ] || [ "${1:-}" = bc-fix ] || [ "$(squeue -u "$USER" -h -o "%j" | grep -c '^paper1-d44' || true)" -eq 0 ] \
+[ "${1:-}" = bc-rest ] || [ "${1:-}" = bc-fix ] || [ "${1:-}" = b-sample ] || [ "$(squeue -u "$USER" -h -o "%j" | grep -c '^paper1-d44' || true)" -eq 0 ] \
   || { echo "ABORT: D44 jobs are already queued"; exit 3; }
 sub() { local name=$1 time=$2 dep=$3; shift 3; sbatch $BATCH --time=$time --job-name=$name ${dep:+--dependency=afterok:$dep} $G $name "$@"; }
 
@@ -61,7 +63,27 @@ rest() {  # rest J1 J2 J3 J4: the jobs after J4
   log "D44c read (after $J8) from $COMMIT in $WT: $J9"
 }
 
+samples_and_read() {  # samples_and_read <split flag or ""> <prefix>: four guides built from the stored state, identity (a), samples, read
+  local C=$1 X=$2
+  local CMD=()
+  for m in digit colour uncond joint; do
+    CMD+=($B $C guide-build --run $X-guides-d44state/$m --model $m +)
+  done
+  CMD+=($B $C identity --run $X-samples/identity)
+  for sys in corr joint plain; do for set in unseen seen; do
+    CMD+=(+ $B $C sample --run $X-samples/$sys --system $sys --set $set)
+  done; done
+  CMD+=(+ $B $C read --run $X-read)
+  echo "${CMD[@]}"
+}
+
 case "${1:-}" in
+b-sample)
+  # D44b after the supervisor's decision: guides built from the EMA in D44's own training-state at 250,880 images
+  for m in digit colour uncond joint; do mkdir -p $P/paper1-d44b-guides-d44state/$m; done
+  J=$(sub paper1-d44b-sample-read 23:50:00 "" $(samples_and_read "" paper1-d44b))
+  log "D44b guides from D44's stored state, identity (b) and (a), four tries with the pick, read from $COMMIT in $WT: $J"
+  ;;
 bc-fix)
   # after identity (b) failed: D44c continues (J1 and J4 already ran or run), and D44b's guides are finished and compared and the
   # diagnostic run; D44b's sampling is not submitted until identity (b) is settled
@@ -121,18 +143,9 @@ cb)
   for r in guides/digit guides/colour guides/uncond guides/joint pick samples/identity samples/corr samples/joint samples/plain read; do
     mkdir -p $P/paper1-d44cb-$r; done
   C="--split d44c"
-  K1=$(sub paper1-d44cb-prep1 03:00:00 "" $B $C pick-train --run paper1-d44cb-pick \
-       + $B $C guide-train --run paper1-d44cb-guides/digit --model digit + $B $C guide-train --run paper1-d44cb-guides/uncond --model uncond)
-  log "D44b on D44c: pick and digit, unconditioned guides from $COMMIT in $WT: $K1"
-  K2=$(sub paper1-d44cb-prep2 03:00:00 "" $B $C guide-train --run paper1-d44cb-guides/colour --model colour \
-       + $B $C guide-train --run paper1-d44cb-guides/joint --model joint)
-  log "D44b on D44c: colour and joint guides from $COMMIT in $WT: $K2"
-  K3=$(sub paper1-d44cb-sample-read 10:00:00 $K1:$K2 $B $C identity --run paper1-d44cb-samples/identity \
-       + $B $C sample --run paper1-d44cb-samples/corr --system corr --set unseen + $B $C sample --run paper1-d44cb-samples/corr --system corr --set seen \
-       + $B $C sample --run paper1-d44cb-samples/joint --system joint --set unseen + $B $C sample --run paper1-d44cb-samples/joint --system joint --set seen \
-       + $B $C sample --run paper1-d44cb-samples/plain --system plain --set unseen + $B $C sample --run paper1-d44cb-samples/plain --system plain --set seen \
-       + $B $C read --run paper1-d44cb-read)
-  log "D44b on D44c: identity (a), four tries with the pick, read (after $K1, $K2) from $COMMIT in $WT: $K3"
+  for m in digit colour uncond joint; do mkdir -p $P/paper1-d44cb-guides-d44state/$m; done
+  K=$(sub paper1-d44cb-sample-read 23:50:00 "" $B --split d44c pick-train --run paper1-d44cb-pick + $(samples_and_read "--split d44c" paper1-d44cb))
+  log "D44b on D44c: pick, guides from D44c's stored state, identities, four tries with the pick, read from $COMMIT in $WT: $K"
   ;;
 *) echo "usage: launch_d44bc.sh bc | cb"; exit 2 ;;
 esac

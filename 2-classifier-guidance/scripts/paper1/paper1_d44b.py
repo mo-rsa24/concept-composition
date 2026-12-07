@@ -92,8 +92,21 @@ def prefix():
     return d44.SPLITS[d44.SPLIT]["prefix"] + "b"
 
 
+def guide_folder(model):
+    """The guides sampled with: built from the EMA stored in D44's (or D44c's) own training-state at 250,880 images."""
+    return ROOT / f"{prefix()}-guides-d44state" / model
+
+
 def guide_path(model):
-    return ROOT / f"{prefix()}-guides" / model / "edm2" / f"network-snapshot-{GUIDE_NIMG // 1000:07d}-{d44.EMA_SUFFIX}.pkl"
+    return guide_folder(model) / f"network-snapshot-{GUIDE_NIMG // 1000:07d}-{d44.EMA_SUFFIX}.pkl"
+
+
+def guides_pass():
+    """Identity (b) for the guides sampled with; stops the run unless all four passed."""
+    for m in ("digit", "colour", "uncond", "joint"):
+        f = guide_folder(m) / "guide-identity.json"
+        if not f.exists() or json.loads(f.read_text())["passes"] is not True:
+            raise SystemExit(f"identity (b) has not passed for the {m} guide ({f})")
 
 
 def write_json(path, obj):
@@ -188,6 +201,79 @@ def cmd_guide_diagnostic(args):
             out[f"identity_b_{m}"] = json.loads(f.read_text())
     write_json(folder / "guide-diagnostic.json", out)
     print(json.dumps(out), flush=True)
+
+
+def ema_from_state(state, template_pkl):
+    """The 0.100 EMA network exactly as EDM2's snapshot writer makes it at that training state (training_loop.py: ema.get() copies
+    the training network's buffers into each EMA network, phema.py PowerFunctionEMA.get; then the network is deep-copied, moved to
+    the CPU, put in eval mode and cast to float16). The network object comes from template_pkl (a snapshot of the same run, same
+    architecture); every parameter comes from the state's stored EMA and every buffer from the state's training network."""
+    import copy
+    import pickle
+    with open(template_pkl, "rb") as f:
+        data = pickle.load(f)
+    net = copy.deepcopy(data["ema"]).float()
+    stds = list(state["ema"]["stds"])
+    idx = [round(float(x), 3) for x in stds].index(float(d44.EMA_SUFFIX))
+    net.load_state_dict(state["ema"]["emas"][idx])
+    with torch.no_grad():
+        for name, buf in net.named_buffers():
+            buf.copy_(state["net"][name])
+    data["ema"] = net.cpu().eval().requires_grad_(False).to(torch.float16)
+    return data
+
+
+def tensors_equal(a, b):
+    sa, sb = a.state_dict(), b.state_dict()
+    return sa.keys() == sb.keys() and all(torch.equal(sa[k], sb[k]) for k in sa)
+
+
+def cmd_guide_build(args):
+    """A guide from the EMA stored in the network's own training-state at 250,880 images (the supervisor's decision after the
+    reruns failed identity (b)), and identity (b) against that stored state, which must be exact."""
+    import pickle
+    folder = d44.new_folder(args.run)
+    out = folder / f"network-snapshot-{GUIDE_NIMG // 1000:07d}-{d44.EMA_SUFFIX}.pkl"
+    ps.use_edm2(d44.EDM2_DIR)
+    src = ROOT / d44.TRAIN_RUN / args.model / "edm2"
+    state_path = src / f"training-state-{GUIDE_NIMG // 1000:07d}.pt"
+    template = src / f"network-snapshot-{d44.NIMG // 1000:07d}-{d44.EMA_SUFFIX}.pkl"
+    state = torch.load(state_path, map_location="cpu", weights_only=False)
+    if not out.exists():
+        data = ema_from_state(state, template)
+        tmp = folder / "guide.pkl.tmp"
+        with open(tmp, "wb") as f:
+            pickle.dump(data, f)
+        tmp.replace(out)
+    with open(out, "rb") as f:
+        guide = pickle.load(f)["ema"]
+    # identity (b): every parameter equals the stored 0.100 EMA cast to float16, every buffer the stored training network's
+    idx = [round(float(x), 3) for x in state["ema"]["stds"]].index(float(d44.EMA_SUFFIX))
+    stored, gs = state["ema"]["emas"][idx], guide.state_dict()
+    params = dict(guide.named_parameters())
+    bad = [k for k in gs if not torch.equal(gs[k], (stored[k] if k in params else state["net"][k]).to(gs[k].dtype))]
+    rec = {"rule": "every parameter of the guide equals the 0.100 EMA stored in the training-state at 250,880 images cast to float16, "
+                   "every buffer the stored training network's (EDM2's snapshot writer's arithmetic)",
+           "state": str(state_path), "template": str(template), "guide": str(out), "tensors": len(gs), "tensors_differing": len(bad),
+           "passes": not bad}
+    rerun_state = ROOT / f"{prefix()}-guides" / args.model / "edm2" / f"training-state-{GUIDE_NIMG // 1000:07d}.pt"
+    rerun_snap = ROOT / f"{prefix()}-guides" / args.model / "edm2" / f"network-snapshot-{GUIDE_NIMG // 1000:07d}-{d44.EMA_SUFFIX}.pkl"
+    if rerun_state.exists() and rerun_snap.exists():           # the builder against EDM2's own writer, on the reruns
+        built = ema_from_state(torch.load(rerun_state, map_location="cpu", weights_only=False), template)["ema"]
+        with open(rerun_snap, "rb") as f:
+            written = pickle.load(f)["ema"]
+        rec["builder_check"] = {"rule": "the builder applied to a rerun's training-state at 250,880 images equals the snapshot EDM2 "
+                                        "wrote at that moment, tensor for tensor", "equal": tensors_equal(built, written)}
+        rec["passes"] = rec["passes"] and rec["builder_check"]["equal"]
+    else:
+        rec["builder_check"] = {"note": "no rerun of this network exists, so the builder is not checked against EDM2's writer here"}
+    old = ROOT / f"{prefix()}-guides" / args.model / "guide-identity.json"
+    if old.exists():
+        rec["reruns_identity_b"] = json.loads(old.read_text())
+    write_json(folder / "guide-identity.json", rec)
+    print(json.dumps({k: v for k, v in rec.items() if k != "reruns_identity_b"}), flush=True)
+    if not rec["passes"]:
+        raise SystemExit(f"identity (b) failed for the {args.model} guide built from the stored state")
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -364,9 +450,7 @@ def cmd_identity(args):
     if out.exists() and json.loads(out.read_text())["identity_passes"]:
         print(json.dumps({"already_passed": str(out)}), flush=True)
         return
-    for m in ("digit", "colour", "uncond", "joint"):
-        if json.loads((ROOT / f"{prefix()}-guides" / m / "guide-identity.json").read_text())["passes"] is False:
-            raise SystemExit(f"identity (b) failed for {m}")
+    guides_pass()
     seeds = json.loads(d44.SPLITS_JSON.read_text())["seeds"]["unseen"]
     combos = [(d, c) for d, c, _ in json.loads(d44.SPLITS_JSON.read_text())["identity_seeds"]]
     rows, ok = [], True
@@ -395,15 +479,9 @@ def cmd_sample(args):
     if (folder / f"{args.set}-picked.npz").exists():
         print(json.dumps({"already_sampled": str(folder)}), flush=True)
         return
-    for m in ("digit", "colour", "uncond", "joint"):         # identity (b): every guide passed, or D44's file did not exist
-        if json.loads((ROOT / f"{prefix()}-guides" / m / "guide-identity.json").read_text())["passes"] is False:
-            raise SystemExit(f"identity (b) failed for {m}")
+    guides_pass()
     if not json.loads((ROOT / f"{prefix()}-samples" / "identity" / "identity.json").read_text())["identity_passes"]:
         raise SystemExit("identity (a) has not passed")
-    for m in ("digit", "colour", "uncond", "joint"):
-        g = json.loads((ROOT / f"{prefix()}-guides" / m / "guide-identity.json").read_text())
-        if g["passes"] is False:
-            raise SystemExit(f"identity (b) failed for {m}")
     seeds = json.loads(d44.SPLITS_JSON.read_text())["seeds"][args.set]
     side = load_side(args.system)
     pick = load_pick()
@@ -494,8 +572,12 @@ def cmd_read(args):
     res = {"design": DESIGN, "split": d44.SPLIT, "bar": BAR_TEXT, "prediction": PREDICTION, "fid_floor": floor,
            "copy_threshold": round(threshold, 5), "pick_check": json.loads((ROOT / f"{prefix()}-pick" / "pick-check.json").read_text()),
            "identity_a": json.loads((S / "identity" / "identity.json").read_text())["identity_passes"],
-           "identity_b": {m: json.loads((ROOT / f"{prefix()}-guides" / m / "guide-identity.json").read_text())
-                          for m in ("digit", "colour", "uncond", "joint")}, "rows": {}}
+           "identity_b": {m: {k: v for k, v in json.loads((guide_folder(m) / "guide-identity.json").read_text()).items()
+                              if k != "reruns_identity_b"} for m in ("digit", "colour", "uncond", "joint")},
+           "guides": "built from the 0.100 EMA stored in the network's own training-state at 250,880 images (supervisor's decision)",
+           "reason_for_the_guides": {m: json.loads(f.read_text()) for m in ("digit", "colour", "uncond", "joint")
+                                     for f in [ROOT / f"{prefix()}-guides" / m / "guide-identity.json"] if f.exists()},
+           "rows": {}}
     shares = {}
     for system in ("corr", "joint", "plain"):
         for kind in ("picked", "try0"):
@@ -562,6 +644,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--split", choices=tuple(d44.SPLITS), default="d44")
     sub = ap.add_subparsers(dest="stage", required=True)
+    p = sub.add_parser("guide-build")
+    p.add_argument("--run", required=True)
+    p.add_argument("--model", choices=d44.MODELS, required=True)
     p = sub.add_parser("guide-train")
     p.add_argument("--run", required=True)
     p.add_argument("--model", choices=d44.MODELS, required=True)
@@ -573,7 +658,7 @@ def main(argv=None):
     p.add_argument("--set", choices=("unseen", "seen"), required=True)
     args = ap.parse_args(argv)
     d44.use_split(args.split)
-    {"guide-train": cmd_guide_train, "guide-diagnostic": cmd_guide_diagnostic, "pick-train": cmd_pick_train, "identity": cmd_identity, "sample": cmd_sample,
+    {"guide-build": cmd_guide_build, "guide-train": cmd_guide_train, "guide-diagnostic": cmd_guide_diagnostic, "pick-train": cmd_pick_train, "identity": cmd_identity, "sample": cmd_sample,
      "read": cmd_read}[args.stage](args)
 
 
