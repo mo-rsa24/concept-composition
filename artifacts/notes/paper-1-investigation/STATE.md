@@ -95,6 +95,8 @@ Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs i
 - Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
+- 2026-12-07: D44 against: on Coloured MNIST's 50 unseen combinations the joint model gets 0.987 both right, the correction 0.596, the plain sum 0.380; the correction's FID 7.52 and 59.6 percent sit beside DCFM's printed 11.41 and CoInD's 52.38 (different setups). D44b's guides are taken from D44's stored training state.
+
 - 2026-12-07: D20 stage 2 inconclusive, a trade: the single-colour counter keeps counts at 800 scenes (604 vs 602) but costs 10 contacts (613 vs 623).
 
 - 2026-12-07: D30 blind: against a joint model on the same scenes with equal layouts and pick, the correction supports the low-data claim at 800 joint scenes (counts 603 vs 584, p 0.006) and at 1,300 with augmentation (605 vs 587, p 0.011); the other two cells inconclusive; contact level everywhere; the rival's KID lower (182 to 429 vs 447 to 599) at a third of the calls; neither copies. Caveat: both wins pair the rival's weaker recipe; best recipe against best recipe reads +6 (p 0.21) at 800 and +14 (p 0.035) at 1,300; the rival's seed spread is unmeasured (D30c registered).
