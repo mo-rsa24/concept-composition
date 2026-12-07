@@ -2420,3 +2420,26 @@ GPU-hours); if they keep them, it is reads only, about 1 GPU-hour per checkpoint
 **D31 is where copying cannot score.** It holds out every scene with 3 red and 3 blue, so a model that copies training
 scenes cannot produce one with the right counts. D31's read stays as registered, with copying share reported beside it; it is
 the cleanest test of the paper's claim that remains.
+
+## 2026-12-07 07:45 UTC: D30b made symmetric before approval
+
+The supervisor reports what the running trainings keep. D30's rival keeps every 64-thousand-image snapshot of its base and
+a layout fine-tune checkpoint every 1,000 updates. D14's correction and layout fine-tune keep only two each: the
+lowest-validation-loss checkpoint and the last update. As registered, D30b would let the rival choose among about a dozen
+checkpoints and the correction between two. D30b is not yet approved or run, so its reads are set here, with its bars
+unchanged.
+
+**Deciding read: two choices each.** Each side chooses from its last stage's lowest-validation-loss checkpoint and its final
+checkpoint only (for the rival, the layout fine-tune's lowest-loss checkpoint and its last saved one, on the base D30 used).
+The choice is the one with the higher automatic M on the 384 among those with copying share at most 0.10. The pair is read
+on the 626 against D30's bars, automatic and then blind.
+
+**Beside it, one direction only: the rival chooses from everything it saved.** The correction keeps its two choices and the
+rival picks from every saved layout fine-tune checkpoint under the same gate. This favours the rival. If the correction is
+still ahead by D30's bar, that is reported as holding against a rival given more choices. If it is behind here but ahead in
+the deciding read, both are reported, and the question of whether more checkpoints would help the correction too goes to the
+owner as a retraining with snapshots saved (about 11 GPU-hours per layout fine-tune, four of them).
+
+**Cost.** Reads only: 4 checkpoints per pair for the deciding read and about 12 more per rival for the second, at about 1
+GPU-hour per checkpoint on the 384 plus the 626 reads of the chosen pairs. Roughly 30 to 50 GPU-hours for all four D14
+sets if every snapshot is read; the deciding read alone is about 16.
