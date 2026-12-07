@@ -7,6 +7,7 @@
 #   bash launch_d37.sh render <start> <n>  CPU: four versions of scenes start .. start+n-1
 #   bash launch_d37.sh check               CPU: the renderer check over all 200 scenes
 #   bash launch_d37.sh reads               GPU (RTX 3060): the reads into paper1-d37-reads
+#   bash launch_d37.sh identity-diag       GPU: where the identity's gap comes from (deciding nothing)
 #   bash launch_d37.sh sheet               CPU: the sheet of four scenes and read.md
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -36,6 +37,9 @@ reads)
   for f in errors.npz read.json; do [ ! -e $P/paper1-d37-reads/$f ] || { echo "ABORT: $f exists; never overwrite"; exit 3; }; done
   job=$(sbatch --parsable $GPU --time=06:00:00 --job-name=paper1-d37-reads $HERE/paper1_gpu.sbatch paper1-d37-reads \
         investigation/d37_colour_counts.py reads --run paper1-d37-reads --renders paper1-d37-renders) ;;
+identity-diag)
+  job=$(sbatch --parsable $GPU --time=02:00:00 --job-name=paper1-d37-identity-diag $HERE/paper1_gpu.sbatch paper1-d37-reads \
+        investigation/d37_colour_counts.py identity-diag --run paper1-d37-reads --renders paper1-d37-renders) ;;
 sheet)  job=$(sbatch --parsable $CPU --time=01:00:00 --job-name=paper1-d37-sheet $C sheet) ;;
 *) echo "unknown stage $STAGE"; exit 2 ;;
 esac

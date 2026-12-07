@@ -456,6 +456,51 @@ def cmd_sheet(args):
     (d / "read.md").write_text("\n".join(lines))
 
 
+def cmd_identity_diag(args):
+    """Deciding nothing, written after the identity came out at 3.1e-3 against its 1e-3 tolerance (which stays as recorded): where
+    the gap comes from. Per scene, the red expert, labels 1-3, D32's denoiser_errors (unchanged) on (a) the r3b0 picture alone
+    (32 pictures per call, D32's shape for one render), twice, and (b) all four versions in one call (128 pictures, this pipeline's
+    shape); each against this pipeline's errors.npz, and the red calls on r3b0 from (a) against this pipeline's."""
+    import torch
+    import paper1_sample as ps
+    import paper1_d32_lift as d32
+    from clevr_data import to_64
+    d = out_dir(args.run, ["identity-diag.json"])
+    items = load_items(args.renders)
+    saved = np.load(d / "errors.npz")["denoiser_sq_error"]           # (n, 4, 2, 3, 8, 4)
+    experts = d32.sealed_experts()
+    ps.use_edm2(args.edm2)
+    net, enc = ps.load_net(experts["red"]["path"])
+    nl, nd = len(d32.NOISE_LEVELS), d32.DRAWS
+    alone = np.zeros((len(items), 3, nl, nd), np.float32)
+    again = np.zeros_like(alone)
+    four = np.zeros((len(items), 4, 3, nl, nd), np.float32)
+    for s, it in enumerate(items):
+        pics = np.stack([np.round(to_64(vpath(args.renders, it["stem"], v, "images")) * 255).astype(np.uint8) for v, _ in VERSIONS])
+        x0 = enc.encode_latents(torch.from_numpy(pics).permute(0, 3, 1, 2)).to(ps.DEV)
+        g = torch.Generator(device="cpu").manual_seed(DRAW_SEED_BASE + s)
+        eps = torch.randn((nl, nd, 3, 64, 64), generator=g, dtype=torch.float32).to(ps.DEV)
+        for q, k in enumerate(d32.COUNTS):
+            alone[s, q] = d32.denoiser_errors(net, x0[0:1], eps[None], k)[0].cpu().numpy()
+            again[s, q] = d32.denoiser_errors(net, x0[0:1], eps[None], k)[0].cpu().numpy()
+            four[s, :, q] = d32.denoiser_errors(net, x0, eps[None].expand(4, -1, -1, -1, -1, -1), k).cpu().numpy()
+    mine = saved[:, 0, 0]
+    rel = lambda a, b: float(np.max(np.abs(a.astype(np.float64) - b) / np.abs(b.astype(np.float64))))
+    sig2 = np.array(d32.NOISE_LEVELS) ** 2
+    call = lambda e: np.array(d32.COUNTS)[(e.astype(np.float64) / sig2[None, None, :, None]).mean((2, 3)).argmin(1)]
+    res = {"what": cmd_identity_diag.__doc__, "scenes": len(items),
+           "d32_alone_run1_vs_run2_max_rel": rel(alone, again),
+           "d32_alone_vs_this_pipeline_max_rel": rel(mine, alone),
+           "d32_four_versions_one_call_vs_this_pipeline_max_rel": rel(four[:, 0], mine),
+           "d32_four_versions_one_call_vs_this_pipeline_bitwise_equal": bool(np.array_equal(four[:, 0], mine)),
+           "d32_four_versions_one_call_vs_this_pipeline_all_versions_max_rel": rel(four, saved[:, :, 0]),
+           "d32_alone_vs_this_pipeline_share_of_errors_beyond_1e-3": float((np.abs(mine.astype(np.float64) - alone) /
+                                                                            np.abs(alone.astype(np.float64)) > IDENTITY_REL_TOL).mean()),
+           "red_calls_on_r3b0_differing_d32_alone_vs_this_pipeline": int((call(alone) != call(mine)).sum())}
+    (d / "identity-diag.json").write_text(json.dumps(res, indent=1) + "\n")
+    print(json.dumps(res, indent=1))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="stage", required=True)
@@ -464,9 +509,11 @@ def main(argv=None):
     p.add_argument("--name", required=True)
     p = sub.add_parser("reads"); p.add_argument("--run", required=True); p.add_argument("--renders", required=True)
     p.add_argument("--edm2", default="/home-mscluster/mmolefe/Playground/PhD/projective-composition/reference/edm2")
+    p = sub.add_parser("identity-diag"); p.add_argument("--run", required=True); p.add_argument("--renders", required=True)
+    p.add_argument("--edm2", default="/home-mscluster/mmolefe/Playground/PhD/projective-composition/reference/edm2")
     p = sub.add_parser("sheet"); p.add_argument("--run", required=True); p.add_argument("--renders", required=True)
     args = ap.parse_args(argv)
-    {"lists": cmd_lists, "check": cmd_check, "reads": cmd_reads, "sheet": cmd_sheet}[args.stage](args)
+    {"lists": cmd_lists, "check": cmd_check, "reads": cmd_reads, "identity-diag": cmd_identity_diag, "sheet": cmd_sheet}[args.stage](args)
 
 
 if __name__ == "__main__":
