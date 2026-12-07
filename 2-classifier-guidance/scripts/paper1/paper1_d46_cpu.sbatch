@@ -2,13 +2,14 @@
 #SBATCH --job-name=paper1-d46-cpu
 #SBATCH --partition=batch
 #SBATCH --nodes=1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=48G
+#SBATCH --cpus-per-task=6
+#SBATCH --mem=28G
 #SBATCH --time=02:00:00
 #SBATCH --no-requeue
 #SBATCH --output=/datasets/mmolefe/poe_repair_min/paper1/logs/%x-%j.log
 #
-# Paper 1, design D46: CPU work (the data step) as a batch job, from a worktree pinned at committed code.
+# Paper 1, design D46: CPU work (the data step) as a batch job, from a worktree pinned at committed code. A batch node has 6
+# CPUs and about 30 GB (sinfo -p batch, 2026-12-07), so the job asks for 6 and 28 GB; run paper1_d46_data.py prep with --workers 6.
 #
 #   sbatch --exclude=<list> --export=ALL,REPO=<worktree> paper1_d46_cpu.sbatch <out folder> <script> <args...> [+ <script> <args...>]...
 #
