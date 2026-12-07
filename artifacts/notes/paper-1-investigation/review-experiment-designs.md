@@ -2869,3 +2869,70 @@ a rule for separating colour from shape rather than a fix for the pairs it saw.
 **Cost (inferred, as D44).** About 6 to 8 GPU-hours, of which the joint model (about 1.3) is the rival training. The
 code change is the seen table and the folder names, behind a split option, so D44's own run is untouched. Run kind:
 tests the hypothesis on a split built to break composition.
+
+## 2026-12-07 11:10 UTC: D14's read
+
+**Source.** `paper1-d14-blind-626/blind-read.json` (blind round, 626 cases, strict contact rule, five sets on one
+sheet), `paper1-d14-quality/d14-quality.json`, `paper1-d14-copying/distances.json`. Layouts came from the rule, since
+D15 passed, so the full-data reference on the sheet is D15's picked set. Every set was sampled from its layout
+fine-tune's final checkpoint (`interaction-final-sampling.pt`), D13's recipe. In all four cells the fine-tune's
+lowest validation loss on the 300 held-out scenes was at update 0, so that loss rose during the fine-tune while the
+blind calls held.
+
+**Verdicts as registered.**
+
+| Set (training scenes) | Counts right (of 626) | Contact (of 626) | Both | Verdict |
+|---|---:|---:|---:|---|
+| 1,000, flips and shifts | 609 | 618 | 602 | target met |
+| 1,000 | 603 | 619 | 597 | near |
+| 500 | 602 | 623 | 599 | near |
+| 500, flips and shifts | 590 | 618 | 582 | short |
+| All 6,546 (D15, same sheet) | 613 | 620 | 607 | reference |
+
+Flips and shifts: a trade at 1,000 (counts up 6, contact down 1) and a trade at 500 (counts down 12, contact down 5).
+At 500 the registered word is "trade", but both numbers fell, so in plain terms flips and shifts hurt there. The loss is
+in count 3 (226 right against 235 without), with 32 pictures holding too many objects against 18.
+
+**Copying, by the rule set before the sheet was read.** D5b's measure: a picked picture is a near-copy when its nearest
+training scene in its own subset is closer than the closest of the 300 held-out scenes is to that subset (0.02637
+root-mean-square on the 0 to 1 scale, the same at every size, from one held-out scene's near twin). Near-copies: 0 of
+626 at 1,000 with and without flips and shifts, 1 of 626 at 500, 0 at 500 with flips and shifts, 1 of 626 at full
+data. Every share is at most 0.0016, far under 0.10, so every set can carry the data claim. The 0.050 to 0.059 relayed
+with the read is a different measure: D11's share of pictures nearest to the scene whose layout they were given. File:
+`paper1-d14-copying/d5b-measure-design.json`, code beside it.
+
+**Fidelity, deciding nothing.** KID × 1,000 on the 626 against 728 held-out real renders: full data 286 [254, 321];
+1,000 with flips and shifts 447 [410, 487]; 1,000 546 [507, 589]; 500 598 [560, 638]; 500 with flips and shifts 595
+[552, 641]. Less joint data costs realism far more than it costs counts or contact; on the sheet below the reduced sets
+draw fewer shiny metal objects. Flips and shifts help realism at 1,000 (546 to 447, intervals apart) and not at 500.
+
+**Automatic counts beside the blind ones.** The learned counter in the quality file reads 604, 607, 597, 588 and 626
+against blind 603, 609, 602, 590 and 613: within 5 for the four subsets and 13 over for the reference. The relayed
+"overstated by 17 to 36" is not what this file shows; it may come from the per-subset counters, which this read did not
+open.
+
+**Predictions against results.** 1,000 without flips and shifts: predicted counts 590 to 605 and contact 595 to 610;
+counts fell inside, contact above. 500 without: predicted 570 to 595 and 580 to 605; both came in above. Flips and shifts
+predicted to help more at 500: wrong, they hurt at 500. Target met at 1,000 with flips and shifts, given a 0.35 chance:
+it happened, by 2 counts above the line.
+
+**The named surprise.** "500 without augmentation within 10 of D13". Against the reference on the same sheet, contact is
+3 above and counts are 11 below; against D13's 617 and 615, counts are 15 below and contact 8 above. So half of it
+happened: at 500 scenes contact is as good as full data, and counts carry the whole gap, mostly as too many objects
+at count 3.
+
+**What the data claim may say.** At 1,000 joint scenes (15.3 percent of 6,546) the method reaches the target with
+flips and shifts, and both 1,000 sets are within 10 of full data on contact. The count margin is 2, inside the spread
+between sheets, so the sentence should say "within the spread of full data" and not "matches". Two things count as joint
+data beside the subset. The 300 held-out scenes chose the correction's checkpoint, so at the strict counting of the G-04
+revision (rule 2), the 1,000 cell touched 1,300 joint scenes (19.9 percent) and the 500 cell 800 (12.2 percent). The
+counter for the pick and removal was retrained on each subset only, and so needs no extra count. D14 keeps its
+registered bars, as the revision says, so the verdicts above stand, and the paper reports both counts of joint data.
+
+**What follows by the registered triggers.** D16, D17 and D18 (and D22 with them) run after D14's 500-scene sets have
+read unless the 500 set without flips and shifts meets the target. It reads near (602 and 623), so they are triggered;
+they train correction forms and need the owner's yes. D29 (330 scenes) needs the better 500-scene set to meet the
+target: it does not, so D29 does not run. Given that counts are the whole gap at 500 and contact is not, the triggered
+designs should be read for counts at count 3 first.
+
+![The same six cases asked for 3 red and 3 blue, from full data down to 500 scenes, and the nearest training scene to each 500-scene picture](/datasets/mmolefe/poe_repair_min/paper1/paper1-d14-copying/d14-sheet-design.png)
