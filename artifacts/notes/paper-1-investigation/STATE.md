@@ -96,6 +96,8 @@ Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs i
 - Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
+- 2026-12-07: D38 no help: scoped expert inputs under fixed routing draw almost nothing, like fixed routing alone (blind counts 2 and 2 of 75); the paste stays the zero-joint-data line.
+
 - 2026-12-07: D41 inconclusive: feature 125 restored in one red region brings that object back (32 of 32) but the second also keeps half its red in 14; the feature darkens red objects more than it removes them on count 2.
 
 - 2026-12-07: D26 seeds: the paper's recipe across three training seeds reads counts 612/609/614 and contact 619/612/618 blind (ranges 5 and 7); gains smaller than that are not quoted.
