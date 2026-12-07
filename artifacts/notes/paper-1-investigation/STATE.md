@@ -95,7 +95,7 @@ Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs i
 - Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
-- 2026-12-07: D5 supports at 100 joint scenes (M 0.244 vs 0.027, p 1e-30) and is level at 500 (0.155 vs 0.166); correction's contact leads at 500 (561 vs 443) while counts are level; automatic reads, no layout on either side.
+- 2026-12-07: D5 supports at 100 joint scenes (M 0.244 vs 0.027, p 1e-30) and is level at 500 (0.155 vs 0.166); correction's contact leads at 500 (561 vs 443) while counts are level; automatic reads, no layout on either side. The 100-scene joint model was kept at its first snapshot (64 kimg) by the keep rule, so it is barely trained; D5b would score every snapshot.
 
 - 2026-12-07: D40 inconclusive with no direction: its ridge probe almost never names the middle count (the picture control got count 2 right on 1 of 40), so it cannot say whether the experts represent their colour's count; D40b (softmax probe on the saved features) waits for approval.
 

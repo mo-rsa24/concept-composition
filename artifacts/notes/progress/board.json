@@ -2478,8 +2478,8 @@
       "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-07T05:43:37+00:00",
-      "note": "supports at 100 (M 0.244 vs 0.027); level at 500 (0.155 vs 0.166); EXP-G-05 held"
+      "updated": "2026-12-07T05:45:41+00:00",
+      "note": "supports at 100 (M 0.244 vs 0.027; rival kept at its 64-kimg snapshot); level at 500; D5b awaits approval"
     },
     {
       "id": "QI23",
