@@ -362,14 +362,28 @@ def cmd_sample(args):
     pick = load_pick()
     combos = sorted({(d, c) for d, c, _ in seeds})
     tries_all, rows, picked, chosen, passes = [], [], [], [], []
-    calls, begin = Calls(), time.time()
+    calls, begin, reloaded = Calls(), time.time(), 0
+    shards = folder / f"{args.set}-shards"                       # one file per combination, written when it is drawn, so a job cut
+    shards.mkdir(exist_ok=True)                                  # off by its time limit resumes without drawing or writing again
     for d, c in combos:
         ss = [s for dd, cc, s in seeds if (dd, cc) == (d, c)]
-        tries = []
-        for j in range(TRIES):
-            tries.append(d44.crop28(d44.decode(d44.draw(make(args.system, side, d, c, len(ss), calls), [s + TRY_OFFSET * j for s in ss]))))
-        tries = np.stack(tries)                                   # (4, n, 28, 28, 3)
-        ok = np.stack([(lambda p: (p[0] == d) & (p[1] == c))(pick_predict(pick, t)) for t in tries])   # (4, n)
+        shard = shards / f"d{d}c{c}.npz"
+        if shard.exists():
+            z = np.load(shard)
+            tries, ok, n_calls = z["tries"], z["pick_passes"], int(z["calls"])
+            calls.add(n_calls)
+            reloaded += 1
+        else:
+            before = calls.n
+            tries = []
+            for j in range(TRIES):
+                tries.append(d44.crop28(d44.decode(d44.draw(make(args.system, side, d, c, len(ss), calls),
+                                                            [s + TRY_OFFSET * j for s in ss]))))
+            tries = np.stack(tries)                               # (4, n, 28, 28, 3)
+            ok = np.stack([(lambda p: (p[0] == d) & (p[1] == c))(pick_predict(pick, t)) for t in tries])   # (4, n)
+            tmp = shards / f"d{d}c{c}.tmp.npz"
+            np.savez(tmp, tries=tries, pick_passes=ok, seeds=np.array(ss), calls=np.array(calls.n - before))
+            tmp.replace(shard)
         first = np.where(ok.any(0), ok.argmax(0), 0)
         picked.append(tries[first, np.arange(len(ss))])
         chosen.append(first)
@@ -379,7 +393,8 @@ def cmd_sample(args):
         sub = folder / args.set / f"d{d}c{c}"
         sub.mkdir(parents=True, exist_ok=True)
         for s, im in zip(ss, picked[-1]):
-            Image.fromarray(im, "RGB").save(sub / f"{s:06d}.png")
+            if not (sub / f"{s:06d}.png").exists():
+                Image.fromarray(im, "RGB").save(sub / f"{s:06d}.png")
     r = np.array(rows)
     tries_all = np.concatenate(tries_all, axis=1)
     np.savez(folder / f"{args.set}-tries.npz", tries=tries_all, digit=r[:, 0], colour=r[:, 1], seed=r[:, 2],
@@ -396,7 +411,7 @@ def cmd_sample(args):
         "network_calls_per_picture_per_try": round(calls.n / len(r) / TRIES, 2),
         "picked_try_counts": [int((ch == j).sum()) for j in range(TRIES)], "no_try_passed_the_pick": int((~pp.any(0)).sum()),
         "pick_pass_rate_per_try": [round(float(pp[j].mean()), 5) for j in range(TRIES)],
-        "seconds": round(time.time() - begin, 1), "device": ps.device_name()})
+        "seconds": round(time.time() - begin, 1), "combinations_reloaded_from_shards": reloaded, "device": ps.device_name()})
     print(json.dumps({"system": args.system, "set": args.set, "calls_per_picture": round(calls.n / len(r), 2),
                       "seconds": round(time.time() - begin, 1)}), flush=True)
 
