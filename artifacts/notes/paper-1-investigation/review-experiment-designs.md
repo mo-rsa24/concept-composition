@@ -2741,3 +2741,131 @@ split under 1 CPU-hour. Run kind: tests the hypothesis on attribute composition.
 
 **Order among D44 to D47 (recommended).** D47 first (cheapest, matched split and scorer, a printed rival row on the same
 split), then D44, then D46, then D45 (its scorer check may stop it).
+
+## 2026-12-07 10:25 UTC: D44b (D44 with the parts of the best recipe that transfer) and D44c (CoInD's 19-of-100 split)
+
+Two designs the owner asked for through the supervisor, to be approved side by side. Both are written for D44's code
+(`2-classifier-guidance/scripts/paper1/paper1_d44.py`, the design at commit dbeffc68, the owner's yes for D44 at 497c21d7).
+Neither has the owner's yes yet. Both wait for D44's read, so D44's verdict is fixed before either is sampled.
+
+**What D44 runs, and what it leaves out.** D44's correction is D5's recipe without the centre head, applied twice per step
+at full weight on every step, one try, no pick, no autoguidance. Of D13's best recipe, the layout, the repair at step 14
+and the removal at step 18 cannot transfer, since a Colored MNIST picture holds one object and there is nothing to place.
+Three parts can transfer: late weight 0 (D10's first part), autoguidance by weaker experts (P1-dk's settings, as D12 read
+them), and four tries with a pick (D9's rule). D44b adds those three. D24's rule says no comparison may give the two sides
+different tries or picks, so the joint model in D44b gets the same four tries, the same pick and its own autoguidance.
+
+### D44b: D44 with late weight 0, autoguidance and four tries with a pick, on both sides
+
+**Question.** On D44's split (50 of 100 combinations seen), does the correction with the three parts that transfer draw
+the 50 unseen combinations better than the joint model given the same tries, pick and autoguidance?
+
+**What is reused.** D44's five trained networks (digit, colour and unconditioned experts, the correction, the joint model),
+its seeds, scorer, FID pipeline, references and copying measure, all unchanged. Nothing in D44 is retrained.
+
+**What is added.**
+
+1. **Late weight 0.** The correction's second application g2 is multiplied by 0 on steps 16 to 31 of 32 (the "late
+   steps" in this file's table of words); the first application δ1 stays on every step. The joint model has no second
+   application, so this part is the correction's only.
+2. **Autoguidance (Karras et al., NeurIPS 2024).** Each network is guided by a weaker copy of itself: its guess becomes
+   weak + 1.5 × (strong − weak) on steps 23 to 31, P1-dk's weight and window, settings unchanged. The weaker copy is the
+   same network at 250,880 training images, an eighth of its 2,000,896 (P1-di's guides were 250-kimg snapshots of the same
+   recipe). D44 does not keep that snapshot, so each guide is a rerun of its network's D44 training, same seed, same
+   length setting (so the learning-rate ramp is identical), stopped at 250,880 images. On the correction's side the three
+   experts are guided (P1-dk's placement a); on the other side the joint model is guided by its own 250,880-image copy.
+3. **Four tries and a pick.** Each of the 5,000 unseen pictures (and 5,000 seen) is drawn four times; try j of picture i
+   uses D44's seed plus 1,000,000 × j, so try 0 is D44's seed. The pick takes the first try that the pick classifier calls
+   right on both digit and colour, else try 0 (D9's rule shape: first try that passes, else the first).
+
+**The pick classifier.** A two-head CNN (digit, colour) that reads the colour picture, trained only on D44's seen-half
+training pictures (the nine tenths not held out), so it never sees an unseen combination. It is a different network
+from the scorer and reads different inputs: the scorer reads the stroke as black and white and takes the colour by a
+pixel rule. It does share source digits with the scorer. The scorer trained on all 60,000 MNIST training digits in
+grayscale, and the only MNIST digits outside that set are the 10,000 test digits, which are the read's references, so a
+pick on digits the scorer never saw is not possible inside MNIST. **Pick check, deciding nothing:** its both-right rate
+on the 10,000 real unseen-pair test digits, written before sampling. On D44's split each digit was seen in 5 colours,
+so its digit head can lean on colour only weakly. The same pick serves both sides, so any bias it has applies to both.
+
+**Identity.** (a) Late weight 1, autoguidance weight 1 and try 0 only reproduce D44's correction pictures byte for byte
+at D44's 8 identity seeds; the same for the joint model at weight 1. (b) Each guide's first 250,880 images match D44's
+training-state file at 250,880 images on network weights to within 1e-6 if that file still exists; if it does not,
+this check is reported as not possible.
+
+**Reads.** As D44 on the picked set: both right on the 5,000 unseen pictures (the decision read), unseen and seen FID
+with the real floor, copying share. Network calls per picture for each side, beside it.
+
+**Comparison and bar (in code before sampling).** The correction's picked set against the joint model's picked set, on
+the share of the 5,000 unseen pictures with both right, bootstrap over the 50 combinations. **Supports the
+correction:** ahead by at least 0.05 with the 95 percent interval above 0, and its unseen FID no more than 10 percent
+above the joint model's. **Against:** the joint model ahead by at least 0.05. **Null:** otherwise. The copying rule as in
+D14 and D30: a side above 0.10 cannot carry the claim. Beside it, deciding nothing: each side's try 0 alone (what the
+pick adds), the plain sum with the same tries, pick and autoguidance (what the correction adds), and each side's
+D44 number (what the three parts add).
+
+**Prediction.** The pick lifts both sides, and lifts the weaker side more, so the gap narrows. Correction about 0.93,
+joint model about 0.90, plain sum about 0.85: a null. A surprise would be the correction ahead by 0.10 or more, which
+would say the transferable parts help the composed system more than the joint one.
+
+**Cost (inferred from D44's estimate).** Four guide runs at an eighth of a training each, about 0.7 GPU-hours; the pick
+classifier under 0.2; four tries of three systems on 10,000 pictures at 32 × 32, about 2. About 3 GPU-hours. The joint
+model's guide is a short rival training and is part of what the owner approves here. Run kind: fairness check of the
+best recipe on a second domain.
+
+### D44c: CoInD's diagonal split, 19 of 100 combinations seen
+
+**Question.** When only 19 of 100 digit-and-colour combinations are seen, so each colour has been seen on at most two
+digits, does the correction draw the 81 unseen combinations better than a joint model trained on the same 19?
+
+**Why this split is harder.** On D44's split each colour was seen on 5 digits, so the colour expert learns colour fairly
+apart from shape. Here colour c is seen only on digits c − 1 and c, so the colour expert learns that colour c means
+those two shapes, and in the plain sum it pulls toward the wrong digit. This is the split where CoInD (Gaudi et al.,
+ICLR 2025, arXiv 2503.01145) shows plain composition failing.
+
+**What CoInD prints (read from `artifacts/notes/progress/targets/pdfs/2503.01145.pdf`).**
+
+| Source | Method | Unseen combinations with digit and colour both right (percent) |
+|---|---|---:|
+| Figure 4a, p. 8 (also Table 3, p. 19) | LACE (separate models per attribute) | 10.85 |
+| same | Composed GLIDE (a product of conditionals) | 7.40 |
+| same | CoInD, λ = 1.0 | 52.38 |
+| Table 3, p. 19 | CoInD's upper bound minimised directly | 23.44 |
+| Table 7a, p. 32 | A plain conditional model told both (the joint model's equivalent) | 33.14 |
+| same | CoInD as a conditional model, λ = 0.5 | 68.82 |
+
+Their scorer is a classifier trained on all 100 combinations (digit 98.93 and colour 100 percent, Table 10, p. 24),
+their palette is their own and unprinted, and their split (appendix D.5, p. 23) is digit d with colours d and d + 1,
+digit 9 with colour 9 only. Figure 17 (p. 31) shows unseen success varies strongly by colour. So CoInD's numbers sit
+beside ours as a scale only: palette, scorer and networks all differ, and the comparison is mixed.
+
+**What changes from D44.** Only the seen table. Digit d is seen with D44's palette colours d and d + 1 (red, green,
+blue, yellow, magenta, cyan, orange, rose, violet, grey in index order), digit 9 with grey only: 19 seen, 81 unseen.
+Training pictures: each training digit coloured with one of its digit's seen colours, uniformly, as D44 does (so the
+digit-9-grey combination has about twice the pictures of the others; CoInD's appendix formula, p. 22, gives every seen
+combination equal mass and its dataset text, p. 23, describes per-digit colouring; this design follows the text).
+Real unseen reference: each test digit coloured with one of its digit's unseen colours. Everything else is D44's:
+networks, recipe, lengths, sampler (two applications, one try), seeds formula, scorer, FID, copying measure. All five
+networks are retrained on this split.
+
+**Checks before training.** 19 seen, 81 unseen, overlap 0, every digit and colour seen at least once, colour red seen on
+digit 0 only; the scorer check on the new real unseen reference, both right on at least 0.97.
+
+**Identity.** With the correction's output at zero the sampler reproduces the plain sum's pictures at 8 seeds.
+
+**Reads.** As D44, on the 81 unseen combinations, 100 pictures each (8,100), and on the 19 seen.
+
+**Comparison and bar.** As D44's, bootstrap over the 81 combinations. **Supports the correction:** ahead of the joint
+model by at least 0.05 with the 95 percent interval above 0, unseen FID no more than 10 percent above. **Against:** the
+joint model ahead by at least 0.05. **Null:** otherwise. Copying rule as D14 and D30. Beside it, deciding nothing: the
+plain sum, and CoInD's printed rows. If D44b is approved, its three parts are also run on D44c's networks as a second
+comparison under D44b's bar, read separately.
+
+**Prediction.** The plain sum both right on about 0.10, near LACE and Composed GLIDE. The correction, trained only on
+the 19 seen combinations where the experts already agree, learns little that bears on unseen ones: about 0.20. The joint
+model with separate embeddings about 0.30, near CoInD's plain conditional model. So **Against**, with about 0.6
+chance. A surprise would be the correction at 0.45 or more, near CoInD's 52.38, which would mean the correction learns
+a rule for separating colour from shape rather than a fix for the pairs it saw.
+
+**Cost (inferred, as D44).** About 6 to 8 GPU-hours, of which the joint model (about 1.3) is the rival training. The
+code change is the seen table and the folder names, behind a split option, so D44's own run is untouched. Run kind:
+tests the hypothesis on a split built to break composition.
