@@ -3000,6 +3000,34 @@
       "objective": "Measure every interaction and quality",
       "note": "approved behind its data; download waits for the owner to confirm the file",
       "updated": "2026-12-07T08:55:18+00:00"
+    },
+    {
+      "id": "QI60",
+      "label": "QI60 D44b: Coloured MNIST with the parts of our recipe that transfer, both sides",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D44b",
+      "needs": [
+        "QI56"
+      ],
+      "state": "todo",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "note": "waits for the owner's yes",
+      "updated": "2026-12-07T10:24:10+00:00"
+    },
+    {
+      "id": "QI61",
+      "label": "QI61 D44c: Coloured MNIST on CoInD's diagonal split, 19 of 100 seen",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D44c",
+      "needs": [
+        "QI56"
+      ],
+      "state": "todo",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "note": "approved; starts once D44 reads",
+      "updated": "2026-12-07T10:24:10+00:00"
     }
   ],
   "blocks": [
@@ -3622,7 +3650,9 @@
         "QI56",
         "QI57",
         "QI58",
-        "QI59"
+        "QI59",
+        "QI60",
+        "QI61"
       ],
       "joiner": "~~~"
     }
