@@ -95,7 +95,7 @@ Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs i
 - Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
-- 2026-12-07: D14 blind: 1,000 joint scenes with augmentation meets the target (counts 609, contact 618); 1,000 and 500 without are near (603/619, 602/623); 500 with augmentation short (590/618); full-data reference 613/620. Contact holds at every size; counts carry the loss. D30 decides the rival comparison.
+- 2026-12-07: D14 blind: 1,000 joint scenes with augmentation meets the target (counts 609, contact 618); 1,000 and 500 without are near (603/619, 602/623); 500 with augmentation short (590/618); full-data reference 613/620. Contact holds at every size; counts carry the loss. D30 decides the rival comparison. With the 300 validation scenes counted, the cells used 1,300 (19.9 percent) and 800 (12.2 percent) joint scenes; copying on D5b's measure at most 0.0016.
 
 - 2026-12-07: D5b: D5's 100-scene result does not hold: the joint model trained longer reaches M 0.960 (100 scenes) and 0.850 (500) against 0.244 and 0.155, while copying its training scenes (375 and 333 of 384 nearer a training scene than any validation scene); the corrections copy almost nothing. The data claim must carry the copying gate.
 
