@@ -3067,3 +3067,27 @@ D16, D17, D18 and D22 keep their purpose, a correction form that raises counts a
 **Cost.** About 35 GPU-hours for the two joint-model trainings (D30's rate) and about 38 for the two corrections (D14's
 measured 75 for four sets), about 2.4 hours of sampling, one blind round of 5,008 pictures. It trains joint models, so it
 needs the owner's yes typed in the supervisor session. Run kind: the fair rival for the data claim, repeated.
+
+## 2026-12-07 16:05 UTC: D20 stage 2's read, and whether D27 runs
+
+**Source.** `paper1-d20-blind-626/blind-read.json` (blind round, 626 cases, one sheet with D14's 500-scene set), and the
+automatic reads in `paper1-d20-pick/summary.json` and `paper1-d14-pick-n500/summary.json`.
+
+**Verdict as registered: inconclusive, a trade.** With the single-colour counter in the step-18 removal and the pick,
+counts right 604 against 602 and contact 613 against 623 of 626. Pass needs counts no more than 5 below and contact no
+more than 8 below: counts pass, contact is 10 below. Fail needs counts more than 15 below: they are 2 above. Paired, contact
+is right only for the single-colour counter's set in 1 case and only for D14's in 11. The loss is at 2 and 3 objects
+per colour (231 against 235, 248 against 254). Reviewer check: 53 of 60 real renders right. Prediction (pass, 0.6
+chance): did not happen.
+
+**Where the contact goes, automatic and deciding nothing.** Pixel contact on try 0 alone, before any pick, is 441 with the
+single-colour counter against 460 with D14's, so the loss starts at the step-18 removal. Four tries and the pick raise
+both to 609 and 619, halving the gap. This matches stage 1, where the counter read 0.913 on renders with a red and a blue
+object touching: a touching pair miscounted at step 18 sends the removal to an object that was part of the contact.
+
+**D27 is not triggered as written.** Its trigger is counts more than 5 below, and counts are 2 above. The trigger was
+written on counts while the shortfall came on contact, which is the error D27's composites and its touching bar (0.96 on
+touching renders) aim at. Running it now is a new choice made after D20's read, recorded as such, with D27's bars
+unchanged. It is not needed for the data claim: G-04 rule 4 allows a counter trained on the cell's own N scenes, which
+D14's is. It is needed only for a method whose counter has seen no joint scene. Recommendation: hold D27 unless the owner
+wants that stronger statement, at about 4 to 7 GPU-hours and one blind round.
