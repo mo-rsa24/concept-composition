@@ -2947,3 +2947,31 @@ full-data counter would reject. Part of D14's count gap at 500 may therefore be 
 correction. Not yet tested: re-picking D14's saved tries with the full-data counter would separate the two at no
 sampling cost, but that counter was trained on joint scenes outside the subset, so the result could only explain the
 gap and could not carry the data claim. A counter trained without joint scenes (D20 or D27) is the one that could.
+
+## 2026-12-07 11:50 UTC: the shininess dial, answers to the two open questions (a recommendation, not a registered design)
+
+The owner's decision, relayed by the supervisor: Paper 1 reports its matte pictures as a limit; Paper 2 builds an
+adapter trained once that restores shininess and is turned up or down at sampling. No Paper 1 design targets appearance.
+
+**What is already measured.** D12's blind round asked reviewers whether any object looks like shiny metal
+(`paper1-d12-blind-626/blind-read.json`, deciding nothing there). Real scenes: the scene files hold a metal object in 575
+of 626, reviewers called 319 of them metal and never called metal where there was none, so the eye read at 64 × 64
+pixels catches about 0.55 of true metal. Called metal: real scenes 0.51, the best version 0.34 to 0.36, with the gap
+widest at count 1 (0.29 real against 0.16 to 0.19).
+
+**Question 1: CLEVR experts or SDXL.** Recommended: Paper 1's CLEVR experts first. The renderer records every object's
+material, so shininess has a true answer there, and the defect was measured there. On SDXL no picture has a material
+label and the pictures are not matte to begin with, so a dial there has nothing to restore and nothing to be scored
+against. SDXL can follow as a demonstration once the dial works on CLEVR. To keep Paper 1's data claim clean, the
+adapter trains on single-colour renders only (each object's material known), never on joint scenes.
+
+**Question 2: how shininess is measured.** A per-object material classifier (metal or rubber) on crops of real CLEVR
+objects, the crop taken from the scene file's object position. **Usable only if**, before any generated picture is read,
+it is right on at least 0.95 of held-out real objects at 64 × 64 pixels; the reviewers' eye at 0.55 recall is too weak
+to carry a bar. The read: the share of generated objects called metal, against the real share at the same counts.
+
+**A bar to register with the dial (proposed).** Over at least four dial strengths, including 0: **works** if the metal
+share rises with strength (Spearman at least 0.9), at one strength sits within 0.05 of the real share, and at that
+strength counts right and contact fall by no more than 5 and 8 cases on the 626 against strength 0. **Null:** the share
+moves by less than 0.05 across the whole range. **Fails:** the real share is reached only where counts or contact fall
+further. KID beside it, deciding nothing.
