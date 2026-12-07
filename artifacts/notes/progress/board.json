@@ -2860,6 +2860,32 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-06T23:35:49+00:00",
       "note": "no contact feature; 4 object-level features matter when switched off; doubling does nothing"
+    },
+    {
+      "id": "QI50",
+      "label": "QI50 D37: does an expert count its own colour or the total, geometry fixed",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D37",
+      "needs": [
+        "QI44"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-07T02:55:26+00:00"
+    },
+    {
+      "id": "QI51",
+      "label": "QI51 D38: each expert sees only its own objects",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D38",
+      "needs": [
+        "QI44"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-07T02:55:26+00:00"
     }
   ],
   "blocks": [
@@ -3472,7 +3498,9 @@
         "QI46",
         "QI47",
         "QI48",
-        "QI49"
+        "QI49",
+        "QI50",
+        "QI51"
       ],
       "joiner": "~~~"
     }

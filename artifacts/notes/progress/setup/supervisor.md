@@ -1422,6 +1422,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-07 00:54 UTC (cluster clock), Paper 1, **D26 part 2: the layout fine-tunes for training seeds 1 and 2 finished (100875 in 11:21, 100876 in 11:16; both `interaction-final.pt` present, checked from a batch node); sampling submitted (101249 seed 1, 101250 seed 2), with the picks and the sheet chained after them.**
 
+2026-12-07 02:55 UTC (cluster clock), Paper 1, **the owner approved D37 (the count condition with geometry held fixed) and D38 (each expert sees only its own objects) in the design session (commit 465652b1). Both started.** D37 first checks that the renderer can re-render a scene with only colours changed and emit masks (D21 rebuilt scenes in Blender 2.78c from their scene files, so the path exists); if not, it waits. D39 to D42 are registered and not approved.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
