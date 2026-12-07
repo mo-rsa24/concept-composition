@@ -65,6 +65,14 @@ Choices the design leaves open, fixed here before anything trains:
               crop) to its nearest training picture is below the smallest such distance among the 300 real held-out pictures;
               copying share is near-copies over the pictures read (5,000).
 
+The split option (--split, before the subcommand). d44 (the default) is everything above, D44's own run and files. d44c is design
+D44c (review-experiment-designs.md, "2026-12-07 10:25 UTC: D44b ... and D44c ...", commit 0f73b4ab): only the seen table changes,
+digit d seen in colours d and d + 1 and digit 9 in grey only (19 seen, 81 unseen); a training digit takes one of its digit's seen
+colours uniformly and a test digit one of its unseen colours uniformly (numpy's default_rng with the same seeds, drawn as
+floor(u * number of choices)); every other setting is D44's. Folders paper1-d44c-*, committed files paper1-d44c-*.json, the
+scorer is D44's own scorer.pt (only its check is run on D44c's references), the bootstrap is over the 81 (or 19) combinations,
+and CoInD's printed rows stand beside the read.
+
 Subcommands (outputs under /datasets/mmolefe/poe_repair_min/paper1/<run>/; nothing is overwritten):
   splits      (CPU, no output folder) the seen table, colour assignments, split and seeds; --write writes the two committed json
               files beside this script, otherwise compares them with the committed ones and exits 1 on a difference
@@ -120,6 +128,20 @@ MNIST_RAW = Path(os.environ.get("MNIST_RAW", "/datasets/mmolefe/raw/mnist"))
 SEEN_JSON = HERE / "paper1-d44-seen-combinations.json"
 SPLITS_JSON = HERE / "paper1-d44-splits.json"
 DATA_RUN, TRAIN_RUN, SAMPLE_RUN, READ_RUN = "paper1-d44-data", "paper1-d44-train", "paper1-d44-samples", "paper1-d44-read"
+D44_SCORER = Path("/datasets/mmolefe/poe_repair_min/paper1/paper1-d44-data/scorer/scorer.pt")
+SPLIT = "d44"
+SPLITS = {"d44": {"prefix": "paper1-d44", "seen": 50, "design": "review-experiment-designs.md, D44 (commit dbeffc68)"},
+          "d44c": {"prefix": "paper1-d44c", "seen": 19,
+                   "design": "review-experiment-designs.md, D44c (commit 0f73b4ab), on D44's code (D44 at commit dbeffc68)"}}
+
+
+def use_split(name):
+    """Point every folder and committed file at one split; d44 leaves D44's names as they are."""
+    global SPLIT, DATA_RUN, TRAIN_RUN, SAMPLE_RUN, READ_RUN, SEEN_JSON, SPLITS_JSON
+    SPLIT = name
+    pre = SPLITS[name]["prefix"]
+    DATA_RUN, TRAIN_RUN, SAMPLE_RUN, READ_RUN = f"{pre}-data", f"{pre}-train", f"{pre}-samples", f"{pre}-read"
+    SEEN_JSON, SPLITS_JSON = HERE / f"{pre}-seen-combinations.json", HERE / f"{pre}-splits.json"
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
 # The data, fixed before anything trains
@@ -191,6 +213,11 @@ DCFM_ROWS = {"source": "Morshed and Boddeti, ICML 2026, arXiv 2606.10153, Table 
                       "DDM": [8.19, 25.19, 7.46, 17.98], "DDM+L": [9.03, 16.38, 7.99, 18.84], "DFD": [8.81, 29.71, 7.02, 38.27],
                       "DFD+L": [9.58, 19.13, 8.17, 31.36], "DCFM-A": [8.53, 11.41, 7.33, 9.29], "DCFM-B": [9.32, 12.24, 8.49, 9.15]},
              "table_4_p9": {"plain baselines, mean FID*": 25.33, "DCFM-A, mean FID*": 10.35}}
+COIND_ROWS_D44C = {"source": "Gaudi et al., ICLR 2025, arXiv 2503.01145: percent of unseen pairs with digit and colour both right, "
+                             "Colored MNIST, diagonal partial support (D44c's split rule); their palette, scorer and networks",
+                   "rows": {"LACE (Figure 4a, p. 8; Table 3, p. 19)": 10.85, "Composed GLIDE (same)": 7.40,
+                            "CoInD lambda 1.0 (same)": 52.38, "CoInD's upper bound minimised directly (Table 3, p. 19)": 23.44,
+                            "plain conditional model (Table 7a, p. 32)": 33.14, "CoInD as a conditional model, lambda 0.5 (Table 7a, p. 32)": 68.82}}
 COIND_ROWS = {"source": "Gaudi et al., ICLR 2025, arXiv 2503.01145, Figure 4a, p. 8: conformity score CS (percent of samples with "
                         "every attribute right) of the AND composition on unseen pairs, Colored MNIST under diagonal partial support "
                         "(each digit seen with 2 colours, 9 with 1: 19 of 100 pairs seen, appendix D.5, p. 23); their classifier "
@@ -233,6 +260,13 @@ def load_mnist(kind):
 
 
 def seen_table():
+    if SPLIT == "d44c":                                      # CoInD's diagonal: digit d in colours d and d + 1, digit 9 in grey only
+        seen = np.zeros((10, 10), bool)
+        for d in range(10):
+            seen[d, d] = True
+            if d < 9:
+                seen[d, d + 1] = True
+        return seen, None
     perm = np.random.default_rng(TABLE_SEED).permutation(10)
     seen = np.zeros((10, 10), bool)
     for d in range(10):
@@ -242,11 +276,17 @@ def seen_table():
 
 
 def colour_lists(seen):
-    """(10, 5) arrays: each digit's seen colours and its unseen colours, ascending."""
+    """(10, 5) arrays: each digit's seen colours and its unseen colours, ascending (d44c: lists of arrays of different lengths)."""
+    if SPLIT != "d44":
+        return [np.flatnonzero(seen[d]) for d in range(10)], [np.flatnonzero(~seen[d]) for d in range(10)]
     return (np.array([np.flatnonzero(seen[d]) for d in range(10)]), np.array([np.flatnonzero(~seen[d]) for d in range(10)]))
 
 
 def assign(labels, allowed, seed):
+    if SPLIT != "d44":                                       # a different number of choices per digit
+        lens = np.array([len(a) for a in allowed])
+        j = np.floor(np.random.default_rng(seed).random(len(labels)) * lens[labels]).astype(np.int64)
+        return np.array([allowed[d][k] for d, k in zip(labels, j)], dtype=np.int64)
     j = np.random.default_rng(seed).integers(0, 5, size=len(labels))
     return allowed[labels, j]
 
@@ -282,8 +322,11 @@ def seeds_for(combos):
 def build_splits(with_pictures=False):
     """Everything that fixes the data, from MNIST and the seeds above. Returns (record for the committed json, arrays)."""
     seen, perm = seen_table()
-    if not ((seen.sum(1) == 5).all() and (seen.sum(0) == 5).all()):
+    if SPLIT == "d44" and not ((seen.sum(1) == 5).all() and (seen.sum(0) == 5).all()):
         raise SystemExit("the seen table is not 5 per digit and 5 per colour")
+    if SPLIT == "d44c" and not (seen.sum() == 19 and (seen.sum(1) > 0).all() and (seen.sum(0) > 0).all()
+                                and np.flatnonzero(seen[:, 0]).tolist() == [0]):
+        raise SystemExit("the D44c table is not 19 seen, every digit and colour seen, red on digit 0 only")
     seen_l, unseen_l = colour_lists(seen)
     seen_combos = [(d, int(c)) for d in range(10) for c in seen_l[d]]
     unseen_combos = [(d, int(c)) for d in range(10) for c in unseen_l[d]]
@@ -312,11 +355,11 @@ def build_splits(with_pictures=False):
     cu, cs = per_combo(te_d, te_cu), per_combo(te_d, te_cs)
     all_seeds = [s for v in sets.values() for _, _, s in v]
     record = {
-        "design": "review-experiment-designs.md, D44 (commit dbeffc68)",
+        "design": SPLITS[SPLIT]["design"],
         "palette": {n: list(c) for n, c in PALETTE},
         "palette_min_pair_distance": round(float(min(np.linalg.norm(RGB[i].astype(float) - RGB[j].astype(float))
                                                     for i in range(10) for j in range(i + 1, 10))), 3),
-        "table_seed": TABLE_SEED, "row_shifts": perm.tolist(),
+        "table_seed": TABLE_SEED, "row_shifts": perm.tolist() if perm is not None else None,
         "seen_colours_per_digit": {str(d): seen_l[d].tolist() for d in range(10)},
         "counts": {
             "seen_combinations": len(seen_combos), "unseen_combinations": len(unseen_combos),
@@ -349,8 +392,10 @@ def build_splits(with_pictures=False):
         "seeds": sets,
     }
     seen_record = {"design": record["design"], "colour_names": [n for n, _ in PALETTE], "rgb": RGB.tolist(),
-                   "seen": seen_combos, "unseen": unseen_combos, "rule": "digit d seen in colours (row_shifts[d] + j) mod 10, j 0..4",
-                   "row_shifts": perm.tolist()}
+                   "seen": seen_combos, "unseen": unseen_combos,
+                   "rule": ("digit d seen in colours (row_shifts[d] + j) mod 10, j 0..4" if perm is not None else
+                            "digit d seen in colours d and d + 1, digit 9 in colour 9 (grey) only"),
+                   "row_shifts": perm.tolist() if perm is not None else None}
     arrays = None
     if with_pictures:
         arrays = {"train_x": train_col, "train_digit": tr_d, "train_colour": tr_c, "train_idx": train_idx, "val_idx": val_idx,
@@ -366,7 +411,8 @@ def check_counts(record):
                        "held_out_pictures_of_unseen_combinations", "unseen_reference_pictures_of_seen_combinations",
                        "seen_reference_pictures_of_unseen_combinations", "fid_halves_overlap", "seeds_shared_between_sets",
                        "seeds_in_sealed_range_90000_91999") if c[k] != 0]
-    if bad or c["seen_combinations"] != 50 or c["unseen_combinations"] != 50:
+    n = SPLITS[SPLIT]["seen"]
+    if bad or c["seen_combinations"] != n or c["unseen_combinations"] != 100 - n:
         raise SystemExit(f"split counts that must be 0 are not: {bad}")
 
 
@@ -477,12 +523,22 @@ def score(net, x):
 
 def load_scorer():
     net = DigitNet().to(DEV)
-    net.load_state_dict(torch.load(ROOT / DATA_RUN / "scorer" / "scorer.pt", map_location=DEV))
+    net.load_state_dict(torch.load(D44_SCORER, map_location=DEV))   # D44's scorer, for every split
     return net.eval()
 
 
 def cmd_scorer(args):
     folder = new_folder(args.run)
+    if SPLIT != "d44":                                       # D44's scorer, checked on this split's real references
+        if (folder / "scorer-check.json").exists():
+            raise SystemExit("scorer-check.json exists")
+        out = scorer_check(load_scorer(), load_data(), grey_acc=None)
+        out["scorer"] = str(D44_SCORER)
+        write_json(folder / "scorer-check.json", out)
+        print(json.dumps(out), flush=True)
+        if not out["scorer_check_passes"]:
+            raise SystemExit(f"scorer check failed: {out['unseen']['both_right']} below {SCORER_MIN}")
+        return
     if (folder / "scorer.pt").exists():
         raise SystemExit("scorer.pt exists")
     d = load_data()
@@ -506,17 +562,23 @@ def cmd_scorer(args):
     with torch.no_grad():
         xt = torch.from_numpy(d["mnist_test_grey"].astype(np.float32) / 255.0 > STROKE_GREY).float()[:, None].to(DEV)
         grey_acc = float((net(xt).argmax(1).cpu().numpy() == d["test_digit"]).mean())
-    out = {"scorer_min": SCORER_MIN, "stroke_threshold": STROKE_THRESHOLD, "mnist_test_digit_accuracy_colour_removed": round(grey_acc, 5)}
+    out = scorer_check(net, d, grey_acc)
+    write_json(folder / "scorer-check.json", out)
+    print(json.dumps(out), flush=True)
+    if not out["scorer_check_passes"]:
+        raise SystemExit(f"scorer check failed: both right {out['unseen']['both_right']} on the real unseen pictures, below {SCORER_MIN}")
+
+
+def scorer_check(net, d, grey_acc):
+    out = {"scorer_min": SCORER_MIN, "stroke_threshold": STROKE_THRESHOLD,
+           "mnist_test_digit_accuracy_colour_removed": None if grey_acc is None else round(grey_acc, 5)}
     for name, xs, cs in (("unseen", d["test_unseen_x"], d["test_unseen_colour"]), ("seen", d["test_seen_x"], d["test_seen_colour"])):
         dg, co = score(net, xs)
         out[name] = {"pictures": int(len(xs)), "digit_right": round(float((dg == d["test_digit"]).mean()), 5),
                      "colour_right": round(float((co == cs).mean()), 5),
                      "both_right": round(float(((dg == d["test_digit"]) & (co == cs)).mean()), 5)}
     out["scorer_check_passes"] = out["unseen"]["both_right"] >= SCORER_MIN
-    write_json(folder / "scorer-check.json", out)
-    print(json.dumps(out), flush=True)
-    if not out["scorer_check_passes"]:
-        raise SystemExit(f"scorer check failed: both right {out['unseen']['both_right']} on the real unseen pictures, below {SCORER_MIN}")
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -1078,7 +1140,7 @@ def check_corr_resume(folder, out):
     and 20 more resumed. Draws equal, final weights within RESUME_TOL."""
     experts = save_standin_experts(folder)
     me = Path(__file__).resolve()
-    base = [sys.executable, str(me), "corr-train", "--experts", experts, "--limit", "2000", "--updates", "40", "--val-every", "20",
+    base = [sys.executable, str(me), "--split", SPLIT, "corr-train", "--experts", experts, "--limit", "2000", "--updates", "40", "--val-every", "20",
             "--patience", "0"]
     runs = [(base + ["--run", f"{DATA_RUN}/checks/corr-a"]), (base + ["--run", f"{DATA_RUN}/checks/corr-b", "--stop-at", "20"]),
             (base + ["--run", f"{DATA_RUN}/checks/corr-b", "--resume"])]
@@ -1262,13 +1324,16 @@ def cmd_read(args):
     held = d["train_x"][d["val_idx"][:COPY_HELD_OUT]]
     threshold = float(nearest_rms(held, train28).min())
     systems = system_folders()
-    res = {"design": "review-experiment-designs.md D44 (commit dbeffc68)", "bars": BAR_TEXT, "prediction": PREDICTION,
+    res = {"design": SPLITS[SPLIT]["design"], "split": SPLIT, "bars": BAR_TEXT, "prediction": PREDICTION,
            "scorer_check": sc, "identity": {"passes": ident["identity_passes"], "seeds": len(ident["rows"])},
            "copy_threshold": {"rule": "smallest nearest-training RMS distance (0 to 1 scale, 28 x 28 x 3) among the first 300 held-out "
                                       "real pictures", "value": round(threshold, 5)},
            "systems": {}}
     rng = np.random.default_rng(BOOTSTRAP_SEED)
-    boot_idx = rng.integers(0, 50, size=(BOOTSTRAP, 50))
+    boots = {}
+    for n in (len(combos["unseen"]), len(combos["seen"])):  # D44: one draw over 50, as before
+        if n not in boots:
+            boots[n] = rng.integers(0, n, size=(BOOTSTRAP, n))
     shares = {}
     for sysname, f in systems.items():
         res["systems"][sysname] = {}
@@ -1285,14 +1350,14 @@ def cmd_read(args):
                 "digit_right": round(float((pd_ == dg).mean()), 5), "colour_right": round(float((pc_ == co).mean()), 5),
                 "no_stroke": int((pc_ == -1).sum()),
                 "both_right_per_combination_min_max": [round(float(per.min()), 3), round(float(per.max()), 3)],
-                "both_right_95_interval_over_combinations": [round(float(np.percentile(per[boot_idx].mean(1), q)), 5) for q in (2.5, 97.5)],
+                "both_right_95_interval_over_combinations": [round(float(np.percentile(per[boots[len(per)]].mean(1), q)), 5) for q in (2.5, 97.5)],
                 "near_copies": int((near < threshold).sum()), "copying_share": round(float((near < threshold).mean()), 5),
                 "nearest_training_rms_median": round(float(np.median(near)), 5)}
             print(json.dumps({sysname: {setname: res["systems"][sysname][setname]}}), flush=True)
 
     def paired(a, b):
         diff = shares[(a, "unseen")] - shares[(b, "unseen")]
-        boot = diff[boot_idx].mean(1)
+        boot = diff[boots[len(diff)]].mean(1)
         return {"difference": round(float(diff.mean()), 5),
                 "interval_95": [round(float(np.percentile(boot, 2.5)), 5), round(float(np.percentile(boot, 97.5)), 5)]}
 
@@ -1325,11 +1390,15 @@ def cmd_read(args):
         "correction_unseen_fid_within_10_percent": (ru["corr"]["fid"] <= BAR_FID_RATIO * ru["joint"]["fid"] if not args.skip_fid else None),
         "copying_share_above_0.10": {s: ru[s]["copying_share"] > COPY_LIMIT for s in systems},
         "plain_sum_at_0.95_or_above": ru["plain"]["both_right"] >= 0.95}
-    res["printed_beside"] = {"dcfm": DCFM_ROWS, "coind": COIND_ROWS,
-                             "mixed": "DCFM: a different split draw, an unstated FID pipeline and decentralised data; CoInD: a different "
-                                      "split (19 seen pairs), classifier and palette. Each differs from ours in more than one thing."}
+    if SPLIT == "d44c":
+        res["printed_beside"] = {"coind": COIND_ROWS_D44C, "mixed": "CoInD: the same split rule, but its own palette, scorer (trained on "
+                                 "all 100 pairs) and networks; a scale only"}
+    else:
+        res["printed_beside"] = {"dcfm": DCFM_ROWS, "coind": COIND_ROWS,
+                                 "mixed": "DCFM: a different split draw, an unstated FID pipeline and decentralised data; CoInD: a "
+                                          "different split (19 seen pairs), classifier and palette. Each differs from ours in more than one thing."}
     write_json(folder / f"{name}.json", res)
-    lines = [f"# D44 read{' (without FID)' if args.skip_fid else ''}", "",
+    lines = [f"# {SPLIT.upper()} read{' (without FID)' if args.skip_fid else ''}", "",
              f"Bars (from the design): {BAR_TEXT}", "",
              "| System | Unseen: both right [95% over combinations] | digit | colour | FID unseen | Seen: both right | FID seen | Copying share unseen / seen |",
              "|---|---|---|---|---|---|---|---|"]
@@ -1343,10 +1412,13 @@ def cmd_read(args):
               f"Correction minus plain sum: {res['comparison']['correction_minus_plain_sum']['difference']:+.4f}, "
               f"95% interval {res['comparison']['correction_minus_plain_sum']['interval_95']}",
               f"FID floor (real half A against half B): {res.get('fid_floor', 'not read')}", "",
-              f"DCFM, Table 1, p. 7 (FID*, unseen; IID / non-IID): DCFM-A 11.41 / 9.29, DCFM-B 12.24 / 9.15, plain baselines 16.38 to 38.27; "
-              "Table 4, p. 9: plain baselines' mean FID* 25.33, DCFM-A 10.35.",
-              "CoInD, Figure 4a, p. 8 (CS of AND on unseen pairs, diagonal partial support): LACE 10.85, Composed GLIDE 7.40, CoInD 52.38 "
-              "(percent).", "", res["printed_beside"]["mixed"]]
+              *(["CoInD (percent of unseen pairs with both right, diagonal split): LACE 10.85, Composed GLIDE 7.40, CoInD 52.38 "
+                 "(Figure 4a, p. 8); CoInD's upper bound minimised directly 23.44 (Table 3, p. 19); a plain conditional model 33.14, "
+                 "CoInD as a conditional model 68.82 (Table 7a, p. 32)."] if SPLIT == "d44c" else
+                [f"DCFM, Table 1, p. 7 (FID*, unseen; IID / non-IID): DCFM-A 11.41 / 9.29, DCFM-B 12.24 / 9.15, plain baselines 16.38 to "
+                 "38.27; Table 4, p. 9: plain baselines' mean FID* 25.33, DCFM-A 10.35.",
+                 "CoInD, Figure 4a, p. 8 (CS of AND on unseen pairs, diagonal partial support): LACE 10.85, Composed GLIDE 7.40, CoInD "
+                 "52.38 (percent)."]), "", res["printed_beside"]["mixed"]]
     (folder / f"{name}.md").write_text("\n".join(lines) + "\n")
     print(json.dumps({"against_the_bars": res["against_the_bars"], "comparison": res["comparison"]}), flush=True)
 
@@ -1358,6 +1430,7 @@ START = time.time()
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--split", choices=tuple(SPLITS), default="d44")
     sub = ap.add_subparsers(dest="stage", required=True)
     p = sub.add_parser("splits")
     p.add_argument("--write", action="store_true")
@@ -1395,6 +1468,7 @@ def main(argv=None):
     p.add_argument("--run", required=True)
     p.add_argument("--skip-fid", action="store_true")
     args = ap.parse_args(argv)
+    use_split(args.split)
     {"splits": cmd_splits, "data": cmd_data, "scorer": cmd_scorer, "checks": cmd_checks, "edm2-train": cmd_edm2_train,
      "wait": cmd_wait, "corr-train": cmd_corr_train, "joint-validate": cmd_joint_validate, "identity": cmd_identity,
      "sample": cmd_sample, "fid-check": cmd_fid_check, "read": cmd_read}[args.stage](args)
