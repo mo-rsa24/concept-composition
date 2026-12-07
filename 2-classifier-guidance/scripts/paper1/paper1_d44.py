@@ -956,9 +956,11 @@ def cmd_sample(args):
     if (folder / f"{args.set}.npz").exists() or (folder / f"{args.set}-skipped.json").exists():
         print(json.dumps({"already_sampled": str(folder / args.set)}), flush=True)
         return
-    if setdir.exists() and any(setdir.iterdir()):
-        raise SystemExit(f"{setdir} already holds files; nothing is overwritten")
+    if setdir.exists() and any(setdir.iterdir()) and not args.resume:
+        raise SystemExit(f"{setdir} already holds files; --resume continues it without overwriting")
     seeds = json.loads(SPLITS_JSON.read_text())["seeds"][args.set]
+    resumed = {"combinations_reloaded": 0, "combinations_redrawn_with_files_present": 0, "files_present_checked": 0,
+               "files_present_differing": 0, "unreadable_files_moved_aside": []}
     if args.system in ("plain", "corr"):
         nets, paths = load_experts()
     if args.system == "corr":
@@ -982,19 +984,42 @@ def cmd_sample(args):
     for d, c in combos:
         ss = [s for dd, cc, s in seeds if (dd, cc) == (d, c)]
         n = len(ss)
+        sub = setdir / f"d{d}c{c}"
+        present = {}
+        for s in ss:                                         # --resume: what an earlier, cut-off run already wrote
+            f = sub / f"{s:06d}.png"
+            if f.exists():
+                try:
+                    present[s] = np.asarray(Image.open(f).convert("RGB"))
+                except Exception:
+                    f.rename(f.with_suffix(".png.unreadable"))
+                    resumed["unreadable_files_moved_aside"].append(str(f))
+        if len(present) == n:
+            pics.append(np.stack([present[s] for s in ss]))
+            rows += [(d, c, s) for s in ss]
+            resumed["combinations_reloaded"] += 1
+            continue
         den = (plain_denoiser(nets, d, c, n) if args.system == "plain" else corr_denoiser(nets, model, d, c, n)
                if args.system == "corr" else joint_denoiser(net, d, c, n))
-        imgs = crop28(decode(draw(den, ss)))
-        sub = setdir / f"d{d}c{c}"
+        imgs = crop28(decode(draw(den, ss)))                 # the whole batch, as drawn the first time
         sub.mkdir(parents=True, exist_ok=True)
+        if present:
+            resumed["combinations_redrawn_with_files_present"] += 1
         for s, im in zip(ss, imgs):
-            Image.fromarray(im, "RGB").save(sub / f"{s:06d}.png")
+            if s in present:
+                resumed["files_present_checked"] += 1
+                resumed["files_present_differing"] += int(not np.array_equal(present[s], im))
+            else:
+                Image.fromarray(im, "RGB").save(sub / f"{s:06d}.png")
+        if resumed["files_present_differing"]:
+            raise SystemExit(f"a redrawn picture differs from the one written before in {sub}; nothing more is written")
         pics.append(imgs)
         rows += [(d, c, s) for s in ss]
     arr = np.concatenate(pics)
     r = np.array(rows)
     np.savez(folder / f"{args.set}.npz", pictures=arr, digit=r[:, 0], colour=r[:, 1], seed=r[:, 2])
     write_json(folder / f"{args.set}-timing.json", {"system": args.system, "set": args.set, "pictures": int(len(arr)), "networks": paths,
+                                                    "resume": resumed if args.resume else None,
                                                     "seconds": round(time.time() - begin, 1), "applications": APPLICATIONS
                                                     if args.system == "corr" else None, "device": ps.device_name()})
     print(json.dumps({"system": args.system, "set": args.set, "pictures": int(len(arr)), "seconds": round(time.time() - begin, 1)}),
@@ -1464,6 +1489,8 @@ def main(argv=None):
     p.add_argument("--system", choices=("plain", "corr", "joint"), required=True)
     p.add_argument("--set", choices=("unseen", "seen"), required=True)
     p.add_argument("--net", help="joint only: a snapshot path, or 'lowest' for the lowest-validation snapshot")
+    p.add_argument("--resume", action="store_true", help="continue a set a cut-off job left: reload finished combinations, redraw the "
+                   "others whole, check pictures already written against the redrawn ones, write only the missing ones")
     p = sub.add_parser("read")
     p.add_argument("--run", required=True)
     p.add_argument("--skip-fid", action="store_true")
