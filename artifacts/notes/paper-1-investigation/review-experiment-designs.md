@@ -2975,3 +2975,95 @@ share rises with strength (Spearman at least 0.9), at one strength sits within 0
 strength counts right and contact fall by no more than 5 and 8 cases on the 626 against strength 0. **Null:** the share
 moves by less than 0.05 across the whole range. **Fails:** the real share is reached only where counts or contact fall
 further. KID beside it, deciding nothing.
+
+## 2026-12-07 15:35 UTC: D30's read, and D30c (each side's better recipe, at two training seeds)
+
+**Source.** `paper1-d30-blind-626/blind-read.json` (blind round, 626 cases, eight sets on one sheet, first reviewer's call
+per picture), copying by D5b's measure in `paper1-d30-blind-reads/copying/copying.json`, KID and the automatic count in
+`paper1-d30-blind-reads/quality/quality.json`. The sheet and the extra comparisons below are in
+`paper1-d30-blind-reads/design-read/` (`sheet.py`, `bestvbest.txt`). Recounting counts right per set from the call files
+gives the file's eight numbers exactly.
+
+**Verdicts as registered.** Each D14 set against the joint model trained on the same scenes the same way.
+
+| Training scenes | Correction: counts right, contact (of 626) | Joint model: counts right, contact | Cases only one side got the counts right (correction, joint) | Verdict |
+|---|---:|---:|---:|---|
+| 500 | 603, 623 | 584, 620 | 35, 16 (p 0.0055) | supports the correction |
+| 1,000, flips and shifts | 605, 616 | 587, 620 | 37, 19 (p 0.011) | supports the correction |
+| 1,000 | 599, 619 | 591, 620 | 33, 25 (p 0.18) | inconclusive |
+| 500, flips and shifts | 593, 618 | 597, 621 | 26, 30 | inconclusive |
+
+No pair reads against. Both p values stay under 0.05 after Holm's adjustment over the four pairs (0.0055 against 0.0125,
+0.011 against 0.0167). Contact is within 4 cases in every pair: the whole difference is in counts, and mostly at count 3
+(at 500, 235 against 224 right), where the joint model draws too many objects (30 pictures against 19) and too few (11
+against 4).
+
+**The copying rule, applied as set before the sheet.** By D5b's measure every set copies on at most 1 of its 384 picked
+pictures (share at most 0.0026), so every set can carry the data claim. The joint model's KID × 1,000 on the 384 is 195 to
+409, under the 852 line, so no rival was "kept before it could draw", and both wins count for the correction.
+
+**Beside the verdict, deciding nothing.** KID × 1,000 on the 626 against held-out real renders: correction 447 to 598,
+joint model 182 to 429, better for the joint model in every pair. On the sheet the joint model draws shiny metal objects
+and large cubes as the real scenes do, while the correction draws mostly matte cylinders and spheres. Network calls per
+picture: about 1,693 for the correction against 531 for the joint model (four tries each), so the correction costs about
+3.2 times as much. Reviewer check: 51 of 60 real renders called right on everything (0.85, as D14's 0.83), 57 of 60 on
+counts; on the 507 pictures a second reviewer also called, the two agree on counts right for 491 (0.97).
+
+![500 joint scenes: cases where only one side drew the counts right, correction above and joint model below](../../../../../../../datasets/mmolefe/poe_repair_min/paper1/paper1-d30-blind-reads/design-read/d30-sheet-n500.png)
+
+**Predictions against results.** At 500 without flips and shifts the correction was predicted to lead on counts by 10 to
+40 and be within 10 on contact: it led by 19, contact +3. At 1,000 both were predicted within 10: true without flips and
+shifts (+8), false with them (+18). The named surprise (the joint model ahead on counts at 500) did not happen in the
+registered pair, but at 500 with flips and shifts it is 4 ahead, inside the inconclusive band.
+
+**What the verdict does not settle.** The two supporting pairs are the two where the joint model had its weaker recipe and
+the correction its stronger one. Switching flips and shifts on alone moves the joint model by +13 counts at 500 (p 0.046)
+and −4 at 1,000, and the correction by −10 at 500 and +6 at 1,000. The leads (18 and 19) are not much larger than these
+swings. Each side's better recipe against the other's, a mixed comparison since the recipes differ: at 500 the correction
+603 against the joint model's 597 (+6, 23 cases against 17, p 0.21); at 1,000, 605 against 591 (+14, 33 against 19, p 0.035;
+contact −4). D26's spread (counts 609 to 614 over three correction seeds, range 5) covers the correction only; the joint
+model has one training seed per cell and its seed spread is unmeasured. The same D14 pictures read on D14's sheet and on
+this one give 609 and 605 (1,000 with flips and shifts), 603 and 599, 602 and 603, 590 and 593: up to 4 apart, so D14's
+"target met" (at least 607) holds on D14's sheet and not on this one. D14's verdict stands as registered; the paper reports
+both reads.
+
+**What the paper may say now.** At 500 and 1,000 joint scenes, with layouts, tries, pick and counter matched, the correction
+draws the right counts in 18 to 19 more of 626 cases than a joint model trained on the same scenes in two of four recipes,
+and is never behind by more than 4; contact is tied; the joint model's pictures are closer to real ones and cost about a
+third as much to draw. It may not yet say the correction is more data-efficient at 500 scenes, because the joint model's
+better recipe at 500 is within 6.
+
+### D30c: each side's better recipe, at a second training seed
+
+**Question.** At 500 and 1,000 joint scenes, with each side trained by the recipe that did better for it on D30's sheet,
+does the correction's count lead exceed the spread between training seeds on both sides?
+
+**What is trained.** Four new trainings, each a second seed of a D30 set, by that set's recipe unchanged: the joint model at
+500 with flips and shifts and at 1,000 without (base and layout fine-tune, D30's recipe); the correction at 500 without
+and at 1,000 with (D14's recipe). The seed-0 sets already on D30's sheet are reused, so each cell has two seeds per side.
+
+**Identity check, before training.** Each new training prints the SHA-256 of its sorted scene list and its augmentation
+flag, and both match its seed-0 set; the seed is the only setting that differs.
+
+**Sampled and read.** D15's rule layouts, four tries, D9's pick and the cell's subset counter, as D30. The four new sets and
+the four seed-0 sets are read blind on one new sheet (8 × 626 pictures), so all eight share one round of reviewers.
+
+**Bars.** Per cell. **Supports the correction at this N:** the correction's lower seed is above the joint model's higher
+seed on counts right, the mean lead is more than 10, and the correction's mean contact is no more than 5 behind.
+**Against:** the joint model's mean ahead by more than 10 on counts right or contact. **Inconclusive:** otherwise. Reported
+beside it, deciding nothing: the seed-0 sets' numbers on this sheet against D30's sheet, KID, copying by D5b's measure,
+calls per picture, and per-seed paired tests.
+
+**Prediction.** At 1,000: supports, about 0.5 chance (mean lead about 12). At 500: inconclusive, about 0.6 chance (mean lead
+about 6). A surprise would be the joint model's mean ahead by more than 5 at 1,000: then D30's support there came from
+one lucky seed.
+
+**What follows.** If it supports at 1,000 only, the data claim is stated at 1,000 scenes (15.3 percent of 6,546, or 19.9
+percent counting the 300 held-out scenes that chose the checkpoint) and not at 500. If it supports at neither, the claim
+left is D31's (a pair no joint scene shows) and the compute and realism costs above are reported against the correction.
+D16, D17, D18 and D22 keep their purpose, a correction form that raises counts at 500, and their bars against D14's
+500-scene set are unchanged; a form that passes them is the way to make the 500 claim hold.
+
+**Cost.** About 35 GPU-hours for the two joint-model trainings (D30's rate) and about 38 for the two corrections (D14's
+measured 75 for four sets), about 2.4 hours of sampling, one blind round of 5,008 pictures. It trains joint models, so it
+needs the owner's yes typed in the supervisor session. Run kind: the fair rival for the data claim, repeated.
