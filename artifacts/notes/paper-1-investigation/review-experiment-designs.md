@@ -2936,3 +2936,14 @@ target: it does not, so D29 does not run. Given that counts are the whole gap at
 designs should be read for counts at count 3 first.
 
 ![The same six cases asked for 3 red and 3 blue, from full data down to 500 scenes, and the nearest training scene to each 500-scene picture](/datasets/mmolefe/poe_repair_min/paper1/paper1-d14-copying/d14-sheet-design.png)
+
+## 2026-12-07 11:30 UTC: where D14's automatic counts came from, and what it suggests about the count gap
+
+The supervisor confirms the source of the "17 to 36" overstatement: `paper1-d14-pick-<cell>/summary.json`,
+`by_tries["4"]["both"]["counts_right"]`, where each subset's own counter reads its own picks at 625 to 626 of 626.
+The full-data counter in the quality file agrees with the blind calls within 5. So the counter retrained on 500 or
+1,000 scenes (both counts right on 0.953 and 0.973 of the 300 held-out scenes) approves wrong-count tries that the
+full-data counter would reject. Part of D14's count gap at 500 may therefore be the pick's counter rather than the
+correction. Not yet tested: re-picking D14's saved tries with the full-data counter would separate the two at no
+sampling cost, but that counter was trained on joint scenes outside the subset, so the result could only explain the
+gap and could not carry the data claim. A counter trained without joint scenes (D20 or D27) is the one that could.
