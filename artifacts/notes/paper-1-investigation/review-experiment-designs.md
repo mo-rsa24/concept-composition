@@ -2164,3 +2164,39 @@ pictures are close to empty; the correction would have to draw the objects itsel
 "ownership removes the blending". D39 is withdrawn as designed. A routing that keeps the experts' objects would need regions
 that follow where each expert actually draws (the paste's lone outlines, as `region_denoiser` reads them), which the paste
 already is in effect.
+
+## 2026-12-07 04:35 UTC: D37's read
+
+**D37 (supervisor's read, `paper1-d37-reads/read.md` and `read.json`): read 1 "total", read 2 not met.** 200 scenes of 3
+objects, each rendered four times with only the colours changed (renderer check passed on geometry, masks and bit-identical
+reproduction; 5.1 percent of floor pixels differ by more than 2 grey levels through coloured bounce light).
+
+Read 1, the mean best-fitting count (1 to 3) on the version with one object of the expert's colour: red expert 2.72 (calls
+of 1, 2, 3: 8, 40, 152 of 200), blue expert 2.955 (0, 9, 191). Both clear the "total" line of 2.4. Across all four versions
+the red expert's mean call goes 2.975, 2.82, 2.72, 2.555 as its own colour's objects go 3, 2, 1, 0; on the all-blue version
+it still calls 3 on 138 of 200 scenes. The blue expert's goes 2.99, 2.965, 2.955, 2.88 as blue objects go 3, 2, 1, 0. In
+this design every scene holds 3 objects, so "follows the total" and "prefers 3" cannot be told apart here; the evidence that
+the call rises with the other colour's objects remains the fixed-own-colour slice of D32's 3,273 renders (red expert with
+one red object: 1.69, 2.29, 2.70 as blue goes 1 to 3). What D37 adds is that colour moves the call only a little (0.42 for
+red, 0.11 for blue, from all-own to all-other) when the shapes stay put.
+
+Read 2, the epsilon-prediction error per pixel at noise 0.79 to 2.0, label 3 against label 1, on the one-own-object
+version: inside the other colour's objects it falls 13.4 percent (red expert) and 13.9 percent (blue); inside its own
+object it falls 52.8 and 58.2 percent. The line needed a fall of at least 20 percent in the other colour's objects with
+the own-object change under 10 percent; neither part holds. Floor error is tiny at every label (0.00066 to 0.00085 against
+0.044 to 0.14 inside objects). So told 3, an expert mostly fits its own object better and fits the other colour's objects
+only slightly better: it does not explain them as objects of its own colour. A reading consistent with both reads, not
+tested separately: the count is a number of places, and told 1 at high noise the expert often puts its one object at
+another place, so telling it 3 lets it cover the place where its own object sits. The prediction (mixed, about 2.2, and
+read 2 holds) was wrong on both reads.
+
+Identity: failed as written, largest relative difference 3.11e-3 against the 1e-3 tolerance, which stays. The supervisor's
+check (`identity-diag.json`) traces it to batch size: D32's pipeline run twice on the same input agrees exactly, the same
+pipeline given all four versions in one batch agrees with D37's to 2.8e-7, and no red call on the 3-red version changes
+(0 of 200). The reads above stand with that recorded beside them.
+
+**What this does to the mechanism story.** The plain sum's blends come from both experts pulling towards objects at the
+same places, with the count set by how many shapes are present; neither expert recolours the other's objects as its own.
+This points at place assignment, which the layout and the paste supply, rather than at the count label. D42 (the per-pixel
+difference of the red expert's clean guess between labels 3 and 1) is now running on these renders and reads where that
+difference sits.
