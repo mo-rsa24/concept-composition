@@ -34,9 +34,13 @@ matches the total number of objects (red and blue together, capped at 3) far bet
 | red | 44 percent of renders | 76 percent |
 | blue | 37 percent | 87 percent |
 
-With exactly one red object in the scene, the red expert's best fit is "3" in 7 percent of renders when one blue object
-is also present, and in 72 percent when three blue objects are present. This makes sense: each expert only ever saw its
-own colour, so nothing taught it the difference between "how many objects" and "how many of my colour".
+That table alone does not prove the point: always answering "3" matches the total on 84 percent of renders, because
+many renders hold three or more objects. The evidence is the slice where the expert's own colour is held fixed. With
+exactly one red object, the red expert's average best-fit count is 1.69, 2.29 and 2.70 as one, two or three blue objects
+are present; with one blue object, the blue expert's is 1.91, 2.66 and 2.96 as red goes from one to three. Objects of the
+other colour raise the count. This makes sense: each expert only ever saw its own colour, so nothing taught it the
+difference between "how many objects" and "how many of my colour". Whether it counts the other colour's objects as its
+own, or only reacts to the extra shapes, is not yet separated.
 
 **2. That explains how the plain sum fails.** Told k, each expert pulls the picture towards k objects of any colour,
 and both pull towards the same k places. The plain sum therefore draws k objects, each a dark red-and-blue blend, where
