@@ -94,7 +94,7 @@ Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs i
 - Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
-- 2026-12-07: D30 blind: against a joint model on the same scenes with equal layouts and pick, the correction supports the low-data claim at 800 joint scenes (counts 603 vs 584, p 0.006) and at 1,300 with augmentation (605 vs 587, p 0.011); the other two cells inconclusive; contact level everywhere; the rival's KID lower (182 to 429 vs 447 to 599) at a third of the calls; neither copies.
+- 2026-12-07: D30 blind: against a joint model on the same scenes with equal layouts and pick, the correction supports the low-data claim at 800 joint scenes (counts 603 vs 584, p 0.006) and at 1,300 with augmentation (605 vs 587, p 0.011); the other two cells inconclusive; contact level everywhere; the rival's KID lower (182 to 429 vs 447 to 599) at a third of the calls; neither copies. Caveat: both wins pair the rival's weaker recipe; best recipe against best recipe reads +6 (p 0.21) at 800 and +14 (p 0.035) at 1,300; the rival's seed spread is unmeasured (D30c registered).
 
 - 2026-12-07: owner's decision: Paper 1 reports its matte, low-specularity pictures as a limit and future work; Paper 2 extends Paper 1 with a trained appearance dial (adapter or LoRA) for fidelity, shininess and specularity, turned at sampling with no retraining.
 
