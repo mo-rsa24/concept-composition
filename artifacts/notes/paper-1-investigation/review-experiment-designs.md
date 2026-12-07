@@ -2082,3 +2082,51 @@ mechanism evidence.
 a try of the same case that blended them); an SAE with 192 and 384 features, and one per denoising stage (D36 kept 64
 because 64 held at least 90 percent of the variance); object tokens with a shared relation function (Battaglia et al.,
 Interaction Networks, NeurIPS 2016), which would follow only if D39's routing helps.
+
+## 2026-12-07 09:10 UTC: the review's interpretability tools, two more designs
+
+D37 and D38 are approved by the owner (typed in the design session, 2026-12-07). The review ranks eight tools (its section
+4.3). Where each stands here: linear probes, D40; activation patching, D41 below; sparse features, D36; correspondence
+between experts, added to D40; sensitivity of the output to the condition, D42 below; steering along a chosen direction,
+P1-v (null) and D36's doublings (no effect); attention maps, P1-k and P1-ae (no gain); low-dimensional maps, D35's UMAP.
+
+**D40, one more read: do the two experts see objects alike.** On the same images and noise levels, the linear centred
+kernel alignment (CKA, 0 to 1) between the red and blue experts' bottleneck features, against the red expert with random
+weights. Reported, deciding nothing; it says whether one shared object-reader could serve both experts.
+
+### D41: put a colour owner back in one place only (activation patching)
+
+**Question.** D36's feature 125 off removes red objects. Is it an owner of each object where it sits, or a scene-wide
+switch? If the feature is restored inside one red object's layout region only, does that object alone come back?
+
+**The comparison.** Count 2 cases of D36's 64 (32 cases, two red objects each), D13's recipe, one try. (a) Feature 125 zeroed
+everywhere, as D36. (b) Feature 125 zeroed everywhere except inside the first red object's layout disk (dilated 3 pixels),
+where it keeps its normal value. Only the patched region differs. **Identity:** a patch region covering the whole picture
+reproduces D36's unperturbed pictures exactly; an empty region reproduces D36's feature-125-off pictures exactly. **Read**
+(red pixel area, D36's rule, inside each red object's disk, against the unperturbed picture): **local owner:** the patched
+object keeps at least 50 percent of its red area in at least 22 of 32 cases while the unpatched red object keeps at most 20
+percent in at least 22 of 32. **Scene-wide:** both red objects keep at least 50 percent in at least 22 of 32. **No
+restore:** the patched object keeps at most 20 percent in at least 22 of 32. Otherwise inconclusive.
+
+**Prediction.** Local owner. A surprise would be scene-wide restoration from one region, which would mean the feature
+carries "there are red objects" through the network's wide view, not "this object is red".
+
+**Cost.** Two one-try runs of 32 cases, minutes of GPU. Run kind: mechanism evidence.
+
+### D42: where the count label acts in an expert's output (condition sensitivity)
+
+**Question.** Bradley (ICML 2026, arXiv 2509.16447) finds that CLEVR diffusion models generalise to more objects only when
+each region's score depends on the conditions that concern it. Here the question is whether changing the red expert's
+count label changes its output on red objects only, or on blue objects and floor as well.
+
+**What is read.** On D37's renders and masks, at D32's noise levels 0.5 to 2.0, the change in the red expert's clean guess
+when its label goes from 1 to 3, D_R(x, σ, 3) − D_R(x, σ, 1), squared and averaged per pixel inside red masks, inside blue
+masks and on the floor; the blue expert mirrored. **Global:** the per-pixel change inside the other colour's masks is at
+least 0.5 times the change inside the expert's own masks. **Local to its own objects:** at most 0.2 times. Between:
+inconclusive. Reported with it: the 3-red scenes, where every object is the expert's own, as the reference for how much a
+label changes an object.
+
+**Prediction.** Global, about 0.7: the label was never local in training. If it holds, the case for D38 (hiding the other
+colour's objects) and for object-level conditioning in place of one scene-wide count is direct.
+
+**Cost.** Two extra label values on D37's images, about 0.5 GPU-hour. Waits for D37's renders. Run kind: mechanism evidence.
