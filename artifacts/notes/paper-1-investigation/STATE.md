@@ -96,7 +96,7 @@ Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs i
 - Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
-- 2026-12-07: D40 inconclusive as written: the red expert's bottleneck reads red count 0.46 held out, below the picture (0.57) and random weights (0.56); the experts do not represent their colour's count beyond the raw picture; the correction does, mostly through its layout input.
+- 2026-12-07: D40 inconclusive with no direction: its ridge probe almost never names the middle count (the picture control got count 2 right on 1 of 40), so it cannot say whether the experts represent their colour's count; D40b (softmax probe on the saved features) waits for approval.
 
 - 2026-12-07: D42 global: an expert's count label changes the other colour's objects 2.7 (red) and 1.6 (blue) times as much as its own; the label is scene-wide, not per object.
 
