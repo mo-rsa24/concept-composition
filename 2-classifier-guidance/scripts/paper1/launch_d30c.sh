@@ -31,10 +31,30 @@ X=paper1_d30c.py
 OUTF=$P/launch/d30c.submitted.txt
 PART=22
 CK=paper1-d30c-checks
+# sampling, reads and the sheet (paper1_d30c_tries.py)
+PY=/home-mscluster/mmolefe/miniforge3/envs/co3/bin/python
+T=paper1_d30c_tries.py
+R=paper1-d30c-tries-626
+RD=paper1-d30c-reads
+BR=paper1-d30c-blind-626
+SPLIT=$P/paper1-first-lone-red/split.json
+EVAL="--split $SPLIT --set evaluation --side touching"
+MODE="--mode b442-look-undo-both"
+# count k's evaluation touching seeds plus 1,000,000 j, in seed order, comma-separated (launch_d14.sh's)
+seeds_of() { $PY -c "import json,sys; k,j=map(int,sys.argv[2:4]); s=sorted(json.load(open(sys.argv[1]))['evaluation'][f'count-{k}']['touching']); print(','.join(str(v+1000000*j) for v in s))" $SPLIT $1 $2; }
+dep() { [ -n "${1:-}" ] && echo "--dependency=$1" || true; }
+fresh() { for d in "$@"; do [ ! -e $P/$d ] || { echo "ABORT: $P/$d exists; never overwrite"; exit 3; }; done; for d in "$@"; do mkdir -p $P/$d; done; }
+setname() {  # setname <joint|corr> <cell>: the seed-1 set's sheet name
+  case "$1 $2" in
+    "joint n500-aug") echo joint_five_hundred_augmented_seed_one;; "joint n1000") echo joint_thousand_plain_seed_one;;
+    "corr n500") echo correction_five_hundred_plain_seed_one;; "corr n1000-aug") echo correction_thousand_augmented_seed_one;;
+  esac
+}
+lastid() { tail -1 $OUTF | sed -n 's/.*: \([0-9][0-9]*\) .*/\1/p'; }
 
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no -- 2-classifier-guidance/scripts/paper1)" ] \
   || { echo "ABORT: uncommitted changes in $WT; jobs must run committed code"; exit 3; }
-for f in $X paper1_d30.py paper1_d30_edm2.py paper1_d30_edm2_train.py paper1_d14.py; do
+for f in $X $T paper1_d30.py paper1_d30_edm2.py paper1_d30_edm2_train.py paper1_d14.py paper1_d30_tries.py paper1_d14_tries.py; do
   git -C "$WT" ls-files --error-unmatch 2-classifier-guidance/scripts/paper1/$f >/dev/null || { echo "ABORT: $f is not committed"; exit 3; }
 done
 mkdir -p $P/launch $P/logs
@@ -154,5 +174,73 @@ train)
   joint_base n500-aug afterok:$CHECKS;       joint_ft n500-aug afterok:$LAST
   corr_ft n500 afterok:$C500,afterany:$LAST
   ;;
-*) echo "usage: bash launch_d30c.sh checks | train <checks job id>"; exit 2;;
+sample-joint)   # sample-joint <cell> [<dependency>]: one job: check-cell, D30's identity, tries 0-3 on the 626, the pick
+  c=${2:?cell}; D=${3:-}
+  case $c in n500-aug|n1000) ;; *) echo "joint cells are n500-aug and n1000"; exit 2;; esac
+  n=joint-$c-s1; I=$R/identity/$n
+  fresh $I/wrapper $I/direct paper1-d30c-pick-$n
+  for k in 1 2 3; do for j in 0 1 2 3; do fresh $R/$n-try$j-c$k; done; done
+  CMD=($T joint check-cell --cell $c --run $I + $T joint sample --cell $c --run $I/wrapper --set evaluation --limit 8 --counts 1,2,3
+       + $T joint direct --cell $c --run $I/direct + $T joint identity --cell $c --run $I)
+  for k in 1 2 3; do
+    CMD+=(+ $T joint sample --cell $c --run $R/$n-try0-c$k --set evaluation --counts $k)
+    for j in 1 2 3; do CMD+=(+ $T joint sample --cell $c --run $R/$n-try$j-c$k --seeds $(seeds_of $k $j) --counts $k); done
+  done
+  CMD+=(+ $T pick --set $(setname joint $c) --run $R/links/$n)
+  id=$(sbatch $BATCH $(dep $D) --time=03:00:00 --job-name=paper1-d30c-sample-$n $G $R "${CMD[@]}")
+  log "D30c sample $n (check-cell, D30's identity on 8 seeds per count, tries 0-3 on the 626, pick), from $COMMIT in $WT: $id ${D:+(after $D)}"
+  LAST=$id
+  ;;
+sample-corr)    # sample-corr <cell> [<dependency>]: one job: D14's identity per count with the seed-0 checkpoint, tries 0-3, the pick
+  c=${2:?cell}; D=${3:-}
+  case $c in n500|n1000-aug) ;; *) echo "correction cells are n500 and n1000-aug"; exit 2;; esac
+  n=corr-$c-s1
+  fresh paper1-d30c-pick-$n
+  for k in 1 2 3; do fresh $R/identity/$n-c$k; for j in 0 1 2 3; do fresh $R/$n-try$j-c$k; done; done
+  CMD=()
+  for k in 1 2 3; do
+    [ ${#CMD[@]} -gt 0 ] && CMD+=(+)
+    CMD+=($T corr sample --cell $c --seed-zero --run $R/identity/$n-c$k $MODE $EVAL --counts $k --limit 128
+          + $T corr identity --cell $c --count $k --run $R/identity/$n-c$k)
+  done
+  for k in 1 2 3; do
+    CMD+=(+ $T corr sample --cell $c --run $R/$n-try0-c$k $MODE $EVAL --counts $k)
+    for j in 1 2 3; do CMD+=(+ $T corr sample --cell $c --run $R/$n-try$j-c$k $MODE --seeds $(seeds_of $k $j) --counts $k); done
+  done
+  CMD+=(+ $T pick --set $(setname corr $c) --run $R/links/$n)
+  id=$(sbatch $BATCH $(dep $D) --time=08:00:00 --job-name=paper1-d30c-sample-$n $G $R "${CMD[@]}")
+  log "D30c sample $n (D14's identity with the seed-0 checkpoint, first 128 per count, first 32 byte for byte; tries 0-3 on the 626; pick), from $COMMIT in $WT: $id ${D:+(after $D)}"
+  LAST=$id
+  ;;
+reads)          # reads [<dependency>]: one GPU job: layouts against D14's, copying (D5b's measure) and KID on the 626
+  D=${2:-}
+  fresh $RD/layouts $RD/copying $RD/quality
+  id=$(sbatch $BATCH $(dep $D) --time=03:00:00 --job-name=$RD $G $RD $T layouts --run $RD/layouts + $T copying --run $RD/copying \
+       + $T quality --run $RD/quality)
+  log "D30c reads (layouts against D14's, copying by D5b's measure and KID on the 626), from $COMMIT in $WT: $id ${D:+(after $D)}"
+  LAST=$id
+  ;;
+sheet)          # sheet [<dependency>]: on a batch node (CPU): items, build, lists, recheck into paper1-d30c-blind-626; no CSV in calls/
+  D=${2:-}
+  [ ! -e $P/$BR ] || { echo "ABORT: $P/$BR exists; never overwrite"; exit 3; }
+  id=$(sbatch --parsable --no-requeue --partition=batch --exclude=$EX $(dep $D) --time=02:00:00 --cpus-per-task=4 --job-name=$BR \
+       --output=$P/logs/$BR-%j.log --wrap "set -e; [ -e $P/$RD/layouts/layouts.json ] || { echo 'ABORT: the layouts check has not run'; exit 3; }; \
+         cd $WT; export CUDA_VISIBLE_DEVICES=''; \
+         $PY $HERE/$T items --run $BR; $PY $HERE/$T build --run $BR; $PY $HERE/$T lists --run $BR; $PY $HERE/$T recheck --run $BR; \
+         n=\$(find $P/$BR/calls -name '*.csv' | wc -l); [ \"\$n\" = 0 ] || { echo \"ABORT: \$n CSV files in calls\"; exit 3; }; echo SHEET-OK")
+  log "D30c blind sheet on a batch node ($BR): $id (log $P/logs/$BR-$id.log) ${D:+(after $D)}"
+  ;;
+sample-all)     # after the trainings: the four samplings in three lanes behind the training lanes, then the reads, then the sheet
+  # the training lanes' last jobs (launch/d30c.submitted.txt, 2026-12-07): lane 1 102065, lane 2 102077 (its joint n500-aug fine-tune
+  # 102075), lane 3 102071; override with L1=, L2=, L3=, J500= on the command line if a part was resubmitted
+  L1=${L1:-102065}; L2=${L2:-102077}; L3=${L3:-102071}; J500=${J500:-102075}
+  bash "$0" sample-corr n1000-aug afterok:$L1;               a=$(lastid)
+  bash "$0" sample-joint n500-aug afterok:$J500,afterany:$a;  b=$(lastid)
+  bash "$0" sample-joint n1000 afterok:$L3;                   c2=$(lastid)
+  bash "$0" sample-corr n500 afterok:$L2;                     d=$(lastid)
+  bash "$0" reads afterok:$a:$b:$c2:$d;                       e=$(lastid)
+  for x in "$a" "$b" "$c2" "$d" "$e"; do [ -n "$x" ] || { echo "ABORT: a job id was not read back from $OUTF"; exit 3; }; done
+  bash "$0" sheet afterok:$e
+  ;;
+*) echo "usage: bash launch_d30c.sh checks | train <checks job id> | sample-joint <cell> [dep] | sample-corr <cell> [dep] | reads [dep] | sheet [dep] | sample-all"; exit 2;;
 esac
