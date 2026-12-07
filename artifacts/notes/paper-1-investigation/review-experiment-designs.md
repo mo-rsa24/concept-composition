@@ -2130,3 +2130,5 @@ label changes an object.
 colour's objects) and for object-level conditioning in place of one scene-wide count is direct.
 
 **Cost.** Two extra label values on D37's images, about 0.5 GPU-hour. Waits for D37's renders. Run kind: mechanism evidence.
+
+D40, D41 and D42 are approved by the owner (typed in the design session, 2026-12-07). D39 is not approved.
