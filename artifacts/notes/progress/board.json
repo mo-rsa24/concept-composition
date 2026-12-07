@@ -2984,8 +2984,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "note": "data step done (135,511 training faces, 0 smiling males); trainings next, about 60-70 GPU-hours",
-      "updated": "2026-12-07T09:08:16+00:00"
+      "note": "all queued behind checks 101591; read about 16:00 UTC 8 Dec",
+      "updated": "2026-12-07T09:30:44+00:00"
     },
     {
       "id": "QI59",
