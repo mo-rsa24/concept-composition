@@ -2944,6 +2944,62 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-07T07:50:29+00:00",
       "note": "does not hold: joint best M 0.960/0.850 vs 0.244/0.155, while copying 375/333 of 384"
+    },
+    {
+      "id": "QI56",
+      "label": "QI56 D44: Coloured MNIST unseen combinations against DCFM and CoInD",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D44",
+      "needs": [
+        "QI47"
+      ],
+      "state": "todo",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "note": "written up, waits for the owner's approval",
+      "updated": "2026-12-07T08:52:43+00:00"
+    },
+    {
+      "id": "QI57",
+      "label": "QI57 D45: NIH chest X-rays, cardiomegaly with effusion, against DCFM",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D45",
+      "needs": [
+        "QI47"
+      ],
+      "state": "todo",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "note": "written up, waits for the owner's approval",
+      "updated": "2026-12-07T08:52:43+00:00"
+    },
+    {
+      "id": "QI58",
+      "label": "QI58 D46: CelebA smiling male held out, against CoInD",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D46",
+      "needs": [
+        "QI47"
+      ],
+      "state": "todo",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "note": "written up, waits for the owner's approval",
+      "updated": "2026-12-07T08:52:43+00:00"
+    },
+    {
+      "id": "QI59",
+      "label": "QI59 D47: Shapes3D held-out combinations, against CoInD",
+      "owner": "s18",
+      "proof": "review-experiment-designs.md, D47",
+      "needs": [
+        "QI47"
+      ],
+      "state": "todo",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "note": "written up, waits for the owner's approval",
+      "updated": "2026-12-07T08:52:43+00:00"
     }
   ],
   "blocks": [
@@ -3562,7 +3618,11 @@
         "QI52",
         "QI53",
         "QI54",
-        "QI55"
+        "QI55",
+        "QI56",
+        "QI57",
+        "QI58",
+        "QI59"
       ],
       "joiner": "~~~"
     }
