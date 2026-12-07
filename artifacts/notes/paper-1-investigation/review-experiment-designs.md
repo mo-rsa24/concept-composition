@@ -2149,3 +2149,18 @@ is lost, and in others (seed 20004) the rest of the scene is redrawn. On counts 
 objects are more than whether they exist. This qualifies D36's unregistered colour look: its "mostly gone" counts used the
 same colour thresholds, so part of what they counted as lost objects is darkened objects. Feature 125 is better described
 as the correction's red colouring than as an owner of red objects.
+
+**D38 (supervisor's read): no help.** Blind on 150 cases (75 per side): scoped inputs 2 counts right and 0 contact, fixed
+routing (D33 a) 2 and 5. Automatic on the 626: 14 and 0 against 10 and 0; the paste of lone pictures 207 to 236 and 517 to
+546. The masks act (pictures differ by up to 101 grey levels). Side by side on seeds 20003, 20000 and 20001
+(`paper1-first-row-plainsum`, `paper1-d33-626/fixed`, `paper1-d38-626/scoped`, `paper1-first-row-paste`), both routed arms
+draw one or a few tiny objects, or none, where the layout asked for 2 to 6, while the plain sum draws large dark blends and
+the paste draws full-size red and blue objects. Routing each expert's output to disks of the measured object radius removes
+most of what the experts draw, wherever they draw it, so the failure is the routing, and what each expert sees makes no
+difference under it. The prediction (counts 100 to 200) was wrong.
+
+**What this does to D39 (not approved).** Its arms C and D train a correction on top of this routed composition, whose
+pictures are close to empty; the correction would have to draw the objects itself, which tests a different thing from
+"ownership removes the blending". D39 is withdrawn as designed. A routing that keeps the experts' objects would need regions
+that follow where each expert actually draws (the paste's lone outlines, as `region_denoiser` reads them), which the paste
+already is in effect.
