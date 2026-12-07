@@ -96,6 +96,8 @@ Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs i
 - Sealed seeds 90,000 to 91,999: D23 and the paper's final read only.
 
 ## Decisions
+- 2026-12-07: D41 inconclusive: feature 125 restored in one red region brings that object back (32 of 32) but the second also keeps half its red in 14; the feature darkens red objects more than it removes them on count 2.
+
 - 2026-12-07: D26 seeds: the paper's recipe across three training seeds reads counts 612/609/614 and contact 619/612/618 blind (ranges 5 and 7); gains smaller than that are not quoted.
 
 - 2026-12-06: D36: no contact feature in the correction's hidden layer (largest near-contact share 0.145, line 0.5); four object-level features carry the work (zeroing the top one loses 38 counts and 31 contacts of 64, often deleting an object); doubling does nothing.
