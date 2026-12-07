@@ -2138,3 +2138,14 @@ counts right 612, 609 and 614 of 626 (range 5), contact 619, 612 and 618 (range 
 From here no gain smaller than this spread is quoted as a gain. Bars of "more than 10" in D37 to D42 sit at the edge of it:
 a result that clears such a bar by under 5 cases is reported as at the edge of training-seed spread, and D39, which
 compares trainings, is read with both of its compared corrections trained at two seeds if it is approved.
+
+**D41 (supervisor's read): inconclusive.** Restoring feature 125 inside the first red object's region brings that object's
+red back in 32 of 32 cases, but the second red object also keeps at least half its red in 14 of 32 and keeps at most 0.2
+in only 7 (each line needed 22). Both identities pass byte for byte. The patch covers 4.1 percent of the hidden layer's
+pixels and its effect reaches 30.9 percent. The sheet (`paper1-d41-patch/d41-sheet.png`) shows why: with feature 125 off,
+the red objects mostly stay where they were and turn a near-black red, which the colour rule counts as not red; the patch
+returns the first object to its normal red, and the second stays dark. In some cases (seed 20003) the second red object
+is lost, and in others (seed 20004) the rest of the scene is redrawn. On counts of 2, feature 125 sets how red the red
+objects are more than whether they exist. This qualifies D36's unregistered colour look: its "mostly gone" counts used the
+same colour thresholds, so part of what they counted as lost objects is darkened objects. Feature 125 is better described
+as the correction's red colouring than as an owner of red objects.
