@@ -3009,7 +3009,7 @@ picture: about 1,693 for the correction against 531 for the joint model (four tr
 3.2 times as much. Reviewer check: 51 of 60 real renders called right on everything (0.85, as D14's 0.83), 57 of 60 on
 counts; on the 507 pictures a second reviewer also called, the two agree on counts right for 491 (0.97).
 
-![500 joint scenes: cases where only one side drew the counts right, correction above and joint model below](../../../../../../../datasets/mmolefe/poe_repair_min/paper1/paper1-d30-blind-reads/design-read/d30-sheet-n500.png)
+![500 joint scenes: cases where only one side drew the counts right, correction above and joint model below](/datasets/mmolefe/poe_repair_min/paper1/paper1-d30-blind-reads/design-read/d30-sheet-n500.png)
 
 **Predictions against results.** At 500 without flips and shifts the correction was predicted to lead on counts by 10 to
 40 and be within 10 on contact: it led by 19, contact +3. At 1,000 both were predicted within 10: true without flips and
