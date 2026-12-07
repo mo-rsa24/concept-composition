@@ -37,11 +37,12 @@ flowchart LR
 
 *Solid arrows are the normal path. The dashed arrow is a manual move.*
 
-**On `/datasets/mmolefe`: 9 real folders**
+**On `/datasets/mmolefe`: 10 real folders**
 
 | Folder | What it holds | Size | Times named in code |
 |---|---|---|---|
 | `poe_repair_min/` | this project's bulk and `MOUNT_ROOT` in `poe_repair/paths.py`: mainly `outputs/` (377 mentions) and `artifacts/` (53) | at least 114.1 GB (`outputs/` and `artifacts/` not measured) | 444 |
+| `data/` | `nih/`: NIH ChestX-ray14, the image folders `images_001` onward, `Data_Entry_2017.csv`, `BBox_List_2017.csv` and the official `train_val_list.txt` and `test_list.txt` | about 43 GB (stated by the design session, 2026-12-07; not re-measured) | not counted |
 | `raw/` | 14 raw dataset folders and one 141.5 GB zip, including `mnist/`, `celeba/`, `coco2017/` and `relaion2b-en/` | at least 764.1 GB (`coco2017/` not measured) | 14 (1 direct, 9 through the `relaion2b-en` link, 4 through the `coco2017` link) |
 | `repos/` | outside code: `geneval`, `geneval_models`, `T2I-CompBench`, `mmdetection`, `Divide-and-Bind`, `Linguistic-Binding-in-Diffusion-Models` | 1.0 GB | 17 |
 | `envs/` | Python environments, including `t2icomp`, `syngen`, `sd15-aae` | not measured | 10 |
