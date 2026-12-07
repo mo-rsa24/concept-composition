@@ -2200,3 +2200,46 @@ same places, with the count set by how many shapes are present; neither expert r
 This points at place assignment, which the layout and the paste supply, rather than at the count label. D42 (the per-pixel
 difference of the red expert's clean guess between labels 3 and 1) is now running on these renders and reads where that
 difference sits.
+
+## 2026-12-07 05:00 UTC: D42's read, D37 re-read beside it, and D43 registered
+
+**D42 (supervisor's read, `paper1-d42-label/read.md`): global, for both experts.** On the two mixed versions of D37's 200
+scenes, at noise 0.5 to 2.0, the per-pixel squared change of the clean guess when the label goes from 1 to 3 is, inside the
+other colour's objects against inside the expert's own objects: red expert 4.22e-2 against 1.57e-2 (26 against 16 grey
+levels RMS on 0 to 255), a ratio of 2.68; blue expert 2.96e-2 against 1.84e-2, a ratio of 1.61. The line for "global" was
+0.5. On the floor the change is 2.3 and 1.6 percent of the own-object change. The ratio is largest at low noise (red 15.4 at
+0.50, 1.30 at 1.99), where the own-object change is small and inflates it, but it stays above 1 at every read level, so
+the verdict does not rest on the low-noise end. Identity: errors bitwise equal to D37's. The prediction (global, about 0.7)
+was right in kind and low by a factor of 2 to 4. The sheet (`paper1-d42-label/sheet.png`) shows the change maps bright on
+the other colour's objects (scene d37_001: the red expert's map is brightest on the blue cube; the blue expert's on the two
+red objects).
+
+**D37 and D42 together.** Told 3 instead of 1, an expert's guess changes most at the other colour's objects (D42), yet its
+error there falls only 13 to 14 percent (D37 read 2). Both hold if the label makes the expert draw something at those
+places that is the right shape and the wrong colour. D37's section above says the expert "does not explain them as objects
+of its own colour"; that is too strong. D37 shows only that whatever it draws there fits poorly. D42 saved the squared
+change, not its colour, so what the expert draws at the other colour's places is not yet read. D43 reads it.
+
+### D43: what colour the count label draws at the other colour's objects
+
+**Question.** When the red expert's label goes from 1 to 3, the change in its guess sits mostly on the blue objects (D42).
+Is that change towards red (the expert redraws the blue objects in its own colour, the plain sum's blend made directly
+visible) or towards blue (it reproduces them as they are)?
+
+**What is read.** On D37's 1-red-2-blue renders and blue masks, the red expert at noise 0.79, 1.26 and 1.99 with D37's 4
+draws: the change D_R(x, σ, 3) − D_R(x, σ, 1), per channel, averaged over the blue masks' pixels, levels and draws, one
+value per scene for the red channel minus the blue channel. The blue expert mirrored on the 2-red-1-blue version (blue minus
+red, inside red masks). **Own colour:** the change points towards the expert's own colour in at least 150 of 200 scenes.
+**The object's true colour:** in at most 50 of 200. Between: mixed. Reported beside it, deciding nothing: the same value on
+the expert's own object, and the mean RGB of the guess inside the other colour's masks at labels 1 and 3, with the render's
+own mean RGB there and on the floor.
+
+**Identity.** The per-pixel squared change, averaged over channels, reproduces D42's `change_maps_read_levels` bitwise for
+scenes 0 to 9.
+
+**Prediction.** Own colour, in about 170 of 200 scenes for each expert. A surprise would be the true colour: the expert would
+then reproduce the other colour's objects faithfully, and the blends would have to come from the sum and not from either
+expert.
+
+**Cost.** 200 scenes × 2 experts × 2 labels × 3 noise levels × 4 draws = 9,600 network calls on existing renders, under 10
+GPU-minutes. Run kind: mechanism evidence for the paper.
