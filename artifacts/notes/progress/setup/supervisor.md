@@ -1480,6 +1480,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-07 14:16 UTC (cluster clock), Paper 1, **D46's checks job (101591) stalled in its pack check for five hours and reached its time limit, so no D46 training has started; the cause is found and the builder relaunches.** The check indexes the saved image array inside an NpzFile once per face, which decompresses the whole array on every access (135,511 times). Fix: load the array once. The trainings behind it (101597 to 101611) are cancelled and relaunched behind a new checks job; their run folders are moved aside, never deleted. D46's read moves from about 16:00 UTC 8 December to about 21:00 UTC 8 December. D44 is training on schedule: the unconditioned model finished at 13:43, the digit expert at 13:19 and its joint model is training; the colour expert and the correction chain run (101613).
 
+2026-12-07 14:29 UTC (cluster clock), Paper 1, **D46 relaunched (fix 9aa24fbc, worktree `d46-9aa24fbc`): the pack check now passes in 27 seconds (all four zips 135,511 faces, labels equal, pictures equal) and the EDM2 resume smoke passes exactly; trainings 101916 to 101930 queued behind checks job 101911; read about 21:00 UTC 8 December.** The old checks folder, ten empty run folders and the old submission log are kept with the suffix `.stuck-pack-check-2026-12-07`.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
