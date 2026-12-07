@@ -1466,6 +1466,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-07 10:25 UTC (cluster clock), Paper 1, **the owner gave their direct yes in the supervisor session to D44b (the transferable parts of the recipe on both sides of Coloured MNIST, its joint-side weaker guide included), to run after D44 reads.** D44's builder takes D44b and D44c after D44's read.
 
+2026-12-07 10:31 UTC (cluster clock), Paper 1, **CLEVR runs advanced: D14's four trainings finished (the last, the 500-scene fine-tune, at 10:17 UTC) and its sampling is submitted (101649 to 101663, each count's chain opening with D13's identity); D30's three fine-tunes finished (08:53 to 09:44 UTC) and the fourth (500 scenes on D5's base, 100991) runs to about 15:00 UTC; D31's joint base finished (08:50 UTC) and its layout fine-tune runs (101095), its correction still in its first part (101088).** D14's pick, copying and quality run on a watcher after its sampling. A builder prepares D30's sampling, pick, copying, quality and reader, and one blind sheet of each D14 set against its D30 rival.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
