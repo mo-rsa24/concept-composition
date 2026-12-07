@@ -1497,6 +1497,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-07 16:36 UTC (cluster clock), Paper 1, **the owner gave their direct yes in the supervisor session to D30c (a second training seed of each side's better recipe at 500 and 1,000 scenes, the joint-model trainings included), answering the supervisor's recommendation to approve D30c and hold D27. D27 stays held. Builder started.** Bars as registered (review-experiment-designs.md, D30c): supports at a size when the correction's lower seed is above the joint model's higher seed on counts right, the mean lead exceeds 10, and mean contact is no more than 5 behind.
 
+2026-12-07 17:07 UTC (cluster clock), Paper 1, **D30c's four second-seed trainings running behind a passed checks job (102061); sampling, reads and the blind sheet queued behind them (`launch_d30c.sh sample-all`, sheet job 102091).** Code 0040e1df (training), c241148d (sampling, reads, sheet, reader with D30c's bars). Identity: each training's sorted scene list equals its seed-0 set's (SHA-256 500: 43e4f0ae..., 1,000: 67ea0dc0...), augmentation flags equal, and the settings differ only in the seeds (joint base EDM2 seed 20261124 to 20261125; joint fine-tune draws 0 to 1 and rollout 5000 to 5001; correction and its fine-tune seed 0 to 1); seed 0 through the wrappers reproduces D30's own checks exactly. Recorded beside it: D26 moved only the correction's first-stage seed, D30c moves every stage's. Trainings end about 14:30 to 20:00 UTC 8 December; the sheet follows.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
