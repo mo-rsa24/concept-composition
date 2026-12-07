@@ -13,7 +13,9 @@
 #                                  C  the unconditioned model
 #                                Every command skips what is already finished, so the same line resumes a chain whose part ended
 #                                (exit 75) or whose job died.
-#   bash launch_d44.sh read      one job: the read without FID (and with it, once the Inception weights are at INCEPTION_WEIGHTS)
+#   bash launch_d44.sh fid-check one job: the FID network (D46's loader, FID_WEIGHTS) on the two real held-out halves; no generated
+#                                picture is read
+#   bash launch_d44.sh read      one job: fid-check (skipped if already passed), then the full read with FID
 #
 # Run from a worktree pinned at the committed code; that worktree is REPO for the jobs. Ids go to
 # /datasets/mmolefe/poe_repair_min/paper1/launch/d44.submitted.txt.
@@ -74,16 +76,18 @@ train)
       $D edm2-train --run $T/uncond --model uncond --part-hours $PART)
   log "D44 C (unconditioned model) from $COMMIT in $WT: $C"
   ;;
+fid-check)
+  [ "$(running)" -lt 3 ] || { echo "ABORT: three D44 jobs are queued"; exit 3; }
+  mkdir -p $P/paper1-d44-data/fid-check
+  J=$(sbatch $BATCH --time=01:00:00 --job-name=paper1-d44-fid-check $G fid-check $D fid-check --run paper1-d44-data/fid-check)
+  log "D44 fid-check from $COMMIT in $WT: $J"
+  ;;
 read)
   [ "$(running)" -lt 3 ] || { echo "ABORT: three D44 jobs are queued"; exit 3; }
-  mkdir -p $P/paper1-d44-read
-  if [ -f $P/paper1-d44-data/inception/weights-inception-2015-12-05-6726825d.pth ]; then
-    CMD=($D read --run paper1-d44-read --skip-fid + $D read --run paper1-d44-read)
-  else
-    CMD=($D read --run paper1-d44-read --skip-fid)
-  fi
-  R=$(sbatch $BATCH --time=02:00:00 --job-name=paper1-d44-read $G read "${CMD[@]}")
-  log "D44 read (${CMD[*]}) from $COMMIT in $WT: $R"
+  mkdir -p $P/paper1-d44-read $P/paper1-d44-data/fid-check
+  R=$(sbatch $BATCH --time=02:00:00 --job-name=paper1-d44-read $G read \
+      $D fid-check --run paper1-d44-data/fid-check + $D read --run paper1-d44-read)
+  log "D44 fid-check then read from $COMMIT in $WT: $R"
   ;;
-*) echo "usage: launch_d44.sh checks | train | read"; exit 2 ;;
+*) echo "usage: launch_d44.sh checks | train | fid-check | read"; exit 2 ;;
 esac

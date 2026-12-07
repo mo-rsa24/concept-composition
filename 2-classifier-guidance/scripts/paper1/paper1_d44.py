@@ -55,10 +55,12 @@ Choices the design leaves open, fixed here before anything trains:
               digit's pixels above 0.5 as 1, the rest 0), so it never sees a colour, let alone an unseen pair. A picture's stroke
               is its pixels whose largest channel exceeds STROKE_THRESHOLD of 255; the classifier reads the stroke as 1 and 0; the
               colour is the mean RGB of the stroke pixels mapped to the nearest PALETTE colour (no stroke: no colour, so not right).
-  FID         Inception-v3 2048 features of the TF-ported FID network (torch-fidelity 0.3.0's FeatureExtractorInceptionV3, whose
-              forward resizes to 299 by bilinear resampling), 5,000 generated against 5,000 real (half A of the reference,
-              FID_HALF_SEED), the floor FID(half A, half B); the same on the seen half. The network's weights are not on this
-              cluster (INCEPTION_WEIGHTS); read --skip-fid reads everything else.
+  FID         Inception-v3 2048 features of the TF-ported 2015-12-05 FID network in pytorch-fid's packaging
+              (FID_WEIGHTS, already on /datasets), through D46's loader (paper1_d46.fid_inception, a strict load of every weight,
+              and paper1_d46.fid_features, pictures upscaled to 299 by bilinear resampling); 5,000 generated against 5,000 real
+              (half A of the reference, FID_HALF_SEED), the floor FID(half A, half B); the same on the seen half. Before any
+              generated picture is scored, fid-check reads the real-against-real FID of the two held-out halves (unseen and seen
+              references) and passes only if both are finite and at most FID_FLOOR_MAX; read refuses to start until it has passed.
   Copying     D5b's measure: a picture is a near-copy when its root-mean-square pixel distance (0 to 1 scale, over the 28 by 28 by 3
               crop) to its nearest training picture is below the smallest such distance among the 300 real held-out pictures;
               copying share is near-copies over the pictures read (5,000).
@@ -78,6 +80,8 @@ Subcommands (outputs under /datasets/mmolefe/poe_repair_min/paper1/<run>/; nothi
   joint-validate  every quarter snapshot's validation loss; validation.json
   identity    the design's identity: the correction's output set to zero reproduces the plain sum's pictures exactly at 8 seeds
   sample      one system on one set of seeds (--system plain | corr | joint, --set unseen | seen)
+  fid-check   the FID network loads strictly, gives 2,048 features, and the two real halves' FID is finite and small (unseen and
+              seen references); fid-check.json
   read        every number the design names, the bars' comparisons, DCFM's and CoInD's printed rows beside
 Usage: launch_d44.sh holds the real lines.
 """
@@ -90,7 +94,6 @@ import os
 import subprocess
 import sys
 import time
-import types
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -106,6 +109,7 @@ sys.path.insert(0, str(HERE))
 import paper1_sample as ps  # noqa: E402
 import paper1_interaction as pi  # noqa: E402
 import paper1_joint_model as pjm  # noqa: E402
+import paper1_d46 as d46  # noqa: E402  (its FID loader only)
 
 DEV = ps.DEV
 ROOT = ps.PAPER1_ROOT
@@ -174,10 +178,10 @@ BAR_TEXT = ("Supports the correction: ahead by at least 0.05 with the 95 percent
 PREDICTION = ("plain sum both right on about 0.7 of the unseen pictures, the correction about 0.85, the joint model about 0.8; unseen "
               "FID about 10 to 20 for all three; a surprise would be the plain sum at 0.95 or above")
 
-# FID
-FIDELITY_PKG = Path("/home-mscluster/mmolefe/miniforge3/envs/ldm/lib/python3.8/site-packages/torch_fidelity")   # 0.3.0, code only
-INCEPTION_WEIGHTS = ROOT / DATA_RUN / "inception" / "weights-inception-2015-12-05-6726825d.pth"
-INCEPTION_URL = "https://github.com/toshas/torch-fidelity/releases/download/v0.2.0/weights-inception-2015-12-05-6726825d.pth"
+# FID: the file D46 uses, checked by size before loading
+FID_WEIGHTS = Path("/datasets/mmolefe/poe_repair_min/loop-12/weights/pt_inception-2015-12-05-6726825d.pth")
+FID_WEIGHTS_BYTES = 95628359
+FID_FLOOR_MAX = 5.0           # fid-check: real half A against real half B must be finite and at most this, fixed before it is read
 
 # Printed numbers beside ours (deciding nothing)
 DCFM_ROWS = {"source": "Morshed and Boddeti, ICML 2026, arXiv 2606.10153, Table 1, p. 7: FID on seen (FIDo) and unseen (FID*) "
@@ -1163,27 +1167,39 @@ def cmd_checks(args):
 
 
 def inception():
-    """torch-fidelity 0.3.0's FID network from its own files (its package __init__ is not run), on INCEPTION_WEIGHTS."""
-    if not INCEPTION_WEIGHTS.exists():
-        raise SystemExit(f"no Inception weights at {INCEPTION_WEIGHTS} (download {INCEPTION_URL}); read --skip-fid reads the rest")
-    head = INCEPTION_WEIGHTS.read_bytes()
-    if not hashlib.sha256(head).hexdigest().startswith("6726825d"):
-        raise SystemExit("the Inception weights' sha256 does not start with 6726825d")
-    if "torch_fidelity" not in sys.modules:
-        pkg = types.ModuleType("torch_fidelity")
-        pkg.__path__ = [str(FIDELITY_PKG)]
-        sys.modules["torch_fidelity"] = pkg
-    from torch_fidelity.feature_extractor_inceptionv3 import FeatureExtractorInceptionV3
-    return FeatureExtractorInceptionV3("inception-v3-compat", ["2048"], feature_extractor_weights_path=str(INCEPTION_WEIGHTS)).to(DEV).eval()
+    """D46's FID network (paper1_d46.fid_inception: pytorch-fid's Inception, strict load of FID_WEIGHTS)."""
+    if d46.FID_WEIGHTS != FID_WEIGHTS or FID_WEIGHTS.stat().st_size != FID_WEIGHTS_BYTES:
+        raise SystemExit(f"{FID_WEIGHTS} is not the {FID_WEIGHTS_BYTES}-byte file D46 loads")
+    return d46.fid_inception()
 
 
-@torch.no_grad()
 def features(net, x):
-    out = []
-    for i in range(0, len(x), 250):
-        b = torch.from_numpy(np.ascontiguousarray(x[i:i + 250])).permute(0, 3, 1, 2).to(DEV)
-        out.append(net(b)[0].double().cpu())
-    return torch.cat(out).numpy()
+    """(n, 28, 28, 3) uint8 to (n, 2048) float64 features (paper1_d46.fid_features: bilinear to 299, then the network)."""
+    f = d46.fid_features(net, np.ascontiguousarray(x))
+    if f.ndim != 2 or f.shape[1] != 2048:
+        raise SystemExit(f"FID features have shape {f.shape}, not (n, 2048)")
+    return f
+
+
+def cmd_fid_check(args):
+    folder = new_folder(args.run)
+    if (folder / "fid-check.json").exists():
+        print(json.dumps({"already_written": str(folder / "fid-check.json")}), flush=True)
+        return
+    d = load_data()
+    net = inception()
+    out = {"weights": str(FID_WEIGHTS), "weights_bytes": FID_WEIGHTS.stat().st_size, "loader": "paper1_d46.fid_inception (strict)",
+           "floor_max": FID_FLOOR_MAX}
+    for name, key in (("unseen", "test_unseen_x"), ("seen", "test_seen_x")):
+        fa, fb = features(net, d[key][d["fid_half_a"]]), features(net, d[key][d["fid_half_b"]])
+        v = fid(fa, fb)
+        out[name] = {"pictures": [int(len(fa)), int(len(fb))], "feature_dim": int(fa.shape[1]), "fid_half_a_against_half_b": round(v, 4),
+                     "finite": bool(np.isfinite(v)), "at_most_floor_max": bool(np.isfinite(v) and v <= FID_FLOOR_MAX)}
+    out["passes"] = out["unseen"]["at_most_floor_max"] and out["seen"]["at_most_floor_max"]
+    write_json(folder / "fid-check.json", out)
+    print(json.dumps(out), flush=True)
+    if not out["passes"]:
+        raise SystemExit("fid-check failed: the real halves' FID is not finite and small")
 
 
 def fid(fa, fb):
@@ -1285,6 +1301,10 @@ def cmd_read(args):
     if "joint-lowest-val" in systems:
         res["comparison"]["correction_minus_joint_lowest_validation_snapshot"] = paired("corr", "joint-lowest-val")
     if not args.skip_fid:
+        fc = json.loads((ROOT / DATA_RUN / "fid-check" / "fid-check.json").read_text())
+        if not fc["passes"]:
+            raise SystemExit("fid-check has not passed")
+        res["fid_check"] = fc
         net = inception()
         fu_a, fu_b = features(net, d["test_unseen_x"][d["fid_half_a"]]), features(net, d["test_unseen_x"][d["fid_half_b"]])
         fs_a, fs_b = features(net, d["test_seen_x"][d["fid_half_a"]]), features(net, d["test_seen_x"][d["fid_half_b"]])
@@ -1293,7 +1313,7 @@ def cmd_read(args):
             for setname, ref in (("unseen", fu_a), ("seen", fs_a)):
                 x = np.load(f / f"{setname}.npz")["pictures"]
                 res["systems"][sysname][setname]["fid"] = round(fid(features(net, x), ref), 3)
-        res["fid_rule"] = ("torch-fidelity 0.3.0 Inception-v3 2048 features (bilinear resize to 299 inside the network), 5,000 generated "
+        res["fid_rule"] = ("pytorch-fid's Inception-v3 2048 features through paper1_d46's loader (bilinear to 299), 5,000 generated "
                            "against half A (5,000) of the real reference; floor: half A against half B")
     cj = res["comparison"]["correction_minus_joint"]
     ru = {s: res["systems"][s]["unseen"] for s in systems}
@@ -1341,7 +1361,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="stage", required=True)
     p = sub.add_parser("splits")
     p.add_argument("--write", action="store_true")
-    for name in ("data", "scorer", "checks", "joint-validate", "identity"):
+    for name in ("data", "scorer", "checks", "joint-validate", "identity", "fid-check"):
         sub.add_parser(name).add_argument("--run", required=True)
     p = sub.add_parser("edm2-train")
     p.add_argument("--run", required=True)
@@ -1377,7 +1397,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     {"splits": cmd_splits, "data": cmd_data, "scorer": cmd_scorer, "checks": cmd_checks, "edm2-train": cmd_edm2_train,
      "wait": cmd_wait, "corr-train": cmd_corr_train, "joint-validate": cmd_joint_validate, "identity": cmd_identity,
-     "sample": cmd_sample, "read": cmd_read}[args.stage](args)
+     "sample": cmd_sample, "fid-check": cmd_fid_check, "read": cmd_read}[args.stage](args)
 
 
 if __name__ == "__main__":
