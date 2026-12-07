@@ -1446,6 +1446,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-07 05:45 UTC (cluster clock), Paper 1, **D5's 100-scene support carries a caveat found by the design session (commit 14fdf3e3): the 100-scene joint model was kept at its first snapshot (64 kimg of 1,984), because that snapshot had the lowest validation loss under the registered keep rule.** So the rival at 100 scenes is barely trained (KID 3,564), and the lead there partly measures how the keep rule treats a model that overfits its validation loss from the first snapshot. The verdict stands as registered; the caveat is recorded beside it. D5b (score every joint snapshot from 64 to 1,984 kimg on the 626, no training, about 3 GPU-hours) is registered and waits for the owner's approval.
 
+2026-12-07 06:36 UTC (cluster clock), Paper 1, **the owner gave their direct yes in the supervisor session to D5b (score the joint models' snapshots from 64 to 1,984 kimg on the 626, no training). Started.** Bars as registered (review-experiment-designs.md, D5b): the 100-scene result holds if the correction's M of 0.244 exceeds the best joint snapshot's by at least 0.05 with paired p below 0.05.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
