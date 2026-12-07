@@ -2897,10 +2897,11 @@
       "needs": [
         "QI50"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-07T04:33:36+00:00"
+      "updated": "2026-12-07T04:59:15+00:00",
+      "note": "inconclusive as written: probe 0.46 below controls 0.57/0.56"
     },
     {
       "id": "QI53",
