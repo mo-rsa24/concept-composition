@@ -37,7 +37,7 @@ PART=${PART:-10}
 mkdir -p $P/launch $P/logs
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a $OUTF; }
 COMMIT=$(git -C "$WT" rev-parse --short HEAD)
-[ "${1:-}" = bc-rest ] || [ "$(squeue -u "$USER" -h -o "%j" | grep -c '^paper1-d44' || true)" -eq 0 ] \
+[ "${1:-}" = bc-rest ] || [ "${1:-}" = bc-fix ] || [ "$(squeue -u "$USER" -h -o "%j" | grep -c '^paper1-d44' || true)" -eq 0 ] \
   || { echo "ABORT: D44 jobs are already queued"; exit 3; }
 sub() { local name=$1 time=$2 dep=$3; shift 3; sbatch $BATCH --time=$time --job-name=$name ${dep:+--dependency=afterok:$dep} $G $name "$@"; }
 
@@ -62,6 +62,28 @@ rest() {  # rest J1 J2 J3 J4: the jobs after J4
 }
 
 case "${1:-}" in
+bc-fix)
+  # after identity (b) failed: D44c continues (J1 and J4 already ran or run), and D44b's guides are finished and compared and the
+  # diagnostic run; D44b's sampling is not submitted until identity (b) is settled
+  shift
+  [ $# -eq 1 ] || { echo "usage: launch_d44bc.sh bc-fix J4"; exit 2; }
+  J4=$1 C="--split d44c" T=paper1-d44c-train S=paper1-d44c-samples
+  mkdir -p $P/paper1-d44b-diagnostic
+  J5=$(sub paper1-d44c-colour-uncond 12:00:00 "" $A $C edm2-train --run $T/colour --model colour --part-hours $PART \
+       + $A $C edm2-train --run $T/uncond --model uncond --part-hours $PART)
+  log "D44c colour expert, unconditioned model from $COMMIT in $WT: $J5"
+  G=$(sub paper1-d44b-guides 03:00:00 "" $B guide-train --run paper1-d44b-guides/digit --model digit \
+      + $B guide-train --run paper1-d44b-guides/colour --model colour + $B guide-train --run paper1-d44b-guides/uncond --model uncond \
+      + $B guide-train --run paper1-d44b-guides/joint --model joint + $B guide-diagnostic --run paper1-d44b-diagnostic)
+  log "D44b guides finished and compared, the identity (b) diagnostic, from $COMMIT in $WT: $G"
+  J8=$(sub paper1-d44c-corr 14:00:00 $J4:$J5 $A $C wait --run $T/corr --models digit,colour,uncond --hours 1 \
+       + $A $C corr-train --run $T/corr --resume --part-hours $PART + $A $C identity --run $S/identity \
+       + $A $C sample --run $S/plain --system plain --set unseen + $A $C sample --run $S/plain --system plain --set seen \
+       + $A $C sample --run $S/corr --system corr --set unseen + $A $C sample --run $S/corr --system corr --set seen)
+  log "D44c correction, identity, plain sum's and correction's pictures (after $J4, $J5) from $COMMIT in $WT: $J8"
+  J9=$(sub paper1-d44c-read 02:00:00 $J8 $A $C read --run paper1-d44c-read)
+  log "D44c read (after $J8) from $COMMIT in $WT: $J9"
+  ;;
 bc-rest)
   shift
   [ $# -eq 4 ] || { echo "usage: launch_d44bc.sh bc-rest J1 J2 J3 J4"; exit 2; }

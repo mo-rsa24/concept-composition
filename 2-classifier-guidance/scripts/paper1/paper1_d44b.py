@@ -138,15 +138,56 @@ def cmd_guide_train(args):
     if not theirs.exists():
         rec.update(possible=False, passes=None, note="D44's training-state at 250,880 images does not exist; the check is not possible")
     else:
+        ps.use_edm2(d44.EDM2_DIR)                            # EDM2's training-state pickles name its dnnlib and torch_utils
         a = torch.load(mine, map_location="cpu", weights_only=False)["net"]
         b = torch.load(theirs, map_location="cpu", weights_only=False)["net"]
         keys = [k for k in a if torch.is_tensor(a[k])]
         rel, worst = relative_and_max([a[k] for k in keys], [b[k] for k in keys])
         rec.update(possible=True, tensors=len(keys), relative_l2=rel, max_abs_difference=worst, passes=rel <= GUIDE_TOL)
     write_json(folder / "guide-identity.json", rec)
-    print(json.dumps(rec), flush=True)
-    if rec["passes"] is False:
-        raise SystemExit(f"identity (b) failed for {args.model}: relative L2 {rec['relative_l2']:.3g} over {GUIDE_TOL}")
+    print(json.dumps(rec), flush=True)                       # recorded, not stopping: identity and sample refuse unless all pass
+
+
+def cmd_guide_diagnostic(args):
+    """Why identity (b) fails, deciding nothing. (1) The two commands, D44's (snapshots at the quarters, a stop budget) and the
+    guide's (a snapshot at 250,880, EDM2's slice at 250,880), both deterministic, 4,096 images on the digit zip: network weights
+    equal or not. (2) D44's own command twice with EDM2's default non-deterministic kernels, 4,096 images: how far two runs of
+    one command drift apart in 16 updates."""
+    folder = d44.new_folder(args.run)
+    if (folder / "guide-diagnostic.json").exists():
+        raise SystemExit("guide-diagnostic.json exists")
+    ps.use_edm2(d44.EDM2_DIR)
+    data = ROOT / d44.DATA_RUN / "digit.zip"
+    base = dict(os.environ, M7_NIMG=str(d44.NIMG))
+    runs = {"d44-command-deterministic": (d44.D30_TRAIN_SCRIPT, dict(base, D30_MODE="d5", D30_DETERMINISTIC="1",
+                                                                     M10_SNAPSHOT_AT=",".join(map(str, d44.QUARTERS)),
+                                                                     M10_STOP_AFTER_SECONDS=str(22 * 3600))),
+            "guide-command-deterministic": (d44.D30_TRAIN_SCRIPT, dict(base, D30_MODE="d5", D30_DETERMINISTIC="1",
+                                                                       M10_SNAPSHOT_AT=str(GUIDE_NIMG), D30_SLICE_NIMG=str(GUIDE_NIMG))),
+            "d44-command-default-1": (d44.RAMP_SCRIPT, dict(base, M10_SNAPSHOT_AT=",".join(map(str, d44.QUARTERS)),
+                                                            M10_STOP_AFTER_SECONDS=str(22 * 3600))),
+            "d44-command-default-2": (d44.RAMP_SCRIPT, dict(base, M10_SNAPSHOT_AT=",".join(map(str, d44.QUARTERS)),
+                                                            M10_STOP_AFTER_SECONDS=str(22 * 3600)))}
+    nets = {}
+    for name, (script, env) in runs.items():
+        cmd = d44.edm2_command(folder / name, data, "digit", duration=4096, status=1024, snapshot=4096, checkpoint=4096, script=script)
+        with open(folder / f"{name}.log", "a") as log:
+            rc = subprocess.run(cmd, cwd=str(d44.EDM2_DIR), env=env, stdout=log, stderr=subprocess.STDOUT).returncode
+        if rc != 0:
+            raise SystemExit(f"{name} exited {rc}")
+        st = torch.load(folder / name / "training-state-0000004.pt", map_location="cpu", weights_only=False)["net"]
+        nets[name] = [st[k] for k in st if torch.is_tensor(st[k])]
+    rel1, max1 = relative_and_max(nets["d44-command-deterministic"], nets["guide-command-deterministic"])
+    rel2, max2 = relative_and_max(nets["d44-command-default-1"], nets["d44-command-default-2"])
+    out = {"deciding": "nothing", "images": 4096, "updates": 16,
+           "two_commands_deterministic": {"relative_l2": rel1, "max_abs_difference": max1},
+           "one_command_twice_default_kernels": {"relative_l2": rel2, "max_abs_difference": max2}}
+    for m in ("digit", "colour", "uncond", "joint"):
+        f = ROOT / f"{prefix()}-guides" / m / "guide-identity.json"
+        if f.exists():
+            out[f"identity_b_{m}"] = json.loads(f.read_text())
+    write_json(folder / "guide-diagnostic.json", out)
+    print(json.dumps(out), flush=True)
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -323,6 +364,9 @@ def cmd_identity(args):
     if out.exists() and json.loads(out.read_text())["identity_passes"]:
         print(json.dumps({"already_passed": str(out)}), flush=True)
         return
+    for m in ("digit", "colour", "uncond", "joint"):
+        if json.loads((ROOT / f"{prefix()}-guides" / m / "guide-identity.json").read_text())["passes"] is False:
+            raise SystemExit(f"identity (b) failed for {m}")
     seeds = json.loads(d44.SPLITS_JSON.read_text())["seeds"]["unseen"]
     combos = [(d, c) for d, c, _ in json.loads(d44.SPLITS_JSON.read_text())["identity_seeds"]]
     rows, ok = [], True
@@ -351,6 +395,9 @@ def cmd_sample(args):
     if (folder / f"{args.set}-picked.npz").exists():
         print(json.dumps({"already_sampled": str(folder)}), flush=True)
         return
+    for m in ("digit", "colour", "uncond", "joint"):         # identity (b): every guide passed, or D44's file did not exist
+        if json.loads((ROOT / f"{prefix()}-guides" / m / "guide-identity.json").read_text())["passes"] is False:
+            raise SystemExit(f"identity (b) failed for {m}")
     if not json.loads((ROOT / f"{prefix()}-samples" / "identity" / "identity.json").read_text())["identity_passes"]:
         raise SystemExit("identity (a) has not passed")
     for m in ("digit", "colour", "uncond", "joint"):
@@ -518,7 +565,7 @@ def main(argv=None):
     p = sub.add_parser("guide-train")
     p.add_argument("--run", required=True)
     p.add_argument("--model", choices=d44.MODELS, required=True)
-    for name in ("pick-train", "identity", "read"):
+    for name in ("pick-train", "identity", "read", "guide-diagnostic"):
         sub.add_parser(name).add_argument("--run", required=True)
     p = sub.add_parser("sample")
     p.add_argument("--run", required=True)
@@ -526,7 +573,7 @@ def main(argv=None):
     p.add_argument("--set", choices=("unseen", "seen"), required=True)
     args = ap.parse_args(argv)
     d44.use_split(args.split)
-    {"guide-train": cmd_guide_train, "pick-train": cmd_pick_train, "identity": cmd_identity, "sample": cmd_sample,
+    {"guide-train": cmd_guide_train, "guide-diagnostic": cmd_guide_diagnostic, "pick-train": cmd_pick_train, "identity": cmd_identity, "sample": cmd_sample,
      "read": cmd_read}[args.stage](args)
 
 
