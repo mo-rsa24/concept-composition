@@ -1468,6 +1468,8 @@ Checks for all three: the change switched off (no undo trigger possible for P1-c
 
 2026-12-07 10:31 UTC (cluster clock), Paper 1, **CLEVR runs advanced: D14's four trainings finished (the last, the 500-scene fine-tune, at 10:17 UTC) and its sampling is submitted (101649 to 101663, each count's chain opening with D13's identity); D30's three fine-tunes finished (08:53 to 09:44 UTC) and the fourth (500 scenes on D5's base, 100991) runs to about 15:00 UTC; D31's joint base finished (08:50 UTC) and its layout fine-tune runs (101095), its correction still in its first part (101088).** D14's pick, copying and quality run on a watcher after its sampling. A builder prepares D30's sampling, pick, copying, quality and reader, and one blind sheet of each D14 set against its D30 rival.
 
+2026-12-07 12:21 UTC (cluster clock), Paper 1, **the owner chose to wait for D14 against D30, D31 and D44 to D44c before any new outside design round; a focused brief is prepared and held, to be sent only if those go against the correction** (`artifacts/notes/paper-1-investigation/outside-brief-beating-the-joint-model.md`: the setup, eight measured findings with their runs, the pending results to fill in, and limits). The owner accepts that the correction does not beat a joint model on combinations it trained on at full data.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
