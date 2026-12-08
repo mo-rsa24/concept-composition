@@ -1503,6 +1503,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-08 01:15 UTC (cluster clock), Paper 1, **the owner gave their direct yes in the supervisor session to D48 (the Langevin corrector on Coloured MNIST, D44's networks, sampling only; commits 27cf0fe6, 3eb04a5c), and only on Coloured MNIST: no corrector run on CLEVR's current recipe.** Bars and prediction as registered (the correction at each corrector step count against none, on unseen pairs with both attributes right; pass at a gain of at least 0.05 with FID at most 8.27 and seen pairs down at most 0.05; prediction null at 0.6). About 24 GPU-hours. Builder started.
 
+2026-12-08 01:20 UTC (cluster clock), Paper 1, **D48 trimmed by the owner before any picture: only the correction and the plain sum at 20 corrector steps (the plain sum as the control), about 8 GPU-hours instead of 24.** The owner's reasoning, recorded: the corrector only removes the sampler as a confound in sampling a product; where the product lacks the joint picture it cannot help, which is why the correction is learned. On the squares toy that held for the plain sum (0 with and without the corrector) while the corrector lifted the corrected product (0.895 to 0.996); D48 asks which applies to the correction's digit errors on Coloured MNIST. Bar unchanged (the correction at 20 steps against none).
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
