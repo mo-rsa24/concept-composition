@@ -539,3 +539,52 @@ def test_region_without_save_states_writes_the_same_files_as_before(tmp_path, mo
     assert "states" not in off and set(on) - set(off) == {"states"}
     assert set(off) == {"stage", "identity", "overlap", "counts", "pictures", "seconds", "seconds_per_picture", "device"}
     assert ps.build_parser().parse_args(["region", "--run", "r", "--mean-empty", "m", "--identity", "--seeds", "1"]).save_states is False
+
+
+# push_corrector's noise takes x's own shape (D48, Coloured MNIST at 32 by 32). At 64 by 64 it must draw exactly what the hard-coded
+# (steps, 3, 64, 64) version drew, so CLEVR's corrector runs are unchanged.
+
+def _push_corrector_64(denoise, seeds, steps, size=ps.CORRECTOR_SIZE):
+    """push_corrector as it stood before D48, copied verbatim, with the noise hard-coded at (steps, 3, 64, 64)."""
+    gens = [torch.Generator().manual_seed(ps.CORRECTOR_SEED_OFFSET + int(s)) for s in seeds]
+    level = [0]
+
+    def correct(x, sigma):
+        i = level[0]
+        level[0] += 1
+        noise = torch.stack([torch.randn(steps, 3, 64, 64, generator=g) for g in gens]).to(x.device)
+        eta = size * sigma ** 2
+        for j in range(steps):
+            score = (denoise(x, sigma, i, True) - x) / sigma ** 2
+            x = x + eta * score + (2 * eta).sqrt() * noise[:, j]
+        return x
+    return correct
+
+
+def _stand_in_denoiser(x, sigma, step, second=False):
+    """A per-picture deterministic denoiser that depends on x, sigma and the step, as a network would."""
+    return torch.tanh(x * 0.25 / (sigma ** 2 + 0.25)) + 0.01 * step
+
+
+def _corrected(hook_fn, seeds, side, steps=3):
+    x0 = torch.stack([torch.randn(3, side, side, generator=torch.Generator().manual_seed(s)) for s in seeds]) * 80
+    sig = ps.sigmas("cpu")
+    return ps.heun(_stand_in_denoiser, x0, sig, after_step=hook_fn(_stand_in_denoiser, seeds, steps))
+
+
+def test_push_corrector_at_64_by_64_is_identical_to_the_hard_coded_version():
+    seeds = [440200, 440201, 7]
+    new = _corrected(ps.push_corrector, seeds, 64)
+    old = _corrected(_push_corrector_64, seeds, 64)
+    assert torch.equal(new, old)
+
+
+def test_push_corrector_at_32_by_32_draws_noise_of_that_shape_and_ignores_batching():
+    seeds = [440200, 440201, 7]
+    together = _corrected(ps.push_corrector, seeds, 32)
+    assert together.shape == (3, 3, 32, 32) and torch.isfinite(together).all()
+    alone = torch.cat([_corrected(ps.push_corrector, [s], 32) for s in seeds])
+    assert torch.equal(together, alone)
+    # the hard-coded version cannot add its 64 by 64 noise to a 32 by 32 picture
+    with pytest.raises(RuntimeError):
+        _corrected(_push_corrector_64, seeds, 32)

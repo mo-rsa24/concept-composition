@@ -851,14 +851,15 @@ def push_corrector(denoise, seeds, steps, size=CORRECTOR_SIZE):
     with D' the same pushed denoiser the Heun steps use. Each call is made as step i's second evaluation (step=i, second=True), the
     evaluation that sits at the same sigma, so the push acts on a corrector call exactly when it acts on the Heun evaluation at that
     sigma (with --window 0-31, on every corrector call). Each seed's z comes from its own CPU generator seeded 200,000 + seed, drawing
-    (steps, 3, 64, 64) per noise level, so a seed's picture does not depend on how seeds are batched."""
+    (steps, *x.shape[1:]) per noise level (3, 64, 64 on CLEVR; 3, 32, 32 on D48's Coloured MNIST), so a seed's picture does not depend
+    on how seeds are batched."""
     gens = [torch.Generator().manual_seed(CORRECTOR_SEED_OFFSET + int(s)) for s in seeds]
     level = [0]                                              # heun calls the hook once per step, in order, from step 0
 
     def correct(x, sigma):
         i = level[0]
         level[0] += 1
-        noise = torch.stack([torch.randn(steps, 3, 64, 64, generator=g) for g in gens]).to(x.device)
+        noise = torch.stack([torch.randn(steps, *x.shape[1:], generator=g) for g in gens]).to(x.device)
         eta = size * sigma ** 2
         for j in range(steps):
             score = (denoise(x, sigma, i, True) - x) / sigma ** 2
