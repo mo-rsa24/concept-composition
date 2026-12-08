@@ -53,7 +53,7 @@ were running or queued. To pick up again:
 
 ## Paused until Friday
 
-The owner paused Paper 1's sessions until Friday 00:00 UTC to manage usage. Everything below runs unattended. On Friday: launch the blind rounds for D30c (sheet `paper1-d30c-blind-626`, 39 lists) and D31 (sheet `paper1-d31-blind-256`, built by a supervisor chain after job 101092), read D44b, D44c, D46 and D48 from their read folders against their bars, and take up D49 (inclusive-caption LoRA experts).
+The owner paused Paper 1's sessions until Friday 00:00 UTC to manage usage. Everything below runs unattended. On Friday: launch the blind rounds for D30c (sheet `paper1-d30c-blind-626`, 39 lists) and D31 (sheet `paper1-d31-blind-256`, built by a supervisor chain after job 101092), read D44b, D44c, D46 and D48 from their read folders against their bars, take up D49 (inclusive-caption LoRA experts), and work through the owner's options list in [the Friday options](friday-options.md), each given its design section before any picture. D8 is judged first: its arm 6 (a corrector in place of the second application) read KID x1000 401 against 647, with brightness matching real renders, at a cost in contact of 346 to 313 of 384 (design session's reading of `paper1-d8-samplers`), so it is the main lead on the lost shine.
 
 ## Running now (6 December 2026, about 15:00 UTC)
 
