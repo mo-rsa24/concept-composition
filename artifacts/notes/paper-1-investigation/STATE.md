@@ -51,6 +51,10 @@ were running or queued. To pick up again:
    have no `calls-list-NN.csv` yet, then run the reader.
 5. **Excluded nodes** for every new job: mscluster135, 171, 121, 141, 129, 123, 128, 137, 139, 142.
 
+## Paused until Friday
+
+The owner paused Paper 1's sessions until Friday 00:00 UTC to manage usage. Everything below runs unattended. On Friday: launch the blind rounds for D30c (sheet `paper1-d30c-blind-626`, 39 lists) and D31 (sheet `paper1-d31-blind-256`, built by a supervisor chain after job 101092), read D44b, D44c, D46 and D48 from their read folders against their bars, and take up D49 (inclusive-caption LoRA experts).
+
 ## Running now (6 December 2026, about 15:00 UTC)
 
 Launch logs are in `/datasets/mmolefe/poe_repair_min/paper1/launch/`, job logs in `.../paper1/logs/`, worktrees under
