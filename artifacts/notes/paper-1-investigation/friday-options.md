@@ -1,0 +1,185 @@
+# Paper 1: what to try from Friday to push the results further
+
+The owner's list for Friday 11 December 2026, when Paper 1's sessions resume. Every option the design session found on
+8 December is here, ordered by group, cheapest first inside each group. Nothing on this page is registered: each option
+gets its question, comparison, bars and prediction written in [the design file](review-experiment-designs.md) before any
+of its pictures exist, as every Paper 1 experiment does.
+
+The owner's aims for this round, in their words: more successes, less joint data, an explanation for the lost shine and
+specular highlights, better Coloured MNIST, and dropping expensive parts of the method (the layout, three of the four
+tries).
+
+## Words this uses
+
+- **A try:** one full run of the sampler from one starting noise. The best recipe draws four tries per case.
+- **The pick:** keeps the first try the learned counter accepts (counts right and red touching blue), else the first try
+  with counts right.
+- **The pixel rule:** the automatic contact read the pick uses: some red pixel within 1 pixel of some blue pixel.
+- **A screen:** a quick comparison on the 384 tuning cases before anything is run on the 626 evaluation cases.
+- **The best recipe:** D15 (counts right 614, contact 621 of 626 by blind reviewers), with the layout drawn by a rule, a
+  repair at step 14, removal of extra objects at step 18, guidance from weaker copies of the experts on steps 23 to 31,
+  and four tries.
+- **Network calls per try:** how many times any network runs to draw one try. Ours: 424 (358 for the three experts and the
+  correction, 66 for the guidance copies). The joint model: 132.
+
+## Table of contents
+
+- [What the 8 December reading found](#what-the-8-december-reading-found)
+- [A: reads that draw no new pictures](#a-reads-that-draw-no-new-pictures)
+- [B: more successes per try](#b-more-successes-per-try)
+- [C: other samplers](#c-other-samplers)
+- [D: a cheaper method](#d-a-cheaper-method)
+- [E: less joint data](#e-less-joint-data)
+- [F: the lost shine](#f-the-lost-shine)
+- [G: Coloured MNIST](#g-coloured-mnist)
+- [H: kept for Papers 2 and 3](#h-kept-for-papers-2-and-3)
+- [Suggested order for Friday](#suggested-order-for-friday)
+- [Where everything is](#where-everything-is)
+
+## What the 8 December reading found
+
+Ten papers were read in full against a 47-page ChatGPT discussion of them. Five readers took two papers each; their
+claims checks are summarised below. **On Friday the design session reads LOGSI, the temperature paper and GAF itself**,
+because the readers' page citations were not spot-checked.
+
+| Paper | What it does for us |
+|---|---|
+| Logical Guidance of Stochastic Interpolants (LOGSI, 2610.38648) | On our kind of sampler its "drift interaction" is zero and its method is a sampler step followed by Langevin settling steps, which D8 and D48 already test. Its four-case algebra gives an exact meaning for our correction (option E1). Its settling step is 3 to 8 times larger than D48's |
+| Temperature sampling (2607.10853) | On our sampler, tempering every step is exactly scaling the starting noise by one number (option B6). Tempering only steps 0 to 10 does nothing |
+| Function Projection (2605.06272) | Needs examples of the new target, so cannot be zero-shot; smallest test 30 examples; its one flexible variant copies its examples (option E3) |
+| TAG (2510.04533) | At our highest noise it only scales the guess (a contrast push); a version centred on the empty-scene guess is an early guidance weight (option B7) |
+| Posterior-mean cap (2609.24287) | Limits the clean-image guess from growing brighter; our pictures fail the other way (option A5 checks whether it would ever act) |
+| C2FG (2603.08155) | Its rising guidance ramp matches a schedule that already failed our screens; its EDM2 gain is within noise. Not pursued |
+| DivIn (2606.02453) | Its signal is flat at our starting noise and pushes toward weaker objects. Its offshoot, stopping failing tries early, saves nothing here (see A1) |
+| Generative Anchored Fields (GAF, 2511.22693) | Its refinement loop needs only our denoiser and uses 8 to 16 network evaluations per try instead of 63 (option C3) |
+| Linear-DPO (2605.21123) | Made its own model worse on low-quality preference pairs; small gains. Paper 2 only (option H1) |
+| Where generative difficulty resides (2608.00626) | No direct support for changing what the correction predicts; its DINOv2 model fuses two animals into one body, our chimera failure |
+
+**What our own tries showed** (all 2,504 tries of the best recipe, read by the counter and the pixel rule, not by blind
+reviewers; [the sheet](/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/figures/near-misses-and-removals.png),
+[the single-try chart](/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/figures/single-try-against-tries.png)):
+
+| Finding | Number |
+|---|---|
+| A single try passes 61 percent of the time | 1,525 of 2,504; four tries lift cases with counts and contact both right from 382 to 613 of 626 |
+| Tries pass or fail independently | cases with 0 to 4 passing tries: 13, 96, 211, 217, 89, against 14.6, 91.1, 213.0, 221.2, 86.1 if every try had the same 61 percent chance |
+| Contact is what a single try loses most | 840 tries miss contact, 312 miss counts; with one object of each colour counts are right in 534 of 536 tries, contact in 382 |
+| Most missed contacts are near misses | 486 of the 840 leave a red-to-blue gap of 3 pixels or less; several look touching to the eye |
+| The layout's planned gap does not matter, drawn size does | contact 0.69, 0.74, 0.71 across the planned-spacing bands (one object of each colour); 0.36 when the drawn objects fall 2 to 3 pixels short of the spacing, about 0.76 when they cover it |
+| The step-18 removal breaks contact | in 192 of 723 removal tries the edit itself destroyed a contact the preview had; in 117 of them an object touching nothing could have been removed instead |
+| Crowded layouts cause count errors | with two or three of each colour, counts right in 0.78 of tries when two centres sit under 5 pixels apart, 0.97 beyond 14 pixels; the rule allows 3.7 pixels, less than one object's radius (about 4.3) |
+| Stopping at the first accepted try gives the same pictures for less | 1,009 tries instead of 2,504 (1.6 per case), about 680 network calls per picture instead of about 1,700; the joint model stops at about 1.5 tries too, so the ratio between the two stays about 3.4 |
+
+**What D8 already showed about samplers** (384 tuning cases, finished 5 December, listed in STATE as not yet judged):
+fresh noise in the late steps and restarts did not lower KID (0.96 to 1.08 of the reference) and fresh noise lost counts.
+Two Langevin corrector steps per noise level on steps 0 to 15, in place of the second application of the correction,
+lowered KID×1000 from 647 to 401 and brought object brightness to the real renders' level (red 0.443 against real 0.435),
+but lost contact (313 against 346 of 384 by the pixel rule).
+
+## A: reads that draw no new pictures
+
+| # | Option | Why | Cost |
+|---|---|---|---|
+| A1 | **Stop at the first accepted try.** Write it into the method and the compute comparison | same pictures, 60 percent fewer calls (above) | none |
+| A2 | **Read D8 against its registered bar.** Arm 6 passed its quality bar; decide what that means for the shine (F) | it is the only measured lever on the lost shine so far | none |
+| A3 | **Check the pixel rule against reviewers.** One blind round on about 120 near-miss tries (gaps of 1, 2, 3 and 4 pixels) | if reviewers call 2 to 3 pixel gaps touching, the pick throws away good tries and loosening it raises successes with no sampler change; if not, near misses are a real target (B4) | one reviewer round |
+| A4 | **A cost and value table for every part of the recipe** from runs already made: what each of the layout, the second correction application, the step-14 repair, the step-18 removal, the guidance copies and the extra tries costs in calls and buys in counts and contact | shows what to drop first (D) | none, if earlier ablations cover each part; otherwise noted as a gap |
+| A5 | **Log, on one small run, the size of each term per step**: the correction, the second application, the guidance term, and how often a posterior-mean cap would act | turns our hand-made step windows into a measured profile; drops the cap if it would never act | under 1 GPU-hour |
+
+## B: more successes per try
+
+All are screened on the 384 tuning cases, first try only, against the best recipe, then the winners together. Anything
+that changes the shared layout or pick is applied to the joint rival too in any comparison with it.
+
+| # | Option | Why | Cost |
+|---|---|---|---|
+| B1 | **The removal spares objects that touch the other colour** when another object of the same colour can go | 117 tries lost contact to the removal with an alternative available; about +3 points per try (an estimate from the logs, not a measurement) | a rule change in the step-18 planner, no extra calls |
+| B2 | **Wider spacing between the layout's other centres**, about one object's diameter instead of 3.7 pixels | count errors and removals fall steeply with spacing; about +5 to 8 points per try with two or three of each colour (estimate). Uses no joint data. Cost to report: fewer overlapping objects in the layouts | a constant in the layout rule |
+| B3 | **Plan the touching pair slightly closer**, 0.85 to 0.95 of the summed median radii instead of 1.0 to 1.15 | drawn objects come out smaller than the median often enough to open a gap; about +3 to 5 points of contact (estimate) | a constant in the layout rule |
+| B4 | **Close near-miss gaps on purpose.** At the step-18 preview, if the touching pair is 1 to 4 pixels apart, shift one object toward the other in the clean guess and keep the noise, as the existing repair edits do; optionally a few settling steps after (C4) | 486 of 840 contact misses are near misses; the largest possible gain on this list | about a day of code, then a 2 GPU-hour screen. Decide after A3 |
+| B5 | **Settling steps after the repair and removal edits only** (LOGSI's step, not at every step) | the edits leave grey holes and broken seams (bottom rows of the sheet); D8's corrector improved the look | a few extra evaluations at two steps |
+| B6 | **Scale the starting noise** by 0.95, 1.0, 1.05, 1.10 (the temperature paper's method on our sampler) | tries are independent, so a better single draw pays directly; below 1 sharpens, above 1 diversifies | one number; a short screen |
+| B7 | **TAG centred on the empty-scene guess**, on steps 9 to 18, at 1.05 to 1.3 | no extra calls; low expectation, more likely to move appearance than contact | a short screen |
+
+## C: other samplers
+
+The owner asked whether samplers other than Heun would make a difference. What is known and what is open:
+
+| # | Sampler | What we know | What it could change |
+|---|---|---|---|
+| C1 | **Fresh noise late in the run (EDM's stochastic sampler) and restarts** | tested in D8: no quality gain, counts lost | not pursued |
+| C2 | **Langevin corrector steps in place of the second application** | D8 arm 6: KID 647 to 401, brightness matched real, contact 346 to 313 of 384 | combined with B1 to B4, it may keep the look and win back contact. The most promising sampler change for the shine |
+| C3 | **GAF's refinement loop** (keep one estimate of the clean picture, re-noise it with the same starting noise each step) at 8 and 16 steps | untested; on ImageNet 8 such steps scored FID about 16 against about 8 for Heun at 20 steps | per-try cost from 63 evaluations to 8 to 16 |
+| C4 | **A multistep solver that reuses past evaluations** (DPM-Solver++ 2M or UniPC, one evaluation per step) at 16 to 24 steps | untested here; EXP-B-06 (step counts) is registered and not run | per-try cost from 63 evaluations to about 16 to 24. The repairs at steps 14 and 18 must move to their noise levels (3.83 and 1.17), not their step numbers |
+| C5 | **The Langevin corrector on Coloured MNIST** (D48, running) | reads Friday against its bars; LOGSI's step size is 3 to 8 times larger than D48's | if it fails, the correction's errors are in its guess, not in the sampling |
+
+A faster solver cuts our cost and the joint model's in the same proportion, so it does not narrow the ratio between the
+two. The ratio comes from how many networks run per evaluation (up to 8 for us, 2 for the joint model); options D2 and D3
+are the ones that change it.
+
+## D: a cheaper method
+
+| # | Option | Why | Cost |
+|---|---|---|---|
+| D1 | **One or two tries instead of four**, once B1 to B4 lift a single try | if a single try reaches about 70 percent, about 1.4 tries per case and about 5 cases failing all four instead of 13 (estimate) | the screen of B plus one run at 1, 2 and 4 tries |
+| D2 | **Drop the guidance copies** (66 of 424 calls per try) if A4 shows they buy little | cuts per-try calls about 16 percent | one screen |
+| D3 | **Drop the second correction application** where C2's corrector replaces it | the second application is a full extra correction call on steps 0 to 15 | inside C2 |
+| D4 | **No layout.** Re-measure the layout's value (D13 measured it before the B fixes) on the improved recipe | the layout is the method's largest assumption; the rule draws it from single-colour scenes only, so it is cheap to compute but a reviewer will ask what the method does without it | one screen, no layout against layout |
+
+## E: less joint data
+
+| # | Option | Why | Cost |
+|---|---|---|---|
+| E1 | **A correction written as a classifier over the four kinds of scene** (both colours, red only, blue only, empty). The exact identity: the ideal correction is σ² times the gradient of the log odds ratio P(both)·P(empty) / (P(red only)·P(blue only)), each judged from the noisy picture | the classifier form can learn from all the single-colour scenes as three of its four classes, not only from the joint scenes; it is a gradient by construction | a new training; first a cheap check: does the current correction point the same way as the classifier's gradient, per noise level |
+| E2 | **Fine-tune the correction toward contact on single tries**: plain fine-tuning on counter-accepted tries, against a preference version (Linear-DPO) on pairs that branch late from the same starting noise | a single try passes 61 percent of the time, so there is room; plain fine-tuning is the strong baseline | small trainings |
+| E3 | **Few-shot fit for the held-out 3 red with 3 blue** (Function Projection's idea): per-noise-level weights on the correction and the two expert differences, fitted on 10 to 50 scenes of that combination, reported apart from the zero-shot result | asks how few examples of a new combination close the gap; never mixed with D31's zero-shot claim | minutes, after D31 reads |
+| E4 | **Inclusive expert fine-tuning** (D49, deferred to Friday) | the experts' count label acts on the whole scene (D42) | already designed |
+
+## F: the lost shine
+
+| # | Option | Why | Cost |
+|---|---|---|---|
+| F1 | **Find where the highlights go**: compare highlight pixels (near-white on objects) in the single-colour experts' own pictures, the plain sum, the plain sum with the correction, and the joint model, on matched seeds, and per step from the clean-image previews | separates "the experts lose them", "adding the experts averages them away" and "the correction removes them" | under 1 GPU-hour |
+| F2 | **The interpretation to test**: highlights are pixels where the two experts' contributions do not simply add (like seams and shadows), so the correction has to draw them, and a regression fitted on little data averages them out | the odds-ratio identity (E1) predicts the correction is largest where pixels do not add; F1 tests it | inside F1 |
+| F3 | **C2's corrector** as the measured lever: it already brought brightness to the real level | D8 arm 6 | inside C2 |
+
+## G: Coloured MNIST
+
+| # | Option | Why | Cost |
+|---|---|---|---|
+| G1 | **Read D48** against its bars (correction with 20 corrector steps against none, unseen pairs) | separates a wrong guess from too little sampling | none |
+| G2 | **Ask why the correction scores below the plain sum on seen pairs** (both right 0.743 against 0.808) | a correction that hurts where it was trained is fitting badly, not only failing to extrapolate; check training length, its size per noise level, and the seen-pair errors by digit | reads of existing runs |
+| G3 | **The classifier-form correction (E1) on Coloured MNIST**, where training is cheap | it can learn from the single-attribute data; the identity also explains why unseen pairs fail: their "both" term has no data behind it | a small training |
+| G4 | **Write down the identity's prediction for D31 before D31 reads**: the held-out combination's "both" term has no data, so the correction should struggle unless touching transfers from smaller counts | a prediction made before the result | a few lines |
+
+## H: kept for Papers 2 and 3
+
+| # | Option |
+|---|---|
+| H1 | Linear-DPO for the identity dial: first score the old adapter's preference margins on training and held-out pairs, which needs no training, to see whether the old failure was memorisation |
+| H2 | The posterior-mean cap on stacked SDXL dials at high strength, with the norm anchored on the base model's guess |
+| H3 | Function Projection with LoRA outputs as the basis and weights fitted by least squares from 30 to 128 examples |
+| H4 | For medical images: the odds-ratio form of co-occurring pathologies, with a healthy scan as the empty case |
+
+## Suggested order for Friday
+
+1. **Morning, no GPU:** read D48, D44b, D44c, D46 and D8 against their bars (A2, G1). The design session reads LOGSI,
+   the temperature paper and GAF in full itself. Write A1 and G4.
+2. **Register and launch the cheap screens together:** B1, B2, B3 and their combination, B6, and C2 combined with the
+   winners, on 384 cases, first try only. Register A3's reviewer round on near misses. Register A5 and F1 as one small
+   logged run.
+3. **Once A3 reads:** build B4 (close near misses) or loosen the pick.
+4. **Cost:** C3 and C4 screens, then D1 to D4 on the improved recipe.
+5. **Confirm** the winning recipe on the 626 evaluation cases with stop-at-first-accepted, a blind round, and the joint
+   rival given the same shared changes.
+6. **Training items** in parallel where GPUs are free: E1's cheap direction check, then E1 or E2, G3.
+
+## Where everything is
+
+| What | Where |
+|---|---|
+| The ten papers (PDF and text) and the ChatGPT discussion | `/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/papers/` |
+| The single-try analysis scripts and their data | `/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/analysis/`; run from a scratch folder in this order: `join.py`, `layout_check.py`, `gaps.py`, then `removal.py`, `removal2.py`, `sizes.py`, `sheet.py` (CPU, `co3` python) |
+| The three figures | `/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/figures/` |
+| D8's numbers | `/datasets/mmolefe/poe_repair_min/paper1/paper1-d8-samplers/screen/d8-screen.md` |
+| The best recipe's tries and pick | `/datasets/mmolefe/poe_repair_min/paper1/paper1-d15-tries-626/`, `/datasets/mmolefe/poe_repair_min/paper1/paper1-d15-pick/` |
