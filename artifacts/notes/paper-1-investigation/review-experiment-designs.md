@@ -3147,6 +3147,7 @@ to training (the correction's weakness on seen pairs first).
 
 **Cost.** D44 drew 10,000 pictures per system in 1,720 to 2,623 seconds per half on an RTX 3060 (63 evaluations per picture);
 each corrector step adds one evaluation at each of 31 landings, so K = 5 costs about 3.5 times D44 and K = 20 about 10.8
-times. Unseen arms about 16 GPU-hours, seen checks about 3: about 19 GPU-hours on an RTX 3060, less on a faster card,
+times. D44's unseen half took 1.46 hours for the three systems together, so the unseen arms take about 21 GPU-hours and the
+seen checks about 3: about 24 GPU-hours on an RTX 3060, less on a faster card,
 splittable across jobs by system and K. It does not touch D44b's running sampling (job 102154). Run kind: sampling-only
 check of a published sampler step on a benchmark it has not met. Needs the owner's yes.
