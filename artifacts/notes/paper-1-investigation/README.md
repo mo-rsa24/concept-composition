@@ -59,3 +59,5 @@ falsification.
 `sources/paper-1-deep-dive-verbatim.pdf` (49 pages), its text with page markers
 (`paper-1-deep-dive-verbatim.txt`) and every page rendered (`pages/page-NN.png`), for equations,
 tables and diagrams the text loses.
+
+- [Where the results stand, for an outside reviewer](paper-1-update-for-outside-review.md): the headline, what holds, what did not, the mechanism findings, and what is still running.
