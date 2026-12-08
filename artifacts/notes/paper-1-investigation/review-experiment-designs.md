@@ -3091,3 +3091,62 @@ touching renders) aim at. Running it now is a new choice made after D20's read, 
 unchanged. It is not needed for the data claim: G-04 rule 4 allows a counter trained on the cell's own N scenes, which
 D14's is. It is needed only for a method whose counter has seen no joint scene. Recommendation: hold D27 unless the owner
 wants that stronger statement, at about 4 to 7 GPU-hours and one blind round.
+
+## 2026-12-08 01:15 UTC: D48, a Langevin corrector on Coloured MNIST (D44's networks, sampling only)
+
+The owner asked for this design, relayed by the supervisor. Nothing trains.
+
+**What it starts from.** D44's read (`paper1-d44-read/d44-read.md`). Share of the 5,000 unseen-combination pictures with
+both digit and colour right: plain sum 0.380, correction 0.596, joint model 0.987. The correction's misses are digits (digit
+0.596, colour 0.999). On the seen half the correction is below the plain sum (0.743 against 0.808), so it is weak on pairs it
+trained on as well. The corrector has helped once and failed once. On the squares toy, at step size 0.05 σ² after every Heun
+step above σ 0, it lifted the correction from 0.895 to 0.996 at 20 steps and left the plain sum at 0. On CLEVR it took contact
+from 501 to 492 at 5 steps and 483 at 20, with no better size among four.
+
+**Question.** Are the correction's digit misses on unseen combinations sampling error that more steps at each noise level
+remove, or does the corrected score itself point at the wrong digit?
+
+**The single comparison.** The correction with 20 and with 5 corrector steps against the correction with none, on the same
+networks, starting noises and scorer. Only the number of corrector steps differs.
+
+**The corrector, fixed now.** `paper1_sample.push_corrector` as it stands. After Heun step i lands at σ_{i+1} above 0, K
+steps x ← x + η (D(x, σ) − x) / σ² + √(2η) z with η = 0.05 σ², where D is the system's own denoiser at that σ (for the
+correction, the plain sum plus the correction applied twice, as D44 samples). z comes from a CPU generator seeded 200,000
+plus the picture's seed. That function draws noise at 64 by 64; D44's pictures are 32 by 32, so the noise takes x's shape. K
+is 0, 5 or 20, with one step size (the toy's), and no sweep, since CLEVR's sweep found nothing.
+
+**Arms.** Plain sum, correction and joint model, each at K = 5 and K = 20. K = 0 is D44's own pictures, not sampled again.
+Unseen half: D44's 50 combinations × 100 seeds (5,000 per arm). Seen half: D44's 50 combinations × the first 20 seeds each
+(1,000 per arm), as a check for damage.
+
+**Identity check, before any arm.** With K = 0, the new sampling path reproduces D44's saved pictures exactly at 8 seeds for
+each of the three systems.
+
+**Reads.** D44's scorer (digit classifier on grayscale MNIST, colour by the stroke's nearest palette colour), D44's unseen FID
+(5,000 against half A of the real unseen reference, floor 1.801), and copying share by D5b's measure. Each picture is paired
+with D44's picture from the same seed.
+
+**Bars, for the correction.** Each K against K = 0 on the unseen both-right share, bootstrap over the 50 combinations,
+intervals at 97.5 percent since two K values are read. **Supports the corrector:** at some K, ahead by at least 0.05 with the
+interval above 0, unseen FID no more than 10 percent above 7.517 (at most 8.27), and seen both-right no more than 0.05 below
+the same 1,000 seeds at K = 0. **Against:** at some K, behind by at least 0.05 with the interval below 0. **Null:** otherwise.
+Beside it, deciding nothing: the plain sum's and the joint model's shares at each K; digit and colour separately; the
+correction at its better K against the joint model at K = 0; copying share (D14 and D30's rule: above 0.10 cannot carry a
+claim); network calls per picture.
+
+**Prediction.** Null, about 0.6 chance, with the correction within 0.03 of 0.596 at both K values. The squares toy's gain came
+where the correction's score was already right and the sampler lagged; here the correction is weak even on seen pairs, which
+looks like an error in the score, not in the sampling. Supports about 0.25; against about 0.15 (at low σ an inaccurate score
+plus added noise can smear strokes). Plain sum within 0.03 of 0.380, as on the toy. Joint model within 0.01 of 0.987. A
+surprise is the correction at 0.75 or more at K = 20: then most of its unseen gap is sampling error, and the paper's method
+gains a sampler step on this benchmark that CLEVR did not show.
+
+**What follows.** If it supports the corrector, D44b and D44c's correction arms are read again with the corrector added, as
+a separate design with its own bars. If null or against, the unseen-digit gap is in the correction's score, and the work goes
+to training (the correction's weakness on seen pairs first).
+
+**Cost.** D44 drew 10,000 pictures per system in 1,720 to 2,623 seconds per half on an RTX 3060 (63 evaluations per picture);
+each corrector step adds one evaluation at each of 31 landings, so K = 5 costs about 3.5 times D44 and K = 20 about 10.8
+times. Unseen arms about 16 GPU-hours, seen checks about 3: about 19 GPU-hours on an RTX 3060, less on a faster card,
+splittable across jobs by system and K. It does not touch D44b's running sampling (job 102154). Run kind: sampling-only
+check of a published sampler step on a benchmark it has not met. Needs the owner's yes.
