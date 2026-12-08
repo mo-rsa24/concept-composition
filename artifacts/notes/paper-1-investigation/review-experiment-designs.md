@@ -3151,3 +3151,18 @@ times. D44's unseen half took 1.46 hours for the three systems together, so the 
 seen checks about 3: about 24 GPU-hours on an RTX 3060, less on a faster card,
 splittable across jobs by system and K. It does not touch D44b's running sampling (job 102154). Run kind: sampling-only
 check of a published sampler step on a benchmark it has not met. Needs the owner's yes.
+
+## 2026-12-08 01:40 UTC: D48 trimmed by the owner before any picture was drawn
+
+Relayed by the supervisor. Two arms remain, both at K = 20: the correction, and the plain sum as the control. The K = 5 arms
+and the joint model's corrector arms are dropped. The owner's reason: the corrector only improves sampling of the product
+the system defines, so it cannot help where that product lacks the joint picture, and the joint model already sits at 0.987.
+
+**What stays as registered.** The comparison (the correction at K = 20 against K = 0 on the unseen both-right share), the
+identity check, the reads, the FID and seen-half limits, and the 97.5 percent bootstrap interval. That interval was set for
+two K values; with one left it is kept, not loosened. The prediction stands: null, about 0.6 chance.
+
+**Cost, from D44's measured times on an RTX 3060 (20 corrector steps make 10.84 times D44's evaluations).** The correction's
+unseen arm takes about 7.9 GPU-hours, the plain sum's about 6.1, and the two 1,000-picture seen checks about 2.1: about 16
+GPU-hours in all, not 8. The correction alone with its seen check is about 9; the plain sum's control can run after it if time
+is short, since it decides nothing.
