@@ -33,6 +33,7 @@ Higher counts on CLEVR matter less than the mechanism, generalisation and joint-
 | `09-results-evidence.jsonl` | each result with the file that proves it | supervisor |
 | `10-conclusions-and-open-questions.md` | what is verified, preliminary, plausible, untested, failed, falsified or inconclusive | supervisor |
 | `friday-options.md` | the owner's list of options to push Paper 1's results from 11 December: more successes per try, other samplers, a cheaper method, less joint data, the lost shine, Coloured MNIST; nothing on it is registered | design session |
+| `reading-the-residual.md` | what the correction is (the log odds-ratio identity), why norms, MSE, CLIP and MDS could not predict composition failure, what can be measured and drawn instead; from fourteen papers read on 8 December | design session |
 | `adversarial-review.md` | independent objections, written before seeing the supervisor's conclusions | adversarial reviewer |
 
 Each agent writes only its own files. The supervisor alone edits `05` to `10`, `STATE.md` and the

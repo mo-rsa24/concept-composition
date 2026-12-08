@@ -33,6 +33,7 @@ tries).
 - [F: the lost shine](#f-the-lost-shine)
 - [G: Coloured MNIST](#g-coloured-mnist)
 - [H: kept for Papers 2 and 3](#h-kept-for-papers-2-and-3)
+- [I: reading the residual](#i-reading-the-residual)
 - [Suggested order for Friday](#suggested-order-for-friday)
 - [Where everything is](#where-everything-is)
 
@@ -161,6 +162,22 @@ are the ones that change it.
 | H3 | Function Projection with LoRA outputs as the basis and weights fitted by least squares from 30 to 128 examples |
 | H4 | For medical images: the odds-ratio form of co-occurring pathologies, with a healthy scan as the empty case |
 
+## I: reading the residual
+
+Measurements that show what the correction does and why the plain sum fails, from
+[the residual reading](reading-the-residual.md). They serve a Paper 1 section on why composition fails and what the
+correction does; I1 also decides whether a measure can predict which SDXL pairs fail, which could become its own paper.
+
+| # | Test | Why | Cost |
+|---|---|---|---|
+| I1 | **On the old SDXL cache, at steps 0 to 10: how much the two concepts push the same pixels** (a·b and per-pixel overlap of the two pushes), against the pairs' compose-or-fail labels; also how often the two animals appear together in training captions | the one untested piece of the likelihood score; caption co-occurrence is the rival explanation from the factorize paper | no GPU; the four raw predictions per step are in `poe_repair/experiments/interaction_term/cache.py`'s cache |
+| I2 | **Switch the correction off below noise 0.5, 0.2 or 0.05** on CLEVR touching cases | Liu and Zuazua predict a correction that stops early can only change which end point is picked; could change the recipe | under 1 GPU-hour |
+| I3 | **Distance from each plain-sum picture to red + blue − empty of its nearest training scenes** | tests where plain-sum samples end up, and whether the failures are the cases where objects interact | CPU, minutes |
+| I4 | **Where the plain sum and the corrected sum settle at each noise level**: from noised starts, repeat x ← x + 0.5 (D − x) about 100 times, read the result with the counter, report the share that settles on two objects | shows at which noise level the two-object outcome exists and how much the correction widens it | GPU, minutes |
+| I5 | **How much of the correction a Gaussian or linear model explains, per noise level**, with the mean "both minus singles" image | separates the simple statistical part from the part where the pick between outcomes can live | no training, about 16,000 forward passes |
+| I6 | **The joint model, the plain sum and the corrected sum run from the same starting noise**: the noise level where they part, per seed, against whether the seed fails | locates the middle window on our models without pooled plots | small run |
+| I7 | **The gradients paper's critic on the plain sum and on the corrected sum against joint scenes**: the part of each error that changes the distribution, at 800, 1,300 and 6,546 joint scenes | a data-size comparison that needs neither the counter nor reviewers | small training |
+
 ## Suggested order for Friday
 
 1. **Morning, no GPU:** read D48, D44b, D44c, D46 and D8 against their bars (A2, G1). The design session reads LOGSI,
@@ -173,6 +190,8 @@ are the ones that change it.
 5. **Confirm** the winning recipe on the 626 evaluation cases with stop-at-first-accepted, a blind round, and the joint
    rival given the same shared changes.
 6. **Training items** in parallel where GPUs are free: E1's cheap direction check, then E1 or E2, G3.
+7. **Reading the residual:** I1 and I3 on day one (no GPU); I2 with the step-2 screens, since it can change the recipe;
+   I4 to I7 after that, I5 and A5 sharing one logged run.
 
 ## Where everything is
 
@@ -181,5 +200,6 @@ are the ones that change it.
 | The ten papers (PDF and text) and the ChatGPT discussion | `/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/papers/` |
 | The single-try analysis scripts and their data | `/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/analysis/`; run from a scratch folder in this order: `join.py`, `layout_check.py`, `gaps.py`, then `removal.py`, `removal2.py`, `sizes.py`, `sheet.py` (CPU, `co3` python) |
 | The three figures | `/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/figures/` |
+| The fourteen residual papers, their rendered figure pages, and the check scripts for group I | `/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/residual-reading/` |
 | D8's numbers | `/datasets/mmolefe/poe_repair_min/paper1/paper1-d8-samplers/screen/d8-screen.md` |
 | The best recipe's tries and pick | `/datasets/mmolefe/poe_repair_min/paper1/paper1-d15-tries-626/`, `/datasets/mmolefe/poe_repair_min/paper1/paper1-d15-pick/` |
