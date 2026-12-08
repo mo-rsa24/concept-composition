@@ -17,8 +17,9 @@ denoiser at that sigma (the same function the Heun steps call), z from a CPU gen
 x's shape (3, 32, 32). K is 0, 5 or 20; one step size; no sweep.
 
 Arms: the correction at K = 20 and the plain sum at K = 20 (the control, deciding nothing). The registered design also had K = 5 and
-the joint model's corrector arms; the owner's trim, before any picture, to cut cost, dropped them (relayed by the supervisor on
-2026-12-08). K = 0 is D44's own pictures (paper1-d44-samples), not drawn again, and the joint model's K = 0 stays in the read beside.
+the joint model's corrector arms; the owner's trim, before any picture, to cut cost, dropped them (relayed by the supervisor; design file
+section "2026-12-08 01:40 UTC: D48 trimmed by the owner before any picture was drawn", commit f63e45c4). K = 0 is D44's own
+pictures (paper1-d44-samples), not drawn again, and the joint model's K = 0 stays in the read beside.
 Unseen half: D44's 50 unseen combinations x 100 seeds (5,000 per arm). Seen half: D44's 50 seen combinations x the first 20 seeds of
 each (1,000 per arm). Each combination's seeds are drawn as one batch, as D44 drew them. The bar is the correction at K = 20 against
 K = 0; with one K read, the interval stays at 97.5 percent as registered.
