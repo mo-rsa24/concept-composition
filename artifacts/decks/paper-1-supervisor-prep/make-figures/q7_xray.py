@@ -24,6 +24,6 @@ for i, (h, b, st, ec, fc, ls) in enumerate(steps):
 B(0.3, 0.3, 16.4, 3.1, "#c92a2a", "white"); T(0.5, 3.05, "Why step 4 blocks: the measurement is not trustworthy yet", 12.5, "bold", "left", "#c92a2a")
 T(0.5, 2.4, "- The existing both-findings scorer passes only 159 of 1,061 real films labelled with both findings, 15 percent,\n  so its verdict on a generated film cannot be trusted yet.", 10.6, ha="left")
 T(0.5, 1.7, "- The nodule detector reached an AUC of 0.693 against a bar of 0.75, so the effusion gap was not read.", 10.6, ha="left")
-T(0.5, 1.15, "- DCFM prints its X-ray FID and a utility score only as plot points, with no table, so there is no printed number to match yet.", 10.6, ha="left")
+T(0.5, 1.15, "- DCFM prints its X-ray FID and utility only as plot points. Its X-ray test also holds out no combination: all 54 are in its training data.", 10.6, ha="left")
 T(0.5, 0.55, "D45 starts with building a scorer it can trust.", 11, "bold", "left")
 fig.savefig(f"{out}/q7-xray-status.png", dpi=100, bbox_inches="tight", facecolor=S["bg"]); plt.close(fig)

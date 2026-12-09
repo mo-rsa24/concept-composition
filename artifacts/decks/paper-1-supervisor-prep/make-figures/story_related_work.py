@@ -15,8 +15,8 @@ t(0.2, 7.0, "How our method differs from the closest papers", 19, "bold", "left"
 cols = [("DCFM", "", GREY, "#f1f3f5"), ("CoInD", "", GREY, "#f1f3f5"), ("Ours", "", OURS, "#e7f5ea")]
 rows = ["What is combined", "The experts", "The interaction"]
 cells = [["attributes of\none object", "attributes of\none face", "separate objects\nthat touch"],
-         ["experts retrained\ntogether", "one model\ntrained jointly", "experts stay frozen"],
-         ["interaction removed", "independence\nencouraged", "interaction learned from\na few joint scenes"]]
+         ["each retrains against\nfrozen peers, or one\nstudent copies them", "one model\ntrained jointly", "experts stay frozen"],
+         ["interaction removed", "independence pushed\ntoward zero", "interaction learned from\na few joint scenes"]]
 x0 = [3.6, 7.2, 10.8]
 for (n, s, ec, fc), x in zip(cols, x0):
     t(x + 1.6, 6.3, n, 15, "bold", col=ec); t(x + 1.6, 5.85, s, 9.5, col=S["fixed"])

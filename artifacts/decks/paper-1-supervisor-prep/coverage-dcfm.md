@@ -45,5 +45,5 @@ Covered by `dcfm-vs-ours.png` (row 21d): attributes of one image against separat
 ## What this map found
 
 - Every claim and every method equation has one named figure; no claim is left without a figure.
-- Two of the paper's figures (6 and 9) print only plot points, so no number is available to redraw. Our results figure says so instead of inventing values.
+- The supervisor session's report (`dcfm-read-from-pdf.md`) read every figure at high resolution and gives approximate values for Figures 6 and 9; we still do not redraw them. Two of the paper's figures (6 and 9) print only plot points, so no number is available to redraw. Our results figure says so instead of inventing values.
 - Figure 7's content was not reread for this map; row 21c decides between a crop and a description after viewing it.

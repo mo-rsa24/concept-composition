@@ -12,7 +12,7 @@ Eight slides that explain DCFM (arXiv 2606.10153, ICML 2026) from the problem to
 
 - Claim: separate silos do not compose; independence across silos fixes it
 - Against federated and mixture-of-experts baselines, on unseen combinations
-- Not shown: a comparison with a model trained on pooled data
+- Not shown: a comparison with a model trained on pooled data; not stated: its sampler and architecture
 
 ---
 
@@ -93,7 +93,7 @@ Eight slides that explain DCFM (arXiv 2606.10153, ICML 2026) from the problem to
 
 - Unseen pairs on Coloured MNIST: FID 9 to 12 against 18 to 38
 - Robot planning: 53 to 55 percent against 30
-- X-rays: sample pictures only, no table
+- X-rays: sample pictures only, no table, and no combination held out
 
 ---
 
@@ -204,3 +204,13 @@ Eight slides that explain DCFM (arXiv 2606.10153, ICML 2026) from the problem to
 - The toy and Coloured MNIST can be run; robot planning and X-rays cannot
 - DCFM assumes no interaction; our correction learns one
 - On their toy we expect our correction to give no help
+
+---
+
+## D8c. Four methods, one term [backup]
+
+![Four methods, one term: what the plain sum misses](../figures/four-methods-one-term.png)
+
+- CoInD and DCFM push the missing term to zero; CFGComposer estimates it and adds it; ours learns it
+- Drawn by the supervisor session from the two papers read in full
+- DCFM's sampler, guidance and architecture are not stated

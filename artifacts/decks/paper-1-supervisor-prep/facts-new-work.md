@@ -33,11 +33,11 @@ Every line is one fact with its source. Sources: Q = [the eight questions](../..
 
 | Topic | Fact | Source |
 |---|---|---|
-| Who | Morshed and Boddeti, arXiv 2606.10153, ICML 2026, from the group behind CoInD. | D |
+| Who | Morshed and Boddeti, arXiv 2606.10153, ICML 2026 (its own first page), from the group behind CoInD. | D |
 | Problem | Several clients each hold their own data and may not share images. Sample attribute combinations no client saw. | D |
 | What the literature said | Plain composition fails: on a two-Gaussian toy with one combination missing, a federated model, Decentralized Diffusion Models and Diffusion Federated Dataset all fail to place the missing mode. | D, Figure 3 |
 | Method | Flow-matching composition of per-attribute velocities (Eq. 5). Stage I: each client trains its own flow model with a local independence penalty. DCFM-A: each client retrains its expert against its peers' frozen ones (Eqs. 12 to 14). DCFM-B: distil all experts into one student on a server (Eqs. 15 to 17). | D |
-| Datasets | Coloured MNIST (10 digits by 10 colours over 10 clients, half the combinations on no client); OGBench cube-single-play robot planning (2 clients); NIH Chest X-ray 14 at 256 by 256 (4 clients, 54 combinations kept). | D |
+| Datasets | Coloured MNIST (10 digits by 10 colours over 10 clients, half the combinations on no client); OGBench cube-single-play robot planning (2 clients); NIH Chest X-ray 14 at 256 by 256 (4 clients, 54 combinations kept at 0.1 percent or more of the data; none is held out). Every image carries all its labels; a silo lacks combinations, not labels. | D, dcfm-read-from-pdf.md |
 | Printed results | Coloured MNIST FID on novel combinations (lower is better): DCFM-A 11.41 IID and 9.29 non-IID; baselines 20.02 to 38.27. Robot success on held-out moves, non-IID: 53.0 and 54.67 against 29.67. | D |
 | Cost | About 4 forward and 2 backward passes per DCFM-A training step against 1 each for the baselines. | D |
 | X-ray | FID and a utility score appear only as plot points. | D |
@@ -56,3 +56,16 @@ Every line is one fact with its source. Sources: Q = [the eight questions](../..
 | What collides | Learning the missing term from joint data and adding it to frozen experts. | Q 4, C |
 | What is ours | A small correction that reads each expert's output; touching objects; the data-size curve (they report one size). | C |
 | Our rebuild | On 384 tuning cases lambda 0.5, 0.7, 0.9, 1.0 give 79, 188, 244, 245 counts right, so the rule picked 1.0, the joint model alone. On the 626 our early version lost on counts (351 against 382, p 0.028) and won on contact (572 against 522, p 4.9e-7). | Q 4 via Q (supervisor.md 3 December) |
+
+## From the two reports read from the PDFs (9 December, `artifacts/notes/paper-1-investigation/`)
+
+| Topic | Fact | Source |
+|---|---|---|
+| DCFM penalty | The full-label velocity in the penalty comes from the same network that is being trained. There is no joint model and no joint teacher; DCFM-B's student is supervised by the Stage I experts' full-label velocities. | dcfm-read-from-pdf.md, 2c and 3b |
+| DCFM seen pairs | DCFM is not best on seen combinations: best baseline FID 8.19 against 8.53 (IID) and 7.02 against 7.33 (non-IID). Robot, known combinations: a tie or a loss. | dcfm-read-from-pdf.md, 5a and 5b |
+| DCFM robot | Non-IID: 53.0 and 54.67 against 29.67; IID: 56.33 and 53.33 against 40.0. Every baseline in that table carries the local penalty. | Table 2 |
+| DCFM not stated | The test-time sampler, the guidance weights, whether the variants sample through Eq. 5, the MNIST and robot architectures, lambda, the mask weights, training length. | dcfm-read-from-pdf.md, 2e and 4 |
+| CoInD title and penalty | "CoInD: Enabling Logical Compositions in Diffusion Models", ICLR 2025. The squared gap between the both-labels noise prediction and the sum of the one-label predictions minus the unconditional one, only at seen combinations; lambda 0.2 to 100 (1.0 in the main results, 100 on CelebA). | coind-read-from-pdf.md, 3a and 3b |
+| CoInD CelebA | "smiling and male": best FID, but the lowest conformity score of three: 8.79 against 10.55 (Composed GLIDE) and 24.20 (LACE). | coind-read-from-pdf.md, 6c |
+| CoInD scope | Attributes that each write their own part of the image; interacting objects are never discussed. | coind-read-from-pdf.md |
+| Words | Neither paper uses the word "interaction term"; it is our word for the gap the penalty pushes to zero. | both reports |

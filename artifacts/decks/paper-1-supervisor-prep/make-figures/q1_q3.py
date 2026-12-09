@@ -37,12 +37,12 @@ cols = [(0.3, "Method"), (3.9, "What is combined"), (7.2, "What is trained"), (1
 for x, h in cols: T(ax, x, 7.6, h, 12, "bold", "left", S["cin"])
 rows = [
  ("Plain sum\n(Composable Diffusion,\nSuperDiff)", "separate models, at sampling", "nothing", "ignored", "0 of 626 requests touch;\nthey blend into one blob", S["fixed"], "#f1f3f5"),
- ("DCFM", "attributes of one image,\nfrom separate data holders", "each holder's own model,\nagain, or one student", "pushed toward zero by a penalty", "not run on CLEVR;\nno public code", S["fixed"], "white"),
- ("CoInD", "attributes of one image,\none model", "one model, with an\nindependence penalty", "pushed toward zero by a penalty", "not run on CLEVR", S["fixed"], "white"),
+ ("DCFM", "attributes of one image,\nfrom separate data holders", "each holder's model, again,\nor one student", "pushed toward zero by a penalty", "not run on CLEVR;\nno public code", S["fixed"], "white"),
+ ("CoInD", "attributes that each write\ntheir own part of one image", "one model, with an\nindependence penalty", "pushed toward zero by a penalty\n(at seen combinations)", "not run on CLEVR", S["fixed"], "white"),
  ("CFGComposer", "two frozen experts plus\na whole joint model", "the joint model", "added back, scaled by a fixed\nmixing weight", "our rebuild: tuning chose\nthe joint model alone", "#b45309", "#fff1da"),
  ("Ours", "separate objects, frozen experts", "only a small correction\n(9.9 million weights)", "learned, kept, reads each\nexpert's output", "contact 614 of 626 and\ncounts 617 of 626 (blind)", S["chid"], "#e7f5ea")]
 for i, (a, b, c, d, e, ec, fc) in enumerate(rows):
     y = 6.2 - i * 1.4; B(ax, 0.2, y, 16.6, 1.2, ec, fc)
     for (x, _), s in zip(cols, (a, b, c, d, e)): T(ax, x + 0.05, y + 0.6, s, 10.2, "bold" if x == 0.3 else "normal", "left")
-T(ax, 0.2, 0.4, "Sources: the closest-methods comparison (row by row) and the project's blind sheet for the last row (G-06). DCFM, CoInD and CFGComposer are described from the papers as read.", 9.5, ha="left", col=S["fixed"])
+T(ax, 0.2, 0.4, "Sources: the closest-methods comparison, the two PDF reads and the blind sheet G-06. 'Interaction' is our word for the gap between the both-labels prediction and the sum of the one-label ones; DCFM and CoInD do not use it.", 9.5, ha="left", col=S["fixed"])
 fig.savefig(f"{out}/q3-what-is-different.png", dpi=100, bbox_inches="tight", facecolor=S["bg"]); plt.close(fig)

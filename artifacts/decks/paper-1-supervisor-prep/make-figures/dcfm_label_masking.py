@@ -37,5 +37,5 @@ box(ax, 9.0, 1.55, 7.5, 1.85, "#2b8a3e", "white"); text(ax, 12.75, 3.05, "combin
 text(ax, 12.75, 2.4, r"$\hat v = v(x)+[v(x,0)-v(x)]+[v(x,\mathrm{yellow})-v(x)]$", 13)
 text(ax, 12.75, 1.85, "= one small step toward a yellow 0; repeat from noise", 9.2)
 box(ax, 0.3, 0.1, 16.4, 0.9, "#1d2433", "white")
-text(ax, 0.5, 0.55, "In DCFM-A the three calls may go to different clients' networks (the routing vector); in DCFM-B all three go to the one student.\nNo network is ever shown 'yellow 0' as a whole, because nobody has one.", 9.0, ha="left")
+text(ax, 0.5, 0.55, "Whether DCFM samples through these three calls is not stated in the paper (it gives this rule for novel combinations, and says A is a mixture of experts, B one student).\nNo network is ever shown 'yellow 0' as a whole, because nobody has one.", 9.0, ha="left")
 fig.savefig(f"{out}/dcfm-label-masking.png", dpi=100, bbox_inches="tight", facecolor="#fbfaf6"); plt.close(fig)

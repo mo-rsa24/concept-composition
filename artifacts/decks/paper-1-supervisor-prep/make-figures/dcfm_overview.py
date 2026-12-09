@@ -31,7 +31,7 @@ arrow(ax, (4.0, 4.6), (4.85, 2.7), "#1d2433", 2.4, 14)
 arrow(ax, (10.25, 6.0), (11.2, 5.2), "#1d2433", 2.4); arrow(ax, (10.25, 2.4), (11.2, 4.3), "#1d2433", 2.4)
 box(ax, 11.3, 3.6, 5.4, 3.6, "#2b8a3e", "#e7f5ea"); text(ax, 14.0, 6.95, "Sampling: draw an unseen combination", 11.5, "bold", col="#2b8a3e")
 text(ax, 11.5, 5.7, "noise  ->  small steps  ->  a sample\nwith the asked attributes", 10, ha="left")
-text(ax, 11.5, 4.7, "each step adds one velocity per asked\nattribute to the unconditional velocity (Eq. 5)", 9.4, ha="left")
+text(ax, 11.5, 4.7, "the paper's rule: add one velocity per\nasked attribute (Eq. 5); its sampler is\nnot stated", 9.4, ha="left")
 text(ax, 11.5, 3.85, "figure: sampling", 8.8, ha="left", col="#1c5fd6")
 # bottom
 box(ax, 0.3, 0.1, 16.4, 0.85, "#1d2433", "white")
