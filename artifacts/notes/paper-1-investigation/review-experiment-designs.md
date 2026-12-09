@@ -3277,3 +3277,59 @@ already measure the same curve with the number of joint scenes in place of k. **
 k scenes of 3 red with 3 blue back to D31's pack (k = 10, 30, 100, 300); it is the version most likely to show the data
 claim on a rare combination, and its cost (D30's scale: about 70 GPU-hours for four rival trainings, plus corrections) is
 for the owner to weigh against D44k and D46k.
+
+## 2026-12-09 12:30 UTC: the owner's choice for Friday, and D31k
+
+The owner, in this session on 9 December: **D31k first, with D44k's first stage (k = 10, 100, 1,000) beside it, on
+Friday.** D46k is not chosen. Both D31k and D44k train joint-model rivals, so each launch needs the owner's yes typed in the
+supervisor session on Friday.
+
+### D31k: 3 red with 3 blue at k joint scenes
+
+**Question.** As the number k of touching 3-red-with-3-blue scenes in the joint training pack grows, does the correction
+reach the joint model's level on those scenes at a smaller k than the joint model does? D31 is the zero point.
+
+**Data.** D31's pack (`paper1-d31-pack`, 9,578 training scenes of the eight count pairs other than 3 and 3) plus k scenes of
+3 red with 3 blue, drawn from the 3,526 such training scenes of the equal pack (`paper1-pack-joint4-touching/s1/count-3`, 3,909
+minus the 383 held out for validation), a fixed seeded choice, nested across k. Each k's file list and its SHA-256 are
+written before training, with the per-pair counts printed.
+
+**The grid: k = 10, 30, 100, 300, 1,000, staged 10, 100, 1,000 first;** 30 and 300 only if the curves cross the target
+between those points. At 1,000 the pair is about as common as each other count pair in the pack (9,578 over eight pairs is
+about 1,200 each).
+
+**What is trained at each k: each side continues from its own D31 model.** The correction starts from D31's correction
+(after its layout fine-tune) and the joint model from D31's joint model (after its layout fine-tune); both saw no 3-and-3
+scene. Each trains on for 13,000 updates on D31's pack plus the k scenes, by the recipe of its own layout fine-tune (same
+batch, learning rate and checkpoint rule), so the pair differs in one thing, the model. This is the realistic use (a few
+examples of a rare combination added to a trained system) and costs about a quarter of training from scratch. The counter
+stays D31's, which saw no 3-and-3 scene, so the repair, removal and pick are the same at every k and for both sides.
+
+**Sampled.** D31's 256 cases asking for 3 red and 3 blue, D15's rule layouts, four tries, D9's pick with D31's counter.
+Both sides at each k on one blind sheet (512 pictures per k), read with D30's brief.
+
+**The target and the bar, in D14 and D30's shape.** The target is the full-data joint model's level on the same 256 cases
+(EXP-G-06, which trained on all 6,546 scenes including 3 and 3), minus 5 on counts right and on contact (D14's 10 of 626,
+scaled to 256 cases). Its two numbers are read from EXP-G-06's blind round on those cases and written into this file
+before any D31k picture is sampled. For each side, its **k at target** is the smallest grid k at which both its counts
+right and its contact reach the target. **Supports the correction:** its k at target is at least one grid step below the
+joint model's, and at its own k at target it is ahead by more than 10 on counts or contact, neither more than 5 behind,
+paired test p below 0.05 (D30's bar). **Against:** the joint model reaches the target at the same or a smaller k, or is
+more than 10 ahead at every k. **Null:** otherwise. A side whose copying share against the k added scenes is above 0.10 at
+a k cannot carry the claim at that k (the D14 and D30 rule). Beside it, deciding nothing: D13 on the same 256 cases (ours
+with all the data), calls per picture, KID.
+
+**Identity.** The k = 0 pack's SHA-256 equals D31's. Before training at each k, the starting checkpoints are D31's by
+SHA-256, and 8 cases sampled from them reproduce D31's pictures byte for byte.
+
+**Prediction.** Supports at about 0.45, null 0.35, against 0.2: the correction reaches the target by k = 10 to 30 because
+its experts already draw three objects of each colour, while the joint model needs about 100 to 300 to learn the pair's
+layout of six objects. A surprise would be the joint model at target by k = 10: then a handful of examples is all a joint
+model needs, and the data claim on rare combinations fails.
+
+**Cost, from D31's measured times (RTX 3060).** Per k: the correction's 13,000 updates about 8.6 GPU-hours (2.38 s an
+update), the joint model's about 4.9 (1.34 s an update, the rival training), sampling about 1: about 15 GPU-hours, plus
+one blind round of 512 pictures. Stage one about 45 GPU-hours and three blind rounds; the two fill points about 30 more.
+Run kind: the test of the data claim on a rare combination.
+
+**Order on Friday.** D31's own read (k = 0) comes first; D31k's stage one launches after it with D44k's stage one beside it.
