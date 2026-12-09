@@ -3057,6 +3057,18 @@
       "objective": "Measure every interaction and quality",
       "note": "D48 read: against (correction 0.596 to 0.473 with the corrector; plain sum 0.380 to 0.637)",
       "updated": "2026-12-09T11:28:05+00:00"
+    },
+    {
+      "id": "QI64",
+      "label": "QI64 D50: is the unseen Coloured MNIST gap marginal bias? (stages A, B, C)",
+      "owner": "s18",
+      "proof": "stage reads against their registered bars",
+      "needs": [],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-09T12:57:07+00:00",
+      "note": "A and B launched 9 Dec; C waits on A, B and the owner's confirmation of the clone"
     }
   ],
   "blocks": [
