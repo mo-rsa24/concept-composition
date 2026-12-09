@@ -3166,3 +3166,114 @@ two K values; with one left it is kept, not loosened. The prediction stands: nul
 unseen arm takes about 7.9 GPU-hours, the plain sum's about 6.1, and the two 1,000-picture seen checks about 2.1: about 16
 GPU-hours in all, not 8. The correction alone with its seen check is about 9; the plain sum's control can run after it if time
 is short, since it decides nothing.
+
+## 2026-12-09 11:52 UTC: D44k and D46k, the held-out combination kept rare instead of absent
+
+The owner's yes (relayed by the supervisor, 9 December): rewrite the outside benchmarks so they test Paper 1's own claim,
+that a correction reaches a joint model's level on less joint data. D44 and D46 hold the tested combination at zero
+examples, where a correction can only learn that the combination never occurs: D46's correction drew smiling women in 35.0
+percent and serious men in 28.4 percent of its pictures, against 9.8 and 15.7 for the plain sum (`paper1-d46-read/d46-read.json`).
+The paper keeps D44 and D46 as the zero-example regime, outside the claim. Written now; launched only after the owner's yes
+on Friday 11 December.
+
+### D44k: Coloured MNIST with each held-out combination at k examples
+
+**Question.** As the number k of training images of each held-out digit-and-colour combination grows, does the correction
+reach the joint model's level on those combinations at a smaller k than the joint model does?
+
+**Data.** D44's data, seen table and test reference unchanged (`seen-combinations.json`, 50 seen and 50 held-out
+combinations, 60,000 training digits). For each held-out combination (digit d, colour c), k of digit d's training images
+are coloured c in place of their seen colour, so the training set stays 60,000 images. The k images are a fixed seeded
+choice and nested: the 10 are among the 30, the 30 among the 100, and so on. Each k's image list (file, digit, colour) is
+written with its SHA-256 before training, and the count per combination is printed and checked.
+
+**The grid, k = 10, 30, 100, 300, 1,000 per combination, with D44's zero as the left end.** Half-decade steps across
+three decades. At 10 the combination is a handful, where copying is the main risk. A seen combination holds about 1,200
+images (60,000 over 50), so at 1,000 the held-out combinations are nearly as common as the seen ones and the curve ends at
+near-balanced data. **Staged:** 10, 100 and 1,000 first; 30 and 300 only if the two curves cross the target between those
+points, so the crossing k is known to a half-decade.
+
+**The systems at each k, all on identical data; the experts stay D44's.** (1) The plain sum of D44's frozen digit, colour
+and unconditioned experts (they keep their zero-example training: the owner's choice, so only the parts that see joint
+data change with k). (2) The correction on those experts, D44's recipe, trained on that k's 60,000 images. (3) The joint
+model, D44's recipe, trained twice on the same images, with and without augmentation (shifts of up to 2 pixels; no
+left-right flips, which change digits), as D30 gives the rival both its recipes. Each joint training keeps the checkpoint
+with the lowest loss on D44's validation images; the better of the two by that loss is the rival's point at that k. The
+correction runs one recipe (its own, as D44 trained it), so the comparison favours the rival if anything.
+
+**Reads at each k.** On the 50 held-out combinations, 100 pictures each (5,000, D44's seeds): both attributes right by
+D44's scorer (its check stands). Beside it, deciding nothing: both right on 1,000 pictures of seen combinations (D48's
+seeds), so a gain on the rare combinations cannot hide a loss elsewhere; unseen FID against D44's real reference with its
+floor; and the copying share against that k's rare training images by D5b's measure. The zero-k points are D44's own
+numbers (correction 0.596, joint 0.987, plain sum 0.380), not retrained. D48's plain sum with 20 Langevin steps (0.637
+held out, 0.988 seen) is drawn as a flat line: it uses no joint data, so it does not change with k.
+
+**The target and the bar, in D14 and D30's shape.** The target is the joint model's own both-right on the held-out
+combinations at k = 1,000, minus 0.03 (0.03 is about the half-width of D48's 97.5 percent intervals over the 50
+combinations). For each system, its **k at target** is the smallest grid k whose both-right is at or above the target.
+**Supports the correction:** its k at target is at least one grid step below the joint model's, and at its own k at target
+it leads the joint model by at least 0.05 with the bootstrap interval over the 50 combinations above 0, its unseen FID no
+more than 10 percent above the joint model's, and its seen-combination both-right no more than 0.05 below the joint
+model's. **Against:** the joint model reaches the target at the same or a smaller k, or leads by at least 0.05 at every k.
+**Null:** otherwise. A system whose copying share is above 0.10 at a k cannot carry the claim at that k (the D14 and D30
+rule).
+
+**Identity.** At k = 0 the data script reproduces D44's training list byte for byte (its SHA-256 equals D44's). The
+correction's output at zero reproduces the plain sum's pictures at 8 seeds, as in D44.
+
+**Prediction.** Against, at about 0.7. On D44's seen combinations, where data is plentiful, the correction reaches 0.758
+both right against the joint model's 0.988 (D48's seen check at no corrector steps), so it is unlikely to reach a target
+near 0.96 at any k. The joint model, at 0.987 already with no examples, sits at the target from the start. A surprise
+would be the correction above 0.95 by k = 100: then its weakness at zero is the missing combination, not its fit.
+
+**Cost, from D44's measured times (RTX 3060).** Per k: two joint trainings 7.6 GPU-hours (3.8 each, the rival trainings),
+one correction 5.9, sampling and reads about 1.5: about 15 GPU-hours. Stage one (three k) about 45; the two fill points
+about 30 more. Run kind: tests the data claim on attribute composition.
+
+### D46k: CelebA with smiling men at k examples
+
+**Question.** As the number k of smiling-male training images grows, does the correction reach the joint model's level on
+smiling men at a smaller k than the joint model does?
+
+**Data.** D46's arrays and seen split. k smiling males from the official training split are added back to it: a fixed
+seeded choice, nested across k, with the list and its SHA-256 written before training. The prep script prints how many
+smiling males the training split holds, so the top of the grid is checked against what exists.
+
+**The grid, k = 10, 30, 100, 300, 1,000, with D46's zero as the left end; staged as D44k (10, 100, 1,000 first).** The same
+half-decades. A seen cell of CelebA holds tens of thousands of faces, so at 1,000 smiling men are still rare; the curve
+covers the rare regime, which is the claim, and the target is set at its top end.
+
+**The systems at each k.** As D44k: D46's frozen smiling, male and unconditioned experts (zero-example training kept); the
+correction trained on that k's data; the joint model trained twice, with and without augmentation (left-right flips and
+shifts of up to 3 pixels, as D30's), checkpoint by D46's validation loss, the better one as the rival's point.
+
+**Reads at each k.** 5,000 pictures asked for smiling male (D46's first 5,000 seeds), read by D46's two-head classifier
+(its check stands): both right (CS), with the shares of smiling women and serious men beside it (D46's pull shows there).
+FID against the real held-out smiling males, and copying against that k's smiling-male training images. The zero-k points
+are D46's own (correction 0.189, joint 0.814, plain sum 0.692).
+
+**The target and the bar.** As D44k: the target is the joint model's CS at k = 1,000 minus 0.03, with the bootstrap over
+the 5,000 pictures. **Supports**, **against** and **null** as D44k's, without the seen-combination line (D46 reads one
+cell); the copying rule applies.
+
+**Identity.** At k = 0 the data script reproduces D46's training list (SHA-256 equal). The correction's output at zero
+reproduces the plain sum at 8 seeds.
+
+**Prediction.** Against, at about 0.7: the joint model is at 0.814 with no examples, and the correction starts at 0.189
+and must learn against tens of thousands of faces that say smiling men are rare. A surprise would be the correction above
+the joint model by k = 100.
+
+**Cost, from D46's measured times (RTX 3060).** Per k: two joint trainings 11.4 GPU-hours (5.7 each, the rival trainings),
+one correction 12.0, 5,000 pictures per system about 3 (correction 2.0, joint 0.5 each): about 26 GPU-hours. Stage one
+about 79; the two fill points about 53 more.
+
+### What these two can and cannot carry
+
+Both are attribute composition of one object, where the 9 December reads show the plain product close to right once
+sampled properly (D48: the plain sum with 20 Langevin steps at 0.988 on seen pairs, the joint model's level) and where the
+joint model already reaches unseen combinations (D44 0.987, D46 0.814). The prediction for both is therefore against. The
+claim Paper 1 makes, a correction for pixels where two experts interact, lives on CLEVR touching objects, where D14 and D30
+already measure the same curve with the number of joint scenes in place of k. **The same design on CLEVR, D31k,** would add
+k scenes of 3 red with 3 blue back to D31's pack (k = 10, 30, 100, 300); it is the version most likely to show the data
+claim on a rare combination, and its cost (D30's scale: about 70 GPU-hours for four rival trainings, plus corrections) is
+for the owner to weigh against D44k and D46k.
