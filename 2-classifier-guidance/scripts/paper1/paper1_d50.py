@@ -18,19 +18,24 @@ colour c, the share of its pictures whose digit is one of c's 5 seen digits (a p
 the 10 colours.
 
 Stage B (more corrector on the plain sum, the design's J2). D44's 50 unseen combinations, the first 20 of D48's seeds of each (1,000
-pictures), D44's scorer. B0 is K = 20 at 0.05 sigma^2, read from D48's saved plain-k20 pictures (no new run); B1 K = 20 at 0.15,
-B2 K = 50 at 0.05, B3 K = 50 at 0.15, each drawn by paper1_d48.py sample --system plain --set unseen --per-combination 20. Identity
-first: paper1_d48.py sample at K = 20, size 0.05, --per-combination 20 --combinations 8 (the first 8 unseen combinations, 160 pictures,
-each combination one batch of 20 as the arms draw it) reproduces D48's plain-k20 PNGs byte for byte; the pass rests on D44's 8 identity
-seeds (the first seed of each of those 8 combinations), all 160 are compared and reported.
+pictures), D44's scorer. B0 K = 20 at 0.05 sigma^2, B1 K = 20 at 0.15, B2 K = 50 at 0.05, B3 K = 50 at 0.15, each drawn by
+paper1_d48.py sample --system plain --set unseen --per-combination 20 (each combination one batch of 20).
+B0 redrawn in batches of 20, supervisor's choice, 9 December, because batch size changes floating-point results: 115 of 160 pictures
+differ, typically 2 pixels by 1 grey level. The registered identity (paper1_d48.py sample at K = 20, size 0.05, --per-combination 20
+--combinations 8, 160 pictures, against D48's batch-of-100 plain-k20 PNGs) failed at 0 of 8 identity seeds, 45 of 160 pictures
+(identity/identity.json, kept); the first identity combination drawn as one batch of 100 equalled D48's 100 of 100. The identity is now
+b0-identity: the B0 arm's pictures at those 8 combinations (160) equal the 160 pictures of that first identity run byte for byte, the
+pass resting on D44's 8 identity seeds; D44's scorer's both-right on D48's 160 against the batch-of-20 160 is printed beside, deciding
+nothing.
 
 Subcommands (outputs under /datasets/mmolefe/poe_repair_min/paper1/<run>/; nothing is overwritten):
   expert-sample  --expert digit | colour: stage A's 2,000 pictures of one expert; <expert>.npz and the PNGs; --resume
   expert-read    stage A's read: d50-a-read.json, d50-a-read.md, the two picture sheets
-  b-identity     compares the identity run's pictures with D48's; identity.json; exits 1 if any of the 8 identity seeds differs
-                 (and then draws the first identity combination whole, its 100 seeds in one batch as D48 drew it, to say whether
-                 the difference is the batch or the code)
-  wait-identity  waits for identity.json; exits 1 if it records a failure
+  b-identity     the registered identity against D48's pictures (ran once, failed; identity.json); exits 1 on a difference
+                 (and then draws the first identity combination whole, its 100 seeds in one batch as D48 drew it)
+  b0-identity    the identity in use: the B0 arm against the first identity run's 160 pictures; identity-b0-batch20.json;
+                 exits 1 if any of the 8 identity seeds differs
+  wait-identity  waits for identity-b0-batch20.json; exits 1 if it records a failure
   wait           waits until the named files exist
   b-read         stage B's read: d50-b-read.json, d50-b-read.md, a picture sheet
 Usage: launch_d50.sh holds the real lines.
@@ -107,6 +112,9 @@ def arm_run(arm):
 
 
 IDENTITY_RUN = f"{B_RUN}/identity"
+B0_IDENTITY_FILE = "identity-b0-batch20.json"
+B0_NOTE = ("B0 redrawn in batches of 20, supervisor's choice, 9 December, because batch size changes floating-point results: 115 of 160 "
+           "pictures differ, typically 2 pixels by 1 grey level.")
 D48_PLAIN_K20 = ROOT / d48.SAMPLE_RUN / "plain-k20"
 
 
@@ -337,8 +345,47 @@ def cmd_b_identity(args):
         raise SystemExit("identity failed: the new flags at K 20, size 0.05, 20 per combination do not reproduce D48's pictures")
 
 
+def cmd_b0_identity(args):
+    folder = d44.new_folder(args.run)
+    out = folder / B0_IDENTITY_FILE
+    if out.exists():
+        raise SystemExit(f"{out} exists")
+    first = np.load(folder / "unseen.npz")
+    rows = [(int(d), int(c), int(s)) for d, c, s in zip(first["digit"], first["colour"], first["seed"])]
+    if sorted(rows) != sorted(d48.cut(d48.seeds_of("unseen"), B_PER_COMBINATION, B_IDENTITY_COMBINATIONS)):
+        raise SystemExit("the first identity run is not the first 20 seeds of the first 8 unseen combinations")
+    b0, src = b_pictures("B0", rows)
+    eq = [bool(np.array_equal(a, b)) for a, b in zip(first["pictures"], b0)]
+    at = {s: i for i, (_, _, s) in enumerate(rows)}
+    ident = [tuple(r) for r in json.loads(d44.SPLITS_JSON.read_text())["identity_seeds"]]
+    passes = all(eq[at[s]] for _, _, s in ident)
+    old = np.stack([d48_png(d, c, s) for d, c, s in rows])
+    scorer = d44.load_scorer()
+    dg, co = np.array([d for d, _, _ in rows]), np.array([c for _, c, _ in rows])
+
+    def both(x):
+        pd_, pc_ = d44.score(scorer, x)
+        return (pd_ == dg) & (pc_ == co), pd_, pc_
+    b_old, pd_o, pc_o = both(old)
+    b_new, pd_n, pc_n = both(first["pictures"])
+    res = {"design": DESIGN, "note": B0_NOTE,
+           "rule": "the B0 arm (K 20, size 0.05, 20 per combination, one batch of 20 per combination) at the first 8 unseen combinations "
+                   "against the 160 pictures of the first identity run (the same settings, an earlier job), byte for byte; the pass "
+                   "rests on D44's 8 identity seeds, all 160 reported",
+           "b0_source": src, "identity_seeds": ident, "identity_seeds_equal": sum(eq[at[s]] for _, _, s in ident),
+           "all_pictures_equal": f"{sum(eq)}/{len(eq)}", "identity_passes": bool(passes),
+           "side_note_deciding_nothing": {
+               "what": "D44's scorer on the same 160 seeds: D48's batch-of-100 pictures against the batch-of-20 pictures",
+               "both_right_d48_batch_100": round(float(b_old.mean()), 5), "both_right_batch_20": round(float(b_new.mean()), 5),
+               "pictures_whose_digit_or_colour_read_changed": int(((pd_o != pd_n) | (pc_o != pc_n)).sum())}}
+    d44.write_json(out, res)
+    print(json.dumps(res), flush=True)
+    if not passes:
+        raise SystemExit("b0-identity failed: the B0 arm does not reproduce the first identity run's pictures")
+
+
 def cmd_wait_identity(args):
-    f = ROOT / IDENTITY_RUN / "identity.json"
+    f = ROOT / IDENTITY_RUN / B0_IDENTITY_FILE
     end = time.time() + args.hours * 3600
     while not f.exists():
         if time.time() > end:
@@ -363,7 +410,7 @@ def cmd_wait(args):
 
 
 def b_pictures(arm, rows):
-    f = (D48_PLAIN_K20 if arm == "B0" else ROOT / arm_run(arm)) / "unseen.npz"
+    f = ROOT / arm_run(arm) / "unseen.npz"
     z = np.load(f)
     at = {int(s): i for i, s in enumerate(z["seed"])}
     idx = np.array([at[s] for _, _, s in rows])
@@ -377,9 +424,10 @@ def cmd_b_read(args):
     if (folder / "d50-b-read.json").exists():
         raise SystemExit("d50-b-read.json exists")
     checks_passed()
-    ident = json.loads((ROOT / IDENTITY_RUN / "identity.json").read_text())
+    ident = json.loads((ROOT / IDENTITY_RUN / B0_IDENTITY_FILE).read_text())
     if not ident["identity_passes"]:
-        raise SystemExit("the stage B identity has not passed")
+        raise SystemExit("the stage B identity (b0-identity) has not passed")
+    registered = json.loads((ROOT / IDENTITY_RUN / "identity.json").read_text())
     rows = d48.cut(d48.seeds_of("unseen"), B_PER_COMBINATION)
     combos = d48.combos_of(rows)
     if len(rows) != 1000 or len(combos) != 50:
@@ -388,8 +436,12 @@ def cmd_b_read(args):
     scorer = d44.load_scorer()
     boot = np.random.default_rng(BOOTSTRAP_SEED).integers(0, len(combos), size=(BOOTSTRAP, len(combos)))
     lo_q, hi_q = (100 - B_INTERVAL) / 2, 100 - (100 - B_INTERVAL) / 2
-    res = {"design": DESIGN, "bars": B_BAR_TEXT, "prediction": B_PREDICTION,
-           "identity": {k: ident[k] for k in ("identity_passes", "identity_seeds_equal", "all_pictures_equal")},
+    res = {"design": DESIGN, "note": B0_NOTE, "bars": B_BAR_TEXT, "prediction": B_PREDICTION,
+           "identity": {k: ident[k] for k in ("identity_passes", "identity_seeds_equal", "all_pictures_equal",
+                                              "side_note_deciding_nothing")},
+           "registered_identity_against_d48_failed": {k: registered[k] for k in ("identity_passes", "identity_seeds_equal",
+                                                                              "all_pictures_equal", "pixels_differing_total",
+                                                                              "diagnostic_batch_of_100") if k in registered},
            "pictures": "D44's 50 unseen combinations x the first 20 of D48's seeds of each (1,000); D44's scorer",
            "bootstrap": f"{BOOTSTRAP} resamples of the 50 combinations (seed {BOOTSTRAP_SEED}), percentile interval at {B_INTERVAL} "
                         f"percent ({lo_q}, {hi_q}), the same resamples for every arm",
@@ -436,10 +488,16 @@ def cmd_b_read(args):
     first = [i for i, (d, c, s) in enumerate(rows) if s == min(ss for dd, cc, ss in rows if (dd, cc) == (d, c))]
     sheet([pics[arm][first] for arm in B_ARMS],
           [f"{arm} K{B_ARMS[arm][0]} {B_ARMS[arm][1]}" for arm in B_ARMS], label_w=110).save(folder / "d50-b-sheet.png")
-    lines = ["# D50 stage B read: more corrector on the plain sum", "", f"Design: {DESIGN}", "", f"Bar (from the design): {B_BAR_TEXT}",
-             "", f"Prediction (from the design): {B_PREDICTION}", "",
-             f"Identity (K 20, size 0.05, 20 per combination against D48's pictures): passes {ident['identity_passes']}, identity seeds "
-             f"equal {ident['identity_seeds_equal']}/8, all compared {ident['all_pictures_equal']}", "",
+    sn = ident["side_note_deciding_nothing"]
+    lines = ["# D50 stage B read: more corrector on the plain sum", "", B0_NOTE, "", f"Design: {DESIGN}", "",
+             f"Bar (from the design): {B_BAR_TEXT}", "", f"Prediction (from the design): {B_PREDICTION}", "",
+             f"Identity (the B0 arm at the first 8 unseen combinations against the first identity run, both in batches of 20): passes "
+             f"{ident['identity_passes']}, identity seeds equal {ident['identity_seeds_equal']}/8, all compared "
+             f"{ident['all_pictures_equal']}. The registered identity against D48's batch-of-100 pictures: identity seeds equal "
+             f"{registered['identity_seeds_equal']}/8, all compared {registered['all_pictures_equal']}.", "",
+             f"Side note, deciding nothing: on those 160 seeds both right is {sn['both_right_d48_batch_100']} for D48's batch-of-100 "
+             f"pictures and {sn['both_right_batch_20']} for the batch-of-20 pictures; "
+             f"{sn['pictures_whose_digit_or_colour_read_changed']} picture's digit or colour read changed.", "",
              f"| Arm | K | Step (x sigma^2) | Unseen both right [{B_INTERVAL}% over combinations] | Digit right | Colour right | "
              "No stroke | Passes guard | Minus B0 (same seeds) |", "|---|---|---|---|---|---|---|---|---|"]
     for arm, a in res["arms"].items():
@@ -462,7 +520,7 @@ def main(argv=None):
     p.add_argument("--run", required=True)
     p.add_argument("--expert", choices=("digit", "colour"), required=True)
     p.add_argument("--resume", action="store_true")
-    for name in ("expert-read", "b-identity", "b-read"):
+    for name in ("expert-read", "b-identity", "b0-identity", "b-read"):
         sub.add_parser(name).add_argument("--run", required=True)
     p = sub.add_parser("wait-identity")
     p.add_argument("--run", required=True)
@@ -473,7 +531,7 @@ def main(argv=None):
     p.add_argument("--hours", type=float, default=8.0)
     args = ap.parse_args(argv)
     {"expert-sample": cmd_expert_sample, "expert-read": cmd_expert_read, "b-identity": cmd_b_identity,
-     "wait-identity": cmd_wait_identity, "wait": cmd_wait, "b-read": cmd_b_read}[args.stage](args)
+     "b0-identity": cmd_b0_identity, "wait-identity": cmd_wait_identity, "wait": cmd_wait, "b-read": cmd_b_read}[args.stage](args)
 
 
 if __name__ == "__main__":

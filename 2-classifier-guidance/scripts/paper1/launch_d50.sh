@@ -3,14 +3,18 @@
 # artifacts/notes/paper-1-investigation/review-experiment-designs.md, section "2026-12-09 14:20 UTC: D50" (commit daf97757); the
 # owner's "Do them now", 9 December. Batch partition (RTX 3060, 12 GB), four jobs, at most four D50 jobs at once.
 #
-#   bash launch_d50.sh all    four jobs:
-#     identity  paper1_d48.py sample at K 20, size 0.05, 20 per combination, first 8 unseen combinations (160 pictures), then
-#               paper1_d50.py b-identity against D48's plain-k20 pictures (exits 1 on a difference)
-#     a-b1      stage A (the digit expert's 2,000 pictures, the colour expert's 2,000, the read), then waits for the identity to
-#               pass, then B1 (K 20, size 0.15)
-#     b2        B2 (K 50, size 0.05), only after the identity job succeeds (afterok; cancelled if it fails)
-#     b3        B3 (K 50, size 0.15), only after the identity job succeeds; then waits for B1's and B2's npz files and runs
-#               stage B's read
+#   Stage A ran first (job 103075, commit 070dd528), with the registered identity against D48's batch-of-100 pictures (job 103074),
+#   which failed at 0 of 8 identity seeds: batch size changes floating-point results.
+#   B0 redrawn in batches of 20, supervisor's choice, 9 December, because batch size changes floating-point results: 115 of 160
+#   pictures differ, typically 2 pixels by 1 grey level. The 0.957 bar and the arm rule are unchanged.
+#
+#   bash launch_d50.sh b      four jobs, about 10.5 GPU-hours:
+#     b0        B0 (K 20, size 0.05, 20 per combination, batches of 20), then paper1_d50.py b0-identity: B0 at the first 8
+#               combinations equals the first identity run's 160 pictures byte for byte (exits 1 otherwise)
+#     b1        B1 (K 20, size 0.15), only after the b0 job succeeds (afterok; cancelled if it fails)
+#     b2        B2 (K 50, size 0.05), only after the b0 job succeeds
+#     b3        B3 (K 50, size 0.15), only after the b0 job succeeds; then waits for B1's and B2's npz files and runs stage
+#               B's read
 #   bash launch_d50.sh b-read  one job: stage B's read alone (if b3's wait ran out)
 #   Every sample line carries --resume, so the same line continues a job that its time limit cut off.
 #
@@ -36,26 +40,25 @@ COMMIT=$(git -C "$WT" rev-parse --short HEAD)
 running() { squeue -u "$USER" -h -o "%j" | grep -c '^paper1-d50' || true; }
 
 case "${1:-}" in
-all)
+b)
   [ "$(running)" -eq 0 ] || { echo "ABORT: D50 jobs are already queued"; exit 3; }
-  mkdir -p $P/paper1-d50-a $P/$B/identity $P/$B/plain-k20-s0.15 $P/$B/plain-k50-s0.05 $P/$B/plain-k50-s0.15
-  J1=$(sbatch $BATCH --time=01:30:00 --job-name=paper1-d50-identity $G identity \
-      $S sample --run $B/identity --system plain --set unseen --k 20 --size 0.05 --per-combination 20 --combinations 8 --resume \
-      + $D b-identity --run $B/identity)
-  log "D50 identity (K 20, size 0.05, 20 per combination, 8 combinations, against D48) from $COMMIT in $WT: $J1"
-  J2=$(sbatch $BATCH --time=06:00:00 --job-name=paper1-d50-a-b1 $G a-b1 \
-      $D expert-sample --run paper1-d50-a --expert digit --resume \
-      + $D expert-sample --run paper1-d50-a --expert colour --resume \
-      + $D expert-read --run paper1-d50-a \
-      + $D wait-identity --run $B --hours 3 \
-      + $S sample --run $B/plain-k20-s0.15 --system plain --set unseen --k 20 --size 0.15 --per-combination 20 --resume)
-  log "D50 stage A then B1 (K 20, size 0.15) from $COMMIT in $WT: $J2"
-  J3=$(sbatch $BATCH --time=09:00:00 --dependency=afterok:$J1 --kill-on-invalid-dep=yes --job-name=paper1-d50-b2 $G b2 \
+  python3 -c "import json,sys; sys.exit(0 if json.load(open('$P/paper1-d50-a/d50-a-read.json'))['against_the_bars'] else 1)" \
+    || { echo "ABORT: stage A's read is missing"; exit 3; }
+  mkdir -p $P/$B/plain-k20-s0.05 $P/$B/plain-k20-s0.15 $P/$B/plain-k50-s0.05 $P/$B/plain-k50-s0.15
+  J1=$(sbatch $BATCH --time=03:00:00 --job-name=paper1-d50-b0 $G b0 \
+      $S sample --run $B/plain-k20-s0.05 --system plain --set unseen --k 20 --size 0.05 --per-combination 20 --resume \
+      + $D b0-identity --run $B/identity)
+  log "D50 B0 (K 20, size 0.05, batches of 20) then b0-identity from $COMMIT in $WT: $J1"
+  DEP="--dependency=afterok:$J1 --kill-on-invalid-dep=yes"
+  J2=$(sbatch $BATCH --time=04:00:00 $DEP --job-name=paper1-d50-b1 $G b1 \
+      $S sample --run $B/plain-k20-s0.15 --system plain --set unseen --k 20 --size 0.15 --per-combination 20 --resume)
+  log "D50 B1 (K 20, size 0.15) after $J1 from $COMMIT in $WT: $J2"
+  J3=$(sbatch $BATCH --time=08:00:00 $DEP --job-name=paper1-d50-b2 $G b2 \
       $S sample --run $B/plain-k50-s0.05 --system plain --set unseen --k 50 --size 0.05 --per-combination 20 --resume)
   log "D50 B2 (K 50, size 0.05) after $J1 from $COMMIT in $WT: $J3"
-  J4=$(sbatch $BATCH --time=14:00:00 --dependency=afterok:$J1 --kill-on-invalid-dep=yes --job-name=paper1-d50-b3 $G b3 \
+  J4=$(sbatch $BATCH --time=12:00:00 $DEP --job-name=paper1-d50-b3 $G b3 \
       $S sample --run $B/plain-k50-s0.15 --system plain --set unseen --k 50 --size 0.15 --per-combination 20 --resume \
-      + $D wait --run $B --files $B/plain-k20-s0.15/unseen.npz,$B/plain-k50-s0.05/unseen.npz --hours 6 \
+      + $D wait --run $B --files $B/plain-k20-s0.05/unseen.npz,$B/plain-k20-s0.15/unseen.npz,$B/plain-k50-s0.05/unseen.npz --hours 6 \
       + $D b-read --run $B)
   log "D50 B3 (K 50, size 0.15) then stage B's read, after $J1, from $COMMIT in $WT: $J4"
   ;;
@@ -64,5 +67,5 @@ b-read)
   R=$(sbatch $BATCH --time=01:00:00 --job-name=paper1-d50-b-read $G b-read $D b-read --run $B)
   log "D50 stage B read from $COMMIT in $WT: $R"
   ;;
-*) echo "usage: launch_d50.sh all | b-read"; exit 2 ;;
+*) echo "usage: launch_d50.sh b | b-read"; exit 2 ;;
 esac
