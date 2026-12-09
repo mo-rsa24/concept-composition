@@ -67,3 +67,4 @@ tables and diagrams the text loses.
 - [Eight questions the supervisors may ask](supervisor-questions-2026-12-09.md): LoRA, training, difference, prior work and CFGComposer, significance, data split, X-rays, the loss; with [the data split picture](supervisor-questions-data-split.png).
 - [Four methods, one term](four-methods-one-term.png): CoInD, DCFM, CFGComposer and Paper 1 on what each does with the term the plain sum misses, checked against [the CoInD PDF read](coind-read-from-pdf.md) and [the DCFM PDF read](dcfm-read-from-pdf.md).
 - [Joint against composed on unseen pairs](joint-vs-composed-unseen.png): CoInD Fig. 4a and Table 7a beside our D44c; asking one model for the pair beats composing its one-label predictions.
+- [When composition needs a learned term](when-composition-needs-a-learned-term.md): the missing term split into sampler error, interaction and marginal bias, the corrector diagnostic, and where each benchmark sits.
