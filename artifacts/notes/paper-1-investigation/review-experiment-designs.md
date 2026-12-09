@@ -3278,7 +3278,7 @@ k scenes of 3 red with 3 blue back to D31's pack (k = 10, 30, 100, 300); it is t
 claim on a rare combination, and its cost (D30's scale: about 70 GPU-hours for four rival trainings, plus corrections) is
 for the owner to weigh against D44k and D46k.
 
-## 2026-12-09 12:30 UTC: the owner's choice for Friday, and D31k
+## 2026-12-09 12:05 UTC: the owner's choice for Friday, and D31k
 
 The owner, in this session on 9 December: **D31k first, with D44k's first stage (k = 10, 100, 1,000) beside it, on
 Friday.** D46k is not chosen. Both D31k and D44k train joint-model rivals, so each launch needs the owner's yes typed in the
@@ -3334,7 +3334,7 @@ Run kind: the test of the data claim on a rare combination.
 
 **Order on Friday.** D31's own read (k = 0) comes first; D31k's stage one launches after it with D44k's stage one beside it.
 
-## 2026-12-09 13:05 UTC: D31k's bar, contact read as a guard (before any D31k picture)
+## 2026-12-09 12:07 UTC: D31k's bar, contact read as a guard (before any D31k picture)
 
 The supervisor wrote D31k's target from EXP-G-06's blind round on the 256 three-and-three cases: the joint model 246
 counts right and 256 contact, so the target is 241 and 251. On the same sheet the correction with all the data scores 249
@@ -3350,7 +3350,7 @@ it leads on counts. No D31k picture exists, so the bar is set now, once:
   the same or a smaller k with the guard holding, or is more than 10 ahead on counts at every k. **Null:** otherwise.
 - The copying rule, identity, prediction and cost are unchanged.
 
-## 2026-12-09 13:40 UTC: D44d (why the correction loses on seen pairs), D44s (scarce joint data on Coloured MNIST), and the diagnostic reading written first
+## 2026-12-09 12:24 UTC: D44d (why the correction loses on seen pairs), D44s (scarce joint data on Coloured MNIST), and the diagnostic reading written first
 
 The owner's yes (relayed by the supervisor, 9 December): design the Coloured MNIST diagnosis for Friday, then a
 scarce-joint-data version that mirrors CLEVR, inside the frame of
@@ -3493,7 +3493,7 @@ to 4.2 each; the joint model is a rival training), the diagnostic about 1.2. Per
 **Order on Friday.** D31's read, J1 (CLEVR's diagnostic), D44d, then D31k and D44k's stage one as chosen; D44s after D44d
 reads, since D44d says whether the correction's recipe needs re-tuning on Coloured MNIST first.
 
-## 2026-12-09 14:20 UTC: D50, is the unseen Coloured MNIST gap the experts' marginal bias? (stages A, B, C)
+## 2026-12-09 12:56 UTC: D50, is the unseen Coloured MNIST gap the experts' marginal bias? (stages A, B, C)
 
 The owner, typed in the supervisor session on 9 December: "Do them now." Written for launch as soon as it is committed; the
 bars and predictions below are fixed before any picture. The learned correction is not part of D50.
