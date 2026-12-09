@@ -1527,6 +1527,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-09 13:47 UTC (cluster clock), Paper 1, **D50 stage B relaunched** (commit 8de1f0df on `exec/paper1-d50`): 103102 B0 (K 20, step 0.05, batches of 20) then its identity against the 160 pictures already drawn; 103103 B1 (K 20, 0.15); 103104 B2 (K 50, 0.05); 103105 B3 (K 50, 0.15) then the read. 103103 to 103105 wait on 103102 and are cancelled if its identity fails. About 10.5 GPU-hours; read expected about 19:15 UTC at `/datasets/mmolefe/poe_repair_min/paper1/paper1-d50-b/d50-b-read.md`.
 
+2026-12-09 19:08 UTC (cluster clock), Paper 1, **D50 stage B read: the corrector leaves a gap.** Jobs 103102 to 103105 completed; B0's identity passed (8 of 8 seeds, 160 of 160 pictures). Unseen both-right, 1,000 pictures per arm: B0 (K 20, step 0.05) 0.616; B1 (K 20, 0.15) 0.716; B2 (K 50, 0.05) 0.679; B3 (K 50, 0.15) 0.757 but fails the guard (colour 0.987, 13 empty pictures). Best arm passing the guard 0.716 against the 0.957 bar: **B leaves a gap**. Prediction (best arm 0.68 to 0.75) held; no surprise. Colour is right on at least 0.987 everywhere; every error is the digit. Read: `/datasets/mmolefe/poe_repair_min/paper1/paper1-d50-b/d50-b-read.md`. **Stage C's condition holds** (A shows bias, B leaves a gap). C waits on the owner's yes to clone CoInD's code.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
