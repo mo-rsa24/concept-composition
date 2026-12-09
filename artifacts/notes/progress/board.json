@@ -2831,8 +2831,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-08T12:28:51+00:00",
-      "note": "fine-tune restarted; sampling chained (~06:30 UTC 9 Dec); sheet and reviewers on Friday"
+      "updated": "2026-12-09T11:28:05+00:00",
+      "note": "D31 joint tries done; correction tries rerun as 103021; sheet Friday"
     },
     {
       "id": "QI48",
@@ -2985,8 +2985,9 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "note": "restarted (resumed); read late 8 Dec",
-      "updated": "2026-12-08T12:36:13+00:00"
+      "note": "D46 read: against (correction 0.189, joint 0.814, plain sum 0.692)",
+      "updated": "2026-12-09T11:28:05+00:00",
+      "status": "done"
     },
     {
       "id": "QI59",
@@ -3013,8 +3014,9 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "note": "restarted, resumed; read ~16:30 UTC 8 Dec",
-      "updated": "2026-12-08T12:36:13+00:00"
+      "note": "D44b read: against (0.853 vs 0.994)",
+      "updated": "2026-12-09T11:28:05+00:00",
+      "status": "done"
     },
     {
       "id": "QI61",
@@ -3027,8 +3029,9 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "note": "restarted, resumed at update 6,000; read after 102396",
-      "updated": "2026-12-08T12:36:13+00:00"
+      "note": "D44c read: against (0.280 vs 0.848)",
+      "updated": "2026-12-09T11:28:05+00:00",
+      "status": "done"
     },
     {
       "id": "QI62",
@@ -3041,8 +3044,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "note": "restarted after the node failure; sheet ~12:30 UTC 9 Dec; reviewers on Friday",
-      "updated": "2026-12-08T12:28:51+00:00"
+      "note": "D30c blind sheet built; reviewers Friday",
+      "updated": "2026-12-09T11:28:05+00:00"
     },
     {
       "id": "QI63",
@@ -3055,8 +3058,9 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "note": "plain-sum arm done; correction arm restarted, read ~15:30 UTC 8 Dec",
-      "updated": "2026-12-08T12:36:13+00:00"
+      "note": "D48 read: against (correction 0.596 to 0.473 with the corrector; plain sum 0.380 to 0.637)",
+      "updated": "2026-12-09T11:28:05+00:00",
+      "status": "done"
     }
   ],
   "blocks": [
