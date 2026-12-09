@@ -1353,8 +1353,8 @@
       ],
       "state": "doing",
       "started": "2026-11-27T03:24:31+02:00",
-      "updated": "2026-12-09T12:22:38+00:00",
-      "note": "9 Dec: three-error frame written; CMNIST diagnosis and scarce-data design requested"
+      "updated": "2026-12-09T12:25:15+00:00",
+      "note": "9 Dec: D44d and D44s written (a283c7d2); Friday order: D31 read, J1, D44d, D31k, D44k"
     },
     {
       "id": "CT1",

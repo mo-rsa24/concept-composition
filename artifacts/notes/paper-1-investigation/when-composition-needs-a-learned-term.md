@@ -29,12 +29,16 @@ $$
 $$
 
 $r_\sigma$ asks: once you have seen the noisy picture, do the two conditions still tell you anything about each other?
-If not ($r_\sigma = 1$ everywhere) the plain sum is exact at that noise level. This is CFGComposer's copula score
+If not ($r_\sigma = 1$ everywhere) the plain sum is exact at that noise level. On CLEVR the subtracted model is the
+empty-scene expert, not an unconditioned one, so the exact form there is the four-cell odds ratio
+$\frac{p_\sigma(x \mid a,b)\,p_\sigma(x \mid \text{neither})}{p_\sigma(x \mid a)\,p_\sigma(x \mid b)}$, with each expert's own training
+scenes as its condition. This is CFGComposer's copula score
 (its Eq. 9) and the quantity CoInD's and DCFM's penalties drive to zero (the [four-methods figure](four-methods-one-term.png)).
 
 ## Three errors
 
-$\delta$ has three sources. The experts are trained models, so write $\hat p(x \mid a)$ for what expert $a$ learned.
+$\delta$ has three sources. In the formula, interaction and marginal bias are one term (both live in $r_0 \ne 1$ as the
+experts learned it); they are told apart only operationally, by which remedy closes the gap. The experts are trained models, so write $\hat p(x \mid a)$ for what expert $a$ learned.
 
 | Error | What it is | Zero when | Remedy | Needs joint examples? |
 |---|---|---|---|---|
@@ -46,7 +50,7 @@ A learned correction trained on joint data estimates errors 1, 2 and 3 together,
 consequences follow. Where joint data has no example of a combination, the correction learns that the combination is
 absent (D46: the correction pulls "smiling male" requests toward smiling women, 35.0 percent, and serious men, 28.4
 percent). Where the error is mostly sampler error, a correction pays for joint data to fix what a sampler fixes with
-none.
+none: it can learn the sampler error, but at a cost in joint data and, on Coloured MNIST so far, badly fitted.
 
 ## The diagnostic
 
@@ -67,7 +71,7 @@ sampler's settings are fixed and stated before the read.
 |---|---|---|---|
 | CLEVR, red touching blue | plain sum with 20 Langevin steps: 0 of the first 66 touching seeds meet (supervisor.md, 27 November) | interaction and marginal bias (lone-scene experts) dominate | wins at 800 to 1,300 joint scenes (D14, D30); ties at full data (EXP-G-06) |
 | Squares toy (exact) | sampler gap computed exactly: at most 8e-13 per pixel (P1-bg) | pure interaction | the corrector helps the learned term (0.895 to 0.996), not the plain sum (0.000) |
-| Coloured MNIST, seen pairs | plain sum 0.805 to 0.988 with 20 Langevin steps; joint 0.988 (D48) | sampler error | below the plain sum (0.758): the wrong tool, and under-tuned (the diagnosis design asks why) |
+| Coloured MNIST, seen pairs | plain sum 0.805 to 0.988 with 20 Langevin steps; joint 0.988 (D48) | sampler error | below the plain sum (0.758): costly here and badly fitted or overshooting (D44d separates the two) |
 | Coloured MNIST, unseen pairs | plain sum 0.380 to 0.637; joint 0.987 (D48) | sampler error plus a remainder: marginal bias (each digit expert saw 5 colours) or an under-run corrector (Friday option J2 separates them) | 0.596, below the corrected plain sum |
 | CelebA, smiling male held out | not run | marginal bias with zero examples; the true interaction between smiling and male is unmeasured | learns the absence (0.189 against the plain sum's 0.692) |
 
