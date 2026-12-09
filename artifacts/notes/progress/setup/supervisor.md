@@ -1519,6 +1519,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 - **D30c:** all trainings, samples and reads done; blind sheet `paper1-d30c-blind-626` built (job 102425); reviewers on Friday.
 - **D31:** joint tries done; the correction's tries (102715) aborted on mscluster136, which could not create the run folder on /datasets; resubmitted as 103021 with that node excluded (12-hour limit). Pick, quality and sheet on Friday.
 
+2026-12-09 12:06 UTC (cluster clock), Paper 1, **the owner chose (typed in the design session, 9 December) D31k first on Friday with D44k's first stage (k = 10, 100, 1,000) beside it; D46k not chosen.** D31k (design commit 47debbd0): each side continues from its own D31 model on the pack plus k nested 3-and-3 scenes for 13,000 updates, D31's counter fixed; about 15 GPU-hours per k (4.9 the rival). Its target, written into the design before any D31k picture: EXP-G-06's joint model on the 256 three-and-three cases read counts right 246 and contact 256 (`paper1-g06-blind-626/blind-read.json`), so the target is 241 and 251. Both D31k and D44k train joint-model rivals and need the owner's yes typed in this session on Friday; D31's own read comes first.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.

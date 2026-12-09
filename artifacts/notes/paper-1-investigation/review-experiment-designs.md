@@ -3311,7 +3311,7 @@ Both sides at each k on one blind sheet (512 pictures per k), read with D30's br
 **The target and the bar, in D14 and D30's shape.** The target is the full-data joint model's level on the same 256 cases
 (EXP-G-06, which trained on all 6,546 scenes including 3 and 3), minus 5 on counts right and on contact (D14's 10 of 626,
 scaled to 256 cases). Its two numbers are read from EXP-G-06's blind round on those cases and written into this file
-before any D31k picture is sampled. For each side, its **k at target** is the smallest grid k at which both its counts
+before any D31k picture is sampled. **EXP-G-06's joint model, blind, on the 256 cases at 3 and 3: counts right 246, contact 256, so the target is counts right 241 and contact 251** (`/datasets/mmolefe/poe_repair_min/paper1/paper1-g06-blind-626/blind-read.json`, set `joint_layout_given_four_tries`, third entry of `counts_right_by_count` and `contact_by_count`; the correction on the same sheet read 249 and 251). For each side, its **k at target** is the smallest grid k at which both its counts
 right and its contact reach the target. **Supports the correction:** its k at target is at least one grid step below the
 joint model's, and at its own k at target it is ahead by more than 10 on counts or contact, neither more than 5 behind,
 paired test p below 0.05 (D30's bar). **Against:** the joint model reaches the target at the same or a smaller k, or is
