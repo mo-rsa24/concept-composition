@@ -63,3 +63,5 @@ falsification.
 tables and diagrams the text loses.
 
 - [Where the results stand, for an outside reviewer](paper-1-update-for-outside-review.md): the headline, what holds, what did not, the mechanism findings, and what is still running.
+
+- [Eight questions the supervisors may ask](supervisor-questions-2026-12-09.md): LoRA, training, difference, prior work and CFGComposer, significance, data split, X-rays, the loss; with [the data split picture](supervisor-questions-data-split.png).
