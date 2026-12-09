@@ -32,7 +32,11 @@ system at K = 20 (deciding nothing): finite pictures and the evaluation count 63
 Subcommands (outputs under /datasets/mmolefe/poe_repair_min/paper1/<run>/; nothing is overwritten):
   identity   the identity above; identity.json; exits 1 if any of the 24 identity pictures differs
   sample     --system plain | corr, --set unseen | seen, --k 20; refuses until the identity has passed; --resume reloads
-             finished combinations and redraws a cut-off one whole, checking the pictures already written
+             finished combinations and redraws a cut-off one whole, checking the pictures already written. Added for D50's
+             stage B (review-experiment-designs.md, "2026-12-09 14:20 UTC: D50", commit daf97757): --k 50 is allowed beside 20,
+             --size sets the corrector step as a fraction of sigma^2 (default 0.05, D48's), --per-combination N keeps the first N
+             seeds of each combination (drawn as one batch of N), and --combinations N keeps the first N combinations (D50's
+             identity only). With none of them given the command draws what it drew for D48.
   wait       waits until the named runs' npz files exist (so a job can run the read once the other arms finish)
   read       every number the design names, the bars' comparisons, the prediction beside
 Usage: launch_d48.sh holds the real lines.
@@ -63,6 +67,7 @@ NETS_PER_EVALUATION = {"plain": 3, "corr": 3 + d44.APPLICATIONS, "joint": 1}
 
 # The design, copied before any picture is drawn
 K_VALUES = (20,)                                       # K = 0 is D44's pictures; K = 5 dropped by the owner's trim
+SAMPLE_K = (20, 50)                                    # sample also draws K = 50 for D50's stage B; the read stays at K_VALUES
 CORRECTOR_SIZE = 0.05                                  # eta = 0.05 sigma^2, the squares toy's size
 assert ps.CORRECTOR_SIZE == CORRECTOR_SIZE and ps.CORRECTOR_SEED_OFFSET == 200000
 SEEN_PER_COMBO = 20                                    # the seen half: the first 20 seeds of each seen combination
@@ -117,6 +122,20 @@ def combos_of(rows):
     return sorted({(d, c) for d, c, _ in rows})
 
 
+def cut(rows, per_combination=0, combinations=0):
+    """D50: the first per_combination seeds of each combination (sorted), then the first `combinations` combinations; 0 keeps all."""
+    if per_combination:
+        by = {}
+        for d, c, s in rows:
+            by.setdefault((d, c), []).append(s)
+        keep = {(d, c): set(sorted(v)[:per_combination]) for (d, c), v in by.items()}
+        rows = [(d, c, s) for d, c, s in rows if s in keep[(d, c)]]
+    if combinations:
+        first = set(combos_of(rows)[:combinations])
+        rows = [(d, c, s) for d, c, s in rows if (d, c) in first]
+    return rows
+
+
 # ---------------------------------------------------------------------------------------------------------------------------------------
 # sampling
 
@@ -132,9 +151,9 @@ class Counted:
         return self.f(x, s, step, second)
 
 
-def draw(den, seeds, k):
+def draw(den, seeds, k, size=CORRECTOR_SIZE):
     """D44's draw (its starting noise, 32-step Heun) with push_corrector as the after-step hook at K > 0; at K = 0 no hook."""
-    hook = ps.push_corrector(den, seeds, k, CORRECTOR_SIZE) if k > 0 else None
+    hook = ps.push_corrector(den, seeds, k, size) if k > 0 else None
     return ps.heun(den, d44.starting_noise(seeds), ps.sigmas(), after_step=hook)
 
 
@@ -213,8 +232,10 @@ def cmd_identity(args):
 
 @torch.no_grad()
 def cmd_sample(args):
-    if args.k not in K_VALUES:
-        raise SystemExit(f"--k must be one of {K_VALUES}; K = 0 is D44's own pictures")
+    if args.k not in SAMPLE_K:
+        raise SystemExit(f"--k must be one of {SAMPLE_K}; K = 0 is D44's own pictures")
+    if not args.size > 0:
+        raise SystemExit("--size must be above 0")
     ident = ROOT / SAMPLE_RUN / "identity" / "identity.json"
     if not ident.exists() or not json.loads(ident.read_text())["identity_passes"]:
         raise SystemExit("the identity has not passed")
@@ -225,7 +246,7 @@ def cmd_sample(args):
         return
     if setdir.exists() and any(setdir.iterdir()) and not args.resume:
         raise SystemExit(f"{setdir} already holds files; --resume continues it without overwriting")
-    seeds = seeds_of(args.set)
+    seeds = cut(seeds_of(args.set), args.per_combination, args.combinations)
     make, paths = load_system(args.system)
     resumed = {"combinations_reloaded": 0, "combinations_redrawn_with_files_present": 0, "files_present_checked": 0,
                "files_present_differing": 0, "unreadable_files_moved_aside": []}
@@ -248,7 +269,7 @@ def cmd_sample(args):
             resumed["combinations_reloaded"] += 1
             continue
         den = Counted(make(d, c, len(ss)))
-        imgs = d44.crop28(d44.decode(draw(den, ss, args.k)))
+        imgs = d44.crop28(d44.decode(draw(den, ss, args.k, args.size)))
         calls.add(den.calls)
         sub.mkdir(parents=True, exist_ok=True)
         if present:
@@ -270,11 +291,12 @@ def cmd_sample(args):
     if calls and calls != {evaluations_per_picture(args.k)}:
         raise SystemExit(f"evaluations per picture {sorted(calls)}, expected {evaluations_per_picture(args.k)}")
     d44.write_json(folder / f"{args.set}-timing.json", {
-        "system": args.system, "set": args.set, "k": args.k, "corrector_size": CORRECTOR_SIZE, "pictures": int(len(arr)),
+        "system": args.system, "set": args.set, "k": args.k, "corrector_size": args.size, "pictures": int(len(arr)),
+        "per_combination": args.per_combination or None, "combinations": args.combinations or None,
         "networks": paths, "evaluations_per_picture": evaluations_per_picture(args.k),
         "network_calls_per_picture": evaluations_per_picture(args.k) * NETS_PER_EVALUATION[args.system],
         "resume": resumed if args.resume else None, "seconds": round(time.time() - begin, 1), "device": ps.device_name()})
-    print(json.dumps({"system": args.system, "set": args.set, "k": args.k, "pictures": int(len(arr)),
+    print(json.dumps({"system": args.system, "set": args.set, "k": args.k, "size": args.size, "pictures": int(len(arr)),
                       "seconds": round(time.time() - begin, 1)}), flush=True)
 
 
@@ -435,6 +457,9 @@ def main(argv=None):
     p.add_argument("--system", choices=ARM_SYSTEMS, required=True)
     p.add_argument("--set", choices=("unseen", "seen"), required=True)
     p.add_argument("--k", type=int, required=True)
+    p.add_argument("--size", type=float, default=CORRECTOR_SIZE, help="D50: the corrector step as a fraction of sigma^2 (default 0.05)")
+    p.add_argument("--per-combination", type=int, default=0, help="D50: the first N seeds of each combination (default all)")
+    p.add_argument("--combinations", type=int, default=0, help="D50's identity: the first N combinations (default all)")
     p.add_argument("--resume", action="store_true")
     p = sub.add_parser("wait")
     p.add_argument("--run", required=True)
