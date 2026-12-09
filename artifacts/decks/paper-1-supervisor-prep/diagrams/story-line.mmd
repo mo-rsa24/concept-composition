@@ -1,0 +1,10 @@
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'monospace', 'primaryColor': '#ffffff', 'primaryBorderColor': '#222222', 'primaryTextColor': '#111111', 'lineColor': '#222222'}}}%%
+flowchart LR
+  A["1. Where we were<br/>ICLR attempt<br/>and its reviews"] --> B["2. Why this problem<br/>touching objects<br/>on CLEVR"]
+  B --> C["3. Who is close<br/>DCFM and CoInD"]
+  C --> D["4. Our method<br/>3 frozen experts<br/>plus a small correction"]
+  D --> E["5. What it achieves<br/>counts, touching,<br/>data needed, cost"]
+  E --> F["6. Where it stops<br/>limits and<br/>what is pending"]
+  classDef plain fill:#ffffff,stroke:#222222,stroke-width:2px,color:#111111
+  class A,B,C,D,E,F plain
+  style D fill:#eaf1ff,stroke:#a8c7fa,stroke-width:3px

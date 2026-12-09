@@ -15,7 +15,7 @@ for name, x, y, c in pts:
     dx = 0.06 if x < 2 else -0.06; ha = "left" if x < 2 else "right"
     yo = {405: 8, 401: -5}.get(y, 0)
     ax.annotate(f"{name}: {y}", (x, y), xytext=(x + dx, y + yo), va="center", ha=ha, fontsize=9.5)
-ax.axhline(407, color="#c0392b", ls="--", lw=1); ax.text(3.1, 398, "joint model trained on the same 7,274 scenes, with layout repair: 407", color="#c0392b", fontsize=9, ha="center", va="top")
+ax.axhline(407, color="#c0392b", ls="--", lw=1); ax.text(3.1, 398, "joint model, same 7,274 scenes, with layout repair: 407 at 0.2x compute (one try; best of 5 reads 606, P1-dd)", color="#c0392b", fontsize=9, ha="center", va="top")
 ax.axhline(0, color="k", lw=0.5)
 ax.set_xlim(0.7, 4.8); ax.set_ylim(330, 540)
 ax.set_xlabel("compute per picture, in multiples of Method A's network calls (Method A = 315 calls)")

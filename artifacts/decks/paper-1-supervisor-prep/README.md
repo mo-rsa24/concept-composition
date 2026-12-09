@@ -1,12 +1,23 @@
 # Paper 1 supervisor briefing: composing two separately trained image models where their objects touch
 
-This folder prepares the owner to explain Paper 1 to their supervisor from the ground up: what it does, how it
-differs from its nearest rivals (DCFM above all), what it found, and where it can go next. The five-minute version
-is the [one-page brief](one-page-brief.md); the questions a supervisor is likely to ask, with short answers and
-sources, are in [the likely questions](likely-questions.md). Every number below is as of 2 December 2026 and names
-the file it comes from. Every claim about another paper is marked **[read]** (the page was opened for this briefing),
-**[table]** (taken from the project's rival-numbers table `artifacts/notes/progress/targets/numbers.csv`, whose cells
-an earlier session read from the cited page) or **[recalled]** (not checked; re-read before citing).
+This folder prepares the owner to explain Paper 1 to their supervisors: what it does, how it differs from its nearest
+rivals (DCFM above all), what it found, and where it can go next.
+
+**Start with the talk.** [The slides](slides/slides.md) hold 13 slides with one picture each. [The script](script.md) is
+one plain paragraph per slide and explains the method. [The appendix](appendix.md) holds the versions of the method, the
+joint-model baselines, the outside papers as printed and the evaluation protocol. [The likely questions](likely-questions.md)
+hold short answers with sources, and the five-minute version is the [one-page brief](one-page-brief.md).
+[The status page](STATUS.md) and [the open questions](open-questions.md) list what is confirmed and what is not.
+
+**The current main result** is the final version of our method against the joint model given the same layout and the same
+picking rule, both read blind on the same 626 unseen requests: exact counts 617 against 612, red touches blue 614
+against 624, both right 606 against 610, at 1,681 against 530 network calls per picture. The sections below were written
+on 2 December and describe earlier versions (best counts 442 of 626 in one try, 514 with four tries); they are the
+history behind that result, and every number in them names its file.
+
+Every claim about another paper is marked **[read]** (the page was opened for this briefing), **[table]** (taken from the
+project's rival-numbers table `artifacts/notes/progress/targets/numbers.csv`, whose cells an earlier session read from the
+cited page) or **[recalled]** (not checked; re-read before citing).
 
 ## Outline
 
@@ -79,7 +90,7 @@ entries):
 
 | Version | Both counts right | Red meets blue | All three together | Compute multiple |
 |---|---:|---:|---:|---:|
-| Plain sum, no correction | not blind-counted: every touching picture is a purple blend (automatic: 0 of 626 meet, 619 mostly purple) | 0 (automatic) | 0 | 1.0 (no correction calls) |
+| Plain sum, no correction | not blind-counted: every touching picture is a dark merged blob (automatic: 0 of 626 meet, 619 mostly one dark colour) | 0 (automatic) | 0 | 1.0 (no correction calls) |
 | Method A, 1 try | 354 | (not called in that round) | (not called) | 1.0 |
 | **B442, 1 try** | **442** | **562** | **407** | **1.056** |
 | Method A, best of 4 | 474 | 578 | 433 | 4.0 |
@@ -110,7 +121,7 @@ updates), `2-classifier-guidance/scripts/paper1/paper1_interaction.py`, `paper1_
 
 ### Rung 2: the two experts and their plain sum
 
-<a href="figures/zoom-2-experts-and-plain-sum.png"><img src="figures/zoom-2-experts-and-plain-sum.png" width="520" alt="Four rows of four pictures: red expert alone, blue expert alone, plain sum (dark purple blends), and plain sum plus correction (separate red and blue objects)."></a>
+<a href="figures/zoom-2-experts-and-plain-sum.png"><img src="figures/zoom-2-experts-and-plain-sum.png" width="520" alt="Four rows of four pictures: red expert alone, blue expert alone, plain sum (dark merged blobs), and plain sum plus correction (separate red and blue objects)."></a>
 
 Each row is one test case drawn four ways from the same starting noise; the rows are the first test seeds in seed
 order, not chosen by result. The red and blue experts alone draw their own objects. The plain sum, taken on the
@@ -267,7 +278,7 @@ compared with Paper 1 on the rival's own benchmark.
 
 | Counterpart | Problem | Method | Benchmark | Best number (unit, source) | Limit | Relation to Paper 1 |
 |---|---|---|---|---|---|---|
-| **Composable Diffusion**, Liu et al., arXiv 2206.01714, ECCV 2022 | combine concepts (AND, NOT) from conditional diffusion models | sum each concept's score difference from the unconditional score | CLEVR object positions, 128 by 128, 30,000 training images; Relational CLEVR; FFHQ | CLEVR accuracy (share of 5,000 images with every asked position right, by a classifier): 86.42 % at 1 position, 59.20 % at 2, 31.36 % at 3 (Table 1, p11) [read] | assumes the concepts are independent; accuracy falls with each added concept | the plain sum is this rule, with two separately trained experts and an empty-scene model; on touching scenes it draws purple blends (0 of 626 meet, automatic) |
+| **Composable Diffusion**, Liu et al., arXiv 2206.01714, ECCV 2022 | combine concepts (AND, NOT) from conditional diffusion models | sum each concept's score difference from the unconditional score | CLEVR object positions, 128 by 128, 30,000 training images; Relational CLEVR; FFHQ | CLEVR accuracy (share of 5,000 images with every asked position right, by a classifier): 86.42 % at 1 position, 59.20 % at 2, 31.36 % at 3 (Table 1, p11) [read] | assumes the concepts are independent; accuracy falls with each added concept | the plain sum is this rule, with two separately trained experts and an empty-scene model; on touching scenes it draws merged blobs (0 of 626 meet, automatic) |
 | **Reduce, Reuse, Recycle**, Du et al., arXiv 2302.11552, ICML 2023 | a sum of scores is not the score of the product, so reverse diffusion samples the wrong thing | energy-based parameterisation and MCMC samplers (Langevin, HMC) during sampling | CLEVR cube positions, a model composed with itself | 72.7 % accuracy at 5 cubes with HMC, against 57.4 % for Liu's sampler (Table 2, p6) [read] | fixes sampling error only; cannot add what the models never learned | **compared now:** Langevin steps on the plain sum (null) and on B442's corrected score (-41 and -62 counts right of 384 tuning cases, automatic; supervisor.md, P1-ap) |
 | **Projective composition**, Bradley et al., arXiv 2502.04549, 2025 | when is composing diffusion models exact | theory: exact when factors are independent and occupy disjoint parts ("projective") | CLEVR location-conditioned, single-object models composed | all 6 asked objects in the right place in 97 of 100 images at 6 composed locations, counted by hand (p17) [read]; first clear failure at 7 (benchmark spec) [table] | needs disjoint factors | touching objects break disjointness: it predicts the plain sum's failure on exactly Paper 1's test cases |
 | Local mechanisms, Bradley et al., arXiv 2509.16447, ICML 2026 | why location-conditioned models count past their training | locality of the learned score | CLEVR location-conditioned, 128 by 128 | Kmax (the most objects that "sometimes succeed", by a ResNet-18 on 1,024 samples): 5 when trained on 1 object (Exp. 2L), 7 on 1 to 3, 10 on 1 to 5 (Table 1, p3) [read] | one network asked at each location, trained 16 times longer than our runs (benchmark spec) [table] | Paper 1's composition is not location-conditioned; its counts do not transfer to unseen count pairs (0 of 256 at 3 and 3, P1-aa) |
@@ -297,11 +308,11 @@ gets 161 both-right, and with only their sum 230, against Method A's 266 (automa
 
 ### Positives
 
-**The correction turns purple blends into touching objects, and the best version counts right on 442 of 626 in
-one try and 514 of 626 with four.** Every row below is drawn on the same 12 test cases, the first four touching
+**The correction turns merged blobs into touching objects. The version tested on 2 December counted right on 442 of 626 in
+one try and 514 of 626 with four; the final version counts right on 617 of 626.** Every row below is drawn on the same 12 test cases, the first four touching
 seeds at each asked count in seed order, not chosen by result:
 
-<a href="figures/findings-same-cases-every-version.png"><img src="figures/findings-same-cases-every-version.png" width="620" alt="Grid of 8 rows by 12 columns: red expert alone, blue expert alone, plain sum (dark purple blends), Method A, B442, B442 best of 4, Method A best of 4, joint model with repair; each tile labelled with the blind reviewers' red and blue counts and whether they meet."></a>
+<a href="figures/findings-same-cases-every-version.png"><img src="figures/findings-same-cases-every-version.png" width="620" alt="Grid of 8 rows by 12 columns: red expert alone, blue expert alone, plain sum (dark merged blobs), Method A, B442, B442 best of 4, Method A best of 4, joint model with repair; each tile labelled with the blind reviewers' red and blue counts and whether they meet."></a>
 
 On these 12 cases, by blind count, both counts right: Method A 11, B442 10, B442 best of 4 11, Method A best of 4
 12, joint model with repair 10; red meets blue: 11, 9, 12, 11, 8. Twelve cases are too few to rank versions (here
@@ -391,8 +402,8 @@ colour-blob counter, which under-reads (Method A 299 automatic against 354 blind
 | Method A, 1 try | 354 | (not called) | blind | 1.0 | P1-ad |
 | Joint model alone | 311 | 522 | automatic | unknown | 30 November summary |
 | Paste: each colour drawn alone, lower object on top | 199 | 517 | automatic | unknown | 30 November summary |
-| SuperDiff AND | (purple blends) | 0 | automatic | not recorded | P1-d |
-| Plain sum (Composable Diffusion's rule) | (purple blends) | 0 | automatic | 1.0 | P1-an |
+| SuperDiff AND | (merged blobs) | 0 | automatic | not recorded | P1-d |
+| Plain sum (Composable Diffusion's rule) | (merged blobs) | 0 | automatic | 1.0 | P1-an |
 | DCFM, CoInD, Logical Guidance, Bradley et al., FKC | not yet compared | not yet compared | | | |
 
 ## 8. Where the method can go
@@ -440,6 +451,8 @@ the numbers this briefing had to mark unknown.
 | `figures/zoom-1-whole-system.png` | rung 1 diagram | `make-figures/ladder.py`, from supervisor.md and the Paper 1 code |
 | `figures/zoom-2-experts-and-plain-sum.png` | rung 2: lone experts, plain sum, Method A on 4 test cases | `ladder.py`, pictures from `paper1-first-lone-red`, `paper1-first-lone-blue`, `paper1-first-row-plainsum`, `paper1-methodA-joint4-w192-u48k-twice/rows` |
 | `figures/zoom-3-correction-network.png` | rung 3: the correction network's inputs, layers, outputs | `ladder.py`, from `paper1_interaction.py` |
+| `figures/zoom-3b-training-against-sampling.png` | training against sampling: where a corrector can act, and what the correction's target holds | `make-figures/train_vs_sample.py`, from `paper1_interaction.py` (`training_loss`, `interaction_denoiser`) |
+| `figures/zoom-3c-exact-toy-split.png` | exact split of the correction into sampling gap and interaction on the 16 by 16 squares toy | copy of `artifacts/notes/progress/paper1-exact-toy-split.png`; supervisor.md 3 December 08:48 (P1-bg, commit aa0ee177) |
 | `figures/zoom-4-one-denoising-step.png` | rung 4: one step in numbers (illustrative) with real finished pixels | `ladder.py`; sigmas from `paper1_sample.py` |
 | `figures/dcfm-fig3-toy-missing-mode.png` | DCFM Figure 3, p4 | cropped from `targets/pdfs/2606.10153.pdf` by `make-figures/crop_dcfm.py` |
 | `figures/dcfm-fig4-method-overview.png` | DCFM Figure 4, p6 | same |
@@ -448,10 +461,36 @@ the numbers this briefing had to mark unknown.
 | `figures/dcfm-fig8-generated-xrays.png` | DCFM Figure 8, p8 | same |
 | `figures/dcfm-fig9-xray-fid-vs-utility.png` | DCFM Figure 9, p8 | same |
 | `figures/paper-1-against-dcfm-what-each-sees.png` | Paper 1 and DCFM side by side, stage by stage | `make-figures/vs_dcfm.py` |
-| `figures/findings-same-cases-every-version.png` | 8 versions on the same 12 test cases, blind calls on each tile | `make-figures/grid_main.py`, calls from blind rounds P1-ad, P1-af, P1-aq |
+| `figures/findings-same-cases-every-version.png` | 8 versions on the same 12 test cases, blind calls on each tile | `make-figures/grid_main.py`, calls from blind rounds P1-ad, P1-af, P1-aq; the joint-model column's compute label reads 0.2x (measured 0.1694 s against 0.7655 s per picture, supervisor.md); still the 2 December set of versions, to be replaced |
+| `review/adversarial-review-prep-session.md` | independent adversarial review of the Paper 1 programme as of 6 December: 17 findings with severity, falsification table, order of work | written by this session from the deep dive, supervisor.md, the register v1, the G-04 protocol and the code; sent to the supervisor |
+| `figures/zoom-level-1-whole-system.png` | level 1 of the refreshed ladder: the whole system, four tries, autoguidance, layout input, with the networks drawn as U-Nets | `make-figures/zoom_level1.py`; sizes from `paper1_interaction.py`, `paper1_joint_model.py`; counts from supervisor.md |
+| `figures/ladder-0p5-overview.png` | level 0.5, figure 1: one real case (2 red + 2 blue, seed 20000) from noisy input to the kept picture, annotated explainer style | `make-figures/ladder_overview.py`; pictures from `paper1-first-lone-red`, `paper1-first-lone-blue`, `paper1-first-row-plainsum`, `paper1-d13-pick` |
+| `figures/ladder-0p5-expert-u.png` | level 0.5, figure 2: one frozen expert drawn as a U, each stage showing the red expert's real feature map for the 2 red scene (seed 20000, noise level 1; all channels reduced to 3 colours by principal components), skip arrows, the noise-level and count lane, one block opened in 3 steps | `make-figures/unet_feature_maps.py` (runs the real red expert, loop-6 r-full EMA 0.100) then `make-figures/ladder_expert_u.py`; sizes from `paper1-joint-rival/edm2/log.txt` |
+| `figures/ladder-0p5-correction-net.png` | level 0.5, figure 3 (current): the final version's correction as a network: each CLEVR input as a stack of channel sheets, the layout lane, the U as slabs with the 3 x 3 window and one block opened, the conditioning layers as circles, 3-channel correction and 2-channel centre maps out, and a panel reading the correction as a change to the score, with the measured sizes (plain move 1.00, correction 0.071, root mean square over the latent, noise level 1) | `make-figures/correction_feature_maps.py` then `make-figures/ladder_correction_net.py`; structure from `paper1_interaction.py` and `paper1_d11_layout.py` |
+| `figures/ladder-0p5-plain-sum.png` | level 0.5, figure 4: the plain sum drawn three ways: as networks (three frozen U-Nets with feature maps, the sum node, the trained correction U-Net, the add), arrows tip to tail at the measured lengths (red 0.086, blue 0.084, sum 0.137, correction 0.071, angle 73 degrees, root mean square over the latent, noise level 1), and the overlap of two densities (schematic), with the lone red, lone blue, plain sum and final pictures for the 2 + 2 request | `make-figures/correction_feature_maps.py` and `make-figures/unet_feature_maps.py` then `make-figures/ladder_plain_sum.py`; pictures under `paper1-first-lone-red`, `paper1-first-lone-blue`, `paper1-first-row-plainsum`, `paper1-d13-pick` |
+| `figures/ladder-0p5-sampler.png` | level 0.5, figure 5: one denoising step on the request's real pictures (plain sum plus correction gives the guess, the move is 28% of the way at step 18's noise levels 1.174 to 0.845), then the 32 steps in a row with the recipe: correction applied twice on steps 0 to 15 and once on 16 to 31, repair at step 14, removal at step 18, autoguidance on 23 to 31 at weight 1.5, four tries, about 1,681 network calls per picture | `make-figures/ladder_sampler.py`; recipe facts from `paper1-d13-tries-626/d13-try0-c2/summary.json` |
+| `figures/ladder-0p5-correction-u.png` | earlier version of figure 3 (plain tiles, no network sheets or score panel): the final version's correction (the only trained network) as a small U with real feature maps on the 2 red and 2 blue request (seed 20000, noise level 1): 12 joined input channels, layout input, 64 x 64 and 32 x 32 stages, 3-channel correction and 2-channel centre maps out, added to the plain sum | `make-figures/correction_feature_maps.py` (runs the real experts and `paper1-d11-layout/interaction-final.pt`) then `make-figures/ladder_correction_u.py`; structure from `paper1_interaction.py` and `paper1_d11_layout.py` |
+| `figures/results-b1-table.png` | one bar per method for ours and the joint model on counts right, red touches blue and both right, of 626, from the same blind sheet | `make-figures/results_scorecard.py`; blind-read.json of `paper1-g06-blind-626` |
+| `figures/results-b2-side-by-side.png` | results: the same request and seed drawn by the joint model given the layout and by our final version given the layout, four tries each on one blind sheet, three blocks (first requests in seed order, joint wrong and ours right, ours wrong and joint right) with blind marks | `make-figures/results_side_by_side.py`; `paper1-g06-blind-626` call files (rows joint_layout_given_four_tries, correction_layout_given_four_tries) |
+| `figures/results-b3-counts-against-calls.png` | results: counts right and touching right (of 626, blind) against network calls per picture, one point per measured version, ours joined in the order parts were added (not a fit), three joint baselines | `make-figures/results_cost_graph.py`; same blind-read.json rounds as the results table (one-try point and the four-try and guidance calls copied from supervisor.md) |
+| `figures/results-b4-story.png` | results: where we started, what went wrong, what went right: one request (2 red + 2 blue, seed 20000) drawn by each of eight versions in build order with its blind counts and touching, and five dead ends with their numbers | `make-figures/results_story.py`; blind-read.json of `paper1-p1ad`, `p1af`, `p1cu`, `p1dd`, `d10`, `d12`, `d13` rounds; dead-end numbers from supervisor.md |
+| `figures/ladder-0p5-overview-simple.png` | main talk figure 1: one request from noise to the kept picture in five stages, with three frozen experts and one trained correction | `make-figures/ladder_overview_simple.py` |
+| `figures/ladder-0p5-plain-sum-simple.png` | main talk figure 4: why the plain sum misses touching objects, the overlap picture and four real pictures | `make-figures/ladder_plain_sum_simple.py` |
+| `figures/ladder-0p5-sampler-simple.png` | main talk figure 5: one denoising step repeated 32 times, with its five phases | `make-figures/ladder_sampler_simple.py` |
+| `figures/results-b5-data-needed.png` | ours against the joint model at 800, 1,300 and 6,546 joint scenes, exact counts of 626 | `make-figures/results_data_need.py` |
+| `figures/story-iclr-reviews.png` | from the ICLR reviews to this paper | `make-figures/story_iclr_reviews.py` |
+| `figures/story-related-work.png` | how ours differs from the closest papers | `make-figures/story_related_work.py` |
+| `figures/story-qualitative.png` | the same requests drawn by both methods, with the 15 and 19 requests only one gets right | `make-figures/story_qualitative.py` |
+| `figures/story-evaluation.png` | the 626 unseen requests, the 384 tuning requests and how reviewers score | `make-figures/story_evaluation.py` |
+| `diagrams/story-line.png` | the six steps of the talk | `make-figures/story_diagrams.py` |
+| `diagrams/claim-map.png` | the five claims and the evidence for each | `make-figures/story_diagrams.py` |
+| `figures/results-b5-few-scenes.png` | results: the joint model against our correction trained on 100 and 500 joint scenes, measured points only: M (both counts right and touching) by how long the joint model trained, and the share of pictures copying a training scene beside it; corrections as horizontal lines | `make-figures/results_data_curve.py`; `paper1-d5b-snapshots/table.md` (D5b). D14 and D30 (best version and layout-given joint model at 500 and 1,000 scenes) are not read yet |
+| `figures/results-b6-where-we-still-fail.png` | results: where our final version still fails: the first three real failures of each type (too many, too few, not touching) from the final recipe's blind read, and seven measured limits with numbers and sources | `make-figures/results_limits.py`; `paper1-g06-blind-626` (row correction_layout_given_four_tries); limit rows from supervisor.md (G-06, D24, D5b, D26, D44 to D47, P1-q) |
+| `figures/ladder-0p5-expert-unet.png` | earlier, denser version of figure 2: the frozen expert U-Net block by block (3 encoder and 4 decoder blocks per stage, attention at 16 x 16 and 8 x 8), one block opened, the noise-level and count conditioning | `make-figures/ladder_expert_unet.py`; structure from EDM2's `networks_edm2.py` (Block, UNet), weights per stage from the layer table in `paper1-joint-rival/edm2/log.txt` (124,202,021 weights) |
 | `figures/findings-counts-against-compute.png` | blind counts right against compute | `make-figures/charts.py`, numbers from supervisor.md |
 | `figures/findings-blind-round-2-dec.png` | the 2 December blind round | copy of `artifacts/notes/progress/paper1-blind-round-p1aq.png` |
 | `figures/findings-contact-transfers-counts-do-not.png` | contact and counts per count pair, trained on 1+1 only against all nine | copy of `artifacts/notes/progress/paper1-reuse-grid.png` |
+| `figures/findings-joint-data-curve.png` | counts right and contact at 1,500, 3,000, 7,274 joint scenes (automatic) | `make-figures/joint_data_curve.py`, supervisor.md 3 December 06:58 |
 | `figures/limits-where-b442-still-fails.png` | B442's failures by kind, seed order within kind | `make-figures/grid_limits.py`, calls from blind round P1-af |
 | `figures/limits-langevin-steps-rearrange-layout.png` | Langevin steps on the corrected score rearrange layouts | copy of `artifacts/notes/progress/paper1-langevin-corrected-score.png` |
 | `figures/next-where-the-method-can-go.png` | map of next experiments by state | `make-figures/charts.py` |

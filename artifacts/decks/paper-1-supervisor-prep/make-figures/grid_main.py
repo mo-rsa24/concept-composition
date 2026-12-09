@@ -14,7 +14,7 @@ rows = [
  ("best version B442, 1 try (1.06x)", lambda k, s: (tabs["b442"][(k, s)]["path"], tabs["b442"][(k, s)])),
  ("B442, best of 4 (4.2x)", lambda k, s: (tabs["b442_best4"][(k, s)]["path"], tabs["b442_best4"][(k, s)])),
  ("Method A, best of 4 (4x)", lambda k, s: (tabs["methodA_best4"][(k, s)]["path"], tabs["methodA_best4"][(k, s)])),
- ("joint model + repair (1.1x)", lambda k, s: (tabs["joint_repair"][(k, s)]["path"], tabs["joint_repair"][(k, s)])),
+ ("joint model + repair (0.2x)", lambda k, s: (tabs["joint_repair"][(k, s)]["path"], tabs["joint_repair"][(k, s)])),
 ]
 T, LW, HEAD, CAP, FOOT = 128, 270, 66, 34, 64
 W = LW + T * len(cols); H = HEAD + (T + CAP) * len(rows) + FOOT

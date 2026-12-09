@@ -1,0 +1,12 @@
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'monospace', 'primaryColor': '#ffffff', 'primaryBorderColor': '#222222', 'primaryTextColor': '#111111', 'lineColor': '#222222'}}}%%
+flowchart LR
+  C1["Claim 1<br/>Close to the joint model<br/>on counts and touching"] --> E1["617 against 612 exact counts<br/>614 against 624 touching<br/>626 unseen requests"]
+  C2["Claim 2<br/>Needs far fewer<br/>joint scenes"] --> E2["800 scenes: ours by 6, not significant<br/>1,300 scenes: ours by 14, p 0.035"]
+  C3["Claim 3<br/>The price is more compute"] --> E3["1,681 against 530<br/>network calls per picture"]
+  C4["Claim 4<br/>It still fails sometimes"] --> E4["20 of 626 requests<br/>7 too many, 2 too few,<br/>11 not touching"]
+  C5["Claim 5<br/>Other data sets"] -.-> E5["Coloured MNIST: a loss, 0.60 against 0.99<br/>CelebA and X-ray: not run yet"]
+  E2 -.-> P["Pending Friday<br/>second training seed"]
+  classDef plain fill:#ffffff,stroke:#222222,stroke-width:2px,color:#111111
+  class C1,C2,C3,C4,C5,E1,E2,E3,E4,E5,P plain
+  style P fill:#f1f3f5,stroke:#868e96,stroke-width:2px,stroke-dasharray:5 5
+  style E5 fill:#fdecec,stroke:#c92a2a,stroke-width:2px
