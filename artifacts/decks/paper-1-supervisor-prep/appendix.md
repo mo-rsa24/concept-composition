@@ -76,3 +76,7 @@ The main talk uses the last row. Each row was read on its own blind sheet, so co
 ## A8. DCFM and CFGComposer
 
 The DCFM figures, in order of the core path: [at a glance](figures/dcfm-overview.png), [what goes in and out](figures/dcfm-shapes.png), [the problem](figures/dcfm-regime-overview.png), [digit and colour composed](figures/dcfm-digit-colour.png), [how labels reach the network](figures/label-to-network.png), [what it reports](figures/dcfm-results.png), [the outside results](figures/outside-benchmarks.png). Backups: [Stage I](figures/dcfm-stage1.png), [DCFM-A](figures/dcfm-a.png), [DCFM-B](figures/dcfm-b.png), [sampling](figures/dcfm-sampling.png), [the dense card](figures/dcfm-training-card.png), [against ours](figures/dcfm-vs-ours.png), [four methods, one term](figures/four-methods-one-term.png), [our method on Coloured MNIST](figures/ours-coloured-mnist.png), [the proposed experiment](figures/replicate-dcfm-with-ours.png). CFGComposer: [overview](figures/cfgcomposer-regime.png), [training](figures/cfgcomposer-training.png), [sampling and our rebuild](figures/cfgcomposer-sampling.png), [results](figures/cfgcomposer-results.png). Sources: [the DCFM coverage map](coverage-dcfm.md) and [the CFGComposer coverage map](coverage-cfgcomposer.md).
+
+## A9. How our best method works
+
+[The 32 steps](figures/method-timeline.png), [the layout input](figures/method-layout-input.png), [the repair](figures/method-repair.png) and [autoguidance](figures/method-autoguidance.png). Slides: [the method backup](slides/backup-method.md).

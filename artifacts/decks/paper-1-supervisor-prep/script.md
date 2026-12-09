@@ -195,3 +195,21 @@ Partly. Their toy is two attributes with two values each, so four combinations, 
 ### D8c. Four methods, one term
 
 This picture, drawn by the supervisor session from the two papers read in full, puts four methods on one line. The joint denoiser is the plain sum plus a term, delta, that the plain sum misses. CoInD and DCFM push delta to zero. CFGComposer estimates it from a joint model and adds it back. Ours learns it from a few joint scenes and adds it. CoInD trains one network, asked four ways, with a penalty only at the combinations it has seen. DCFM keeps each image's full labels inside its silos, uses the same network's own both-labels output in the penalty, and has no joint model or joint teacher. Its sampler, guidance and architecture are not stated in the paper. Neither CoInD nor DCFM uses the word interaction; it is our word for delta.
+
+## How our best method works
+
+### M1. The 32 steps, and why each choice sits where it does
+
+A picture is made in 32 steps from pure noise. The first 16 steps decide the layout and the counts. From about step 15 the counts settle, and a small learned counter can read them reliably by step 22. So the choices sit where the evidence put them. The correction is applied twice per step. Where the two passes go does not matter: on 384 tuning cases, two at every step got 203 right, and three on steps 0 to 15, 8 to 23 or 16 to 31 got 207, 212 and 211. At step 14 and again at step 18 there is a repair. At step 22 we pick one of four tries by the counter's count. On steps 23 to 31 each expert's guess is pushed away from a weaker copy of itself. These placements came from probes and from registered screens whose bars were written before each run, not from theory. I did not re-read the screen for the second repair at step 18.
+
+### M2. The layout input
+
+The layout is not a picture of the objects. It is two maps of 64 by 64 pixels, one for red and one for blue, with a small bright dot at each object's centre. The centre is the mean of the object's visible pixels, taken from the renderer's object masks, and the dot is a bump 1.5 pixels wide. At sampling, each request is given the two maps of one training scene with the same count, picked by the request's seed through a fixed shuffle. The 728 held-out scenes are never used. So the layout is joint data used at sampling time. The maps go through one new 3 by 3 convolution and are added to the correction's first convolution. That convolution starts at zero, so the correction starts exactly as before. With it, blind counts rose from 600 to 617 with contact kept. But 250 of the 626 pictures, 0.40, are nearest to the training scene whose layout they were given, so the layout is followed and partly that scene's look with it. The joint model we compare with is given the same layout input.
+
+### M3. The repair at step 14
+
+At step 14 the sampler's guess of the clean picture is too blurry to count: only 10 percent of cases show their final counts there. So it looks ahead to the finished picture with a few quick steps, and reads that preview with a counter. If a colour has too few objects, a copy of that colour's median-size object is placed in free floor space nearest the others. If it has too many, the smallest is blanked. The noisy picture is shifted by the edit, which is the same as re-noising the edited guess with the noise the sampler already holds. The shift alone is mostly washed out, so the edited pixels are also held for 8 steps.
+
+### M4. Autoguidance
+
+Autoguidance pushes each expert's guess away from a weaker copy of itself: the guided guess is g plus w times the difference between the expert's guess d and the guide's guess g, with w 1.5. The guide is the same network stopped early, an early snapshot at one eighth of its training. We had to retrain the guides for our experts, because only the final snapshots were kept. We use it only on steps 23 to 31. Used on all steps it cut the realism score from 647 to 284, but missing objects rose from 11 to 51 and counts and contact dropped. Used on steps 16 to 31 there were still 43 missing objects. On steps 23 to 31 the realism score fell from 647 to 298, with missing objects at 13, counts within 1 and contact within 8.
