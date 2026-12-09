@@ -3349,3 +3349,146 @@ it leads on counts. No D31k picture exists, so the bar is set now, once:
   at that k ahead by more than 10 on counts with the paired test p below 0.05. **Against:** the joint model reaches 241 at
   the same or a smaller k with the guard holding, or is more than 10 ahead on counts at every k. **Null:** otherwise.
 - The copying rule, identity, prediction and cost are unchanged.
+
+## 2026-12-09 13:40 UTC: D44d (why the correction loses on seen pairs), D44s (scarce joint data on Coloured MNIST), and the diagnostic reading written first
+
+The owner's yes (relayed by the supervisor, 9 December): design the Coloured MNIST diagnosis for Friday, then a
+scarce-joint-data version that mirrors CLEVR, inside the frame of
+[when composition needs a learned term](when-composition-needs-a-learned-term.md). Nothing launches before Friday.
+
+### A check of the frame
+
+The identity is right as written (Bayes' rule three times; the priors are constant in x). Three precisions:
+
+1. **Which reference.** The note's form divides by the unconditioned p_σ(x), which fits Coloured MNIST and CelebA. On CLEVR
+   the third model is the empty-scene expert and the experts model "red only" and "blue only", so the exact form there is
+   the four-cell odds ratio of [the residual reading](reading-the-residual.md): δ = σ² ∇ log [P(both)P(empty) /
+   (P(red only)P(blue only))], every probability judged from the noisy picture. Both are the same identity with a different
+   fourth cell.
+2. **Errors 2 and 3 are one term in the formula.** δ is a single log ratio; how much of it is "interaction" and how much
+   "marginal bias" depends on which marginal one calls the target. They separate only operationally, as the note's second
+   read says: what debiasing the experts without the target cell fixes is marginal bias, what only joint examples fix is
+   interaction. The paper should define them that way.
+3. **A correction learns error 1 too.** Trained on joint data at every noise level, it estimates the whole δ, including the
+   part a corrector would fix with no data. On Coloured MNIST it is therefore not the wrong tool in principle but a costly
+   one, and there badly fitted: it scores 0.758 on seen pairs it trained on, against the plain sum's 0.805 (D48, no
+   corrector steps), and 0.709 against 0.922 on D44c's split. D44d asks why.
+
+### The diagnostic reading, written before each method result
+
+The cheapest form, for every benchmark: the plain sum with D48's corrector settings (20 Langevin steps after each Heun
+step, step 0.05σ², noise from a generator seeded 200,000 + seed), on the benchmark's own evaluation cases or a fixed subset
+of them, read by the benchmark's own scorer, beside the joint model's existing number. Written as two lines before the
+method runs: the reading ("reaches the joint model": within 0.03 on a 0-to-1 score, or within 10 cases of 626 on CLEVR;
+"well below": more than 0.10, or more than 30 cases), and the prediction it implies for the correction (reaches: the
+correction can at best tie, at a cost in joint data; well below: the correction should help where joint examples exist).
+
+| Benchmark | Diagnostic run | Status |
+|---|---|---|
+| CLEVR touching (D14, D30, D31, D31k) | J1: the plain sum with the corrector on the 626 touching cases, which include D31's 256 three-and-three cases; about 2 GPU-hours | to run first on Friday |
+| Coloured MNIST, D44's split (D44k) | D48's plain-sum arm: 0.988 seen, 0.637 unseen, joint 0.988 and 0.987 | done: reaches on seen pairs, well below on unseen |
+| Coloured MNIST, scarce joint data (D44s) | the plain sum of D44s's experts with the corrector, after the experts train and before any correction or rival | inside D44s, step 2 |
+| CelebA (D46, D46k if ever run) | the plain sum with the corrector on D46's networks, 2,000 samples asked for smiling male (about 7 GPU-hours) | offered, not chosen |
+
+### D44d: why the correction scores below the plain sum on seen pairs
+
+**Question.** On the seen combinations it trained on, why does the correction draw the right digit less often than the plain
+sum (D48 with no corrector steps: 0.758 against 0.805; D44c's split: 0.709 against 0.922)? Four candidate reasons, one arm
+each: it is applied twice and overshoots; it is too strong at every noise level; it is wrong in one band of noise levels;
+or it is a poor fit to its own data.
+
+**Networks.** D44's experts and correction, unchanged; D44c's for the second split in arms 1 and 2. No training. Sampling
+is D44's: 32-step Heun from each seed's own starting noise, single try, no repair.
+
+**Arms, each on D48's 1,000 seen-pair seeds (20 per seen combination), read by D44's scorer.**
+
+0. **Fit, no sampling.** On D44's validation images of seen combinations, the denoising error of the plain sum, the plain
+   sum plus one application and plus two, at each of the 32 sampler noise levels, 8 noise draws per image, shared across
+   the three. If the correction lowers the error at every level, it fits its data and the harm comes from sampling; where
+   it raises it, it is a poor fit there.
+1. **Applications:** 0 (the plain sum), 1 and 2 (D44's), at full strength. Also on D44c's networks.
+2. **Strength of one application:** 0.25, 0.5 and 0.75 (0 and 1 are in arm 1). Also 0.5 on D44c's networks.
+3. **Noise band:** one application on steps 0 to 10 only, 11 to 20 only, 21 to 31 only (σ above 8.3, 8.3 to 0.6, below 0.6).
+4. **Where the digit flips.** For every seed where the plain sum's digit is right and D44's correction's is wrong, both are
+   rerun from the same noise with every step's state saved; the scorer reads the digit of each step's clean-picture guess
+   (D = x minus σ times the step's slope); the flip step is the first step after which the two reads differ and stay
+   different. Reported as a histogram over those seeds.
+5. **D44b's transferable parts** (late weight 0, autoguidance on steps 23 to 31, four tries with D44b's pick) on the same
+   seen seeds, as a separate arm: what the CLEVR recipe's sampler parts do here.
+
+**Bars, on the seen-pair both-right share, bootstrap over the 50 seen combinations, 95 percent.**
+- **Overshoot (the fix is in the sampler):** some arm of 1 to 3 reaches at least the plain sum's share plus 0.03 with the
+  interval of its lead over the plain sum above 0. Then Paper 1's recipe is re-tuned per benchmark before any Coloured MNIST
+  method result is reported.
+- **Poor fit (the fix is in training):** no arm of 1 to 3 beats the plain sum by 0.03, and arm 0 shows the correction raising
+  the denoising error at some noise level by more than 5 percent. Arm 3 and arm 4 name the band.
+- **Neither:** otherwise, reported as found.
+
+**Identity.** At strength 0 and at 0 applications the sampler reproduces the plain sum's pictures byte for byte at 8 seeds;
+at 2 applications and strength 1 it reproduces D48's no-corrector correction pictures at 8 seeds.
+
+**Prediction.** Overshoot at about 0.5: one application at full strength reaches 0.80 to 0.83, and the strength sweep peaks
+between 0.5 and 0.75. Poor fit at about 0.35, with the harm in the middle band (steps 11 to 20) where the digit's shape is
+settled, and the flip step between 9 and 15. A surprise would be the correction raising the denoising error at high noise
+(steps 0 to 10), where it should help most.
+
+**Cost, from D44's measured times (RTX 3060; 1,000 pictures with two applications about 0.15 GPU-hours).** Arms 1 to 3 and 5
+about 1.6 GPU-hours, arm 4 about 0.2, arm 0 about 0.2: about 2 GPU-hours. No rival training. Run kind: diagnosis.
+
+### D44s: Coloured MNIST with scarce joint data, built like CLEVR
+
+**Question.** With each concept learned from data that does not contain the other, and only N coloured digits as joint
+data, does the correction reach the full-data joint model's level at a smaller N than a joint model does?
+
+**The experts, each trained without the other concept, as CLEVR's.**
+- **Digit expert:** EDM2-xs at 28 × 28 (padded to 32), told the digit, trained on MNIST's 60,000 training digits in grey
+  (white strokes on black).
+- **Colour expert:** told the colour, trained on EMNIST's letters (not digits, so it never sees a digit's shape), each
+  letter's stroke (pixels above 0.5) coloured with one of D44's ten colours, uniformly. EMNIST is a public download
+  (torchvision) the supervisor fetches to `/datasets/mmolefe/emnist`.
+- **Reference (the empty-scene model's counterpart):** trained on the same letters in grey, told nothing. It holds neither
+  concept, so the plain sum D_digit + D_colour − D_reference is CLEVR's red + blue − empty with the four-cell identity exact,
+  and the interaction is visible in the pixels: the colour has to land exactly on the digit's strokes.
+
+**Joint data.** N coloured digits: MNIST training digits not used elsewhere in D44s's reads, each coloured with one of the
+ten colours, a fixed seeded choice, nested across N. **The grid: N = 50, 150, 500, 1,500, 5,000; staged 50, 500, 5,000
+first.** At 50 most of the 100 combinations have no example, so the read splits combinations with and without an example in
+that N. At 5,000 each combination has about 50.
+
+**Systems at each N.** (1) The plain sum (constant in N). (2) The correction on the frozen experts, D44's recipe, trained on
+the N joint images. (3) Rival A: a joint model told digit and colour, trained from scratch on the N images. (4) Rival B: the
+same network started from the digit expert, a colour embedding added at zero, fine-tuned on the N images. Each rival keeps
+its lowest-validation-loss checkpoint; the better rival at each N is the comparison.
+
+**The full-data level.** A joint model trained on all 60,000 training digits, each coloured uniformly with one of the ten
+colours (one more rival training). Its both-right share on the read is the level; the target is that share minus 0.03.
+
+**Step 2, the diagnostic reading, before any correction or rival trains:** the plain sum with D48's corrector on the read's
+first 1,000 pictures, written into this file with its prediction (as above).
+
+**Reads at each N.** 50 pictures for each of the 100 combinations (5,000), fixed seeds: both right by D44's scorer (a digit
+classifier on grey MNIST and the colour pixel rule; its check on real coloured test digits, at least 0.97, before any
+read). FID against coloured test digits. Copying share against the N joint images by D5b's measure.
+
+**Bar, in D14 and D30's shape.** Each system's N at target is the smallest grid N with both-right at or above the target.
+**Supports the correction:** its N at target is at least one grid step below the better rival's, and there it leads that
+rival by at least 0.05 with the interval over the 100 combinations above 0, FID no more than 10 percent above the rival's.
+**Against:** a rival reaches the target at the same or a smaller N, or leads by 0.05 at every N. **Null:** otherwise. The
+copying rule (above 0.10, a system cannot carry the claim at that N) applies; at N = 50 it is expected to bind on the
+rivals.
+
+**Identity.** The correction's output at zero reproduces the plain sum's pictures at 8 seeds. Rival B at update 0 equals the
+digit expert's output for every colour label.
+
+**Prediction.** Supports at about 0.5. The plain sum with the corrector reaches about 0.6 to 0.8 (the colour must follow the
+strokes, an interaction the experts cannot supply), so the correction has something to learn; it reaches the target by
+N = 500, rival B by 1,500 to 5,000, rival A not below 5,000. A surprise would be the corrected plain sum within 0.03 of the
+full-data joint model: then this benchmark has no interaction either, and the correction can only tie.
+
+**Cost, from D44's measured times (RTX 3060).** Once: three experts and the full-data joint model about 15.6 GPU-hours (3.8
+to 4.2 each; the joint model is a rival training), the diagnostic about 1.2. Per N: the correction about 5.9, rival A about
+3.8, rival B about 2, sampling about 1.5: about 13. Stage one (three N) about 39; all five about 65. In all, stage one about
+56 GPU-hours. Run kind: tests the data claim on a benchmark built like CLEVR, with the diagnostic written first.
+
+**Order on Friday.** D31's read, J1 (CLEVR's diagnostic), D44d, then D31k and D44k's stage one as chosen; D44s after D44d
+reads, since D44d says whether the correction's recipe needs re-tuning on Coloured MNIST first.
