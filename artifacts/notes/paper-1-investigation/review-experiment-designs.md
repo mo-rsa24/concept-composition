@@ -3333,3 +3333,19 @@ one blind round of 512 pictures. Stage one about 45 GPU-hours and three blind ro
 Run kind: the test of the data claim on a rare combination.
 
 **Order on Friday.** D31's own read (k = 0) comes first; D31k's stage one launches after it with D44k's stage one beside it.
+
+## 2026-12-09 13:05 UTC: D31k's bar, contact read as a guard (before any D31k picture)
+
+The supervisor wrote D31k's target from EXP-G-06's blind round on the 256 three-and-three cases: the joint model 246
+counts right and 256 contact, so the target is 241 and 251. On the same sheet the correction with all the data scores 249
+and 251: its full-data contact equals the target exactly. An absolute contact target would then decide D31k on one or two
+pictures near the ceiling, whichever side happens to clear 251, and could keep the correction off target at every k while
+it leads on counts. No D31k picture exists, so the bar is set now, once:
+
+- **k at target is read on counts alone:** the smallest grid k at which a side's counts right reach 241.
+- **Contact is a guard at each k, as in D30:** a side is not credited at a k where its contact is more than 5 below the
+  other side's at the same k.
+- **Supports the correction:** its k at target at least one grid step below the joint model's, the guard holding there, and
+  at that k ahead by more than 10 on counts with the paired test p below 0.05. **Against:** the joint model reaches 241 at
+  the same or a smaller k with the guard holding, or is more than 10 ahead on counts at every k. **Null:** otherwise.
+- The copying rule, identity, prediction and cost are unchanged.
