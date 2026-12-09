@@ -2982,12 +2982,11 @@
       "needs": [
         "QI47"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "note": "D46 read: against (correction 0.189, joint 0.814, plain sum 0.692)",
-      "updated": "2026-12-09T11:28:05+00:00",
-      "status": "done"
+      "updated": "2026-12-09T11:28:05+00:00"
     },
     {
       "id": "QI59",
@@ -3011,12 +3010,11 @@
       "needs": [
         "QI56"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "note": "D44b read: against (0.853 vs 0.994)",
-      "updated": "2026-12-09T11:28:05+00:00",
-      "status": "done"
+      "updated": "2026-12-09T11:28:05+00:00"
     },
     {
       "id": "QI61",
@@ -3026,12 +3024,11 @@
       "needs": [
         "QI56"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "note": "D44c read: against (0.280 vs 0.848)",
-      "updated": "2026-12-09T11:28:05+00:00",
-      "status": "done"
+      "updated": "2026-12-09T11:28:05+00:00"
     },
     {
       "id": "QI62",
@@ -3055,12 +3052,11 @@
       "needs": [
         "QI56"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
       "note": "D48 read: against (correction 0.596 to 0.473 with the corrector; plain sum 0.380 to 0.637)",
-      "updated": "2026-12-09T11:28:05+00:00",
-      "status": "done"
+      "updated": "2026-12-09T11:28:05+00:00"
     }
   ],
   "blocks": [
