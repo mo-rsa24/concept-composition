@@ -34,6 +34,7 @@ tries).
 - [G: Coloured MNIST](#g-coloured-mnist)
 - [H: kept for Papers 2 and 3](#h-kept-for-papers-2-and-3)
 - [I: reading the residual](#i-reading-the-residual)
+- [J: what the 9 December reads say about when a correction helps](#j-what-the-9-december-reads-say-about-when-a-correction-helps)
 - [Suggested order for Friday](#suggested-order-for-friday)
 - [Where everything is](#where-everything-is)
 
@@ -112,7 +113,7 @@ The owner asked whether samplers other than Heun would make a difference. What i
 | C2 | **Langevin corrector steps in place of the second application** | D8 arm 6: KID 647 to 401, brightness matched real, contact 346 to 313 of 384 | combined with B1 to B4, it may keep the look and win back contact. The most promising sampler change for the shine |
 | C3 | **GAF's refinement loop** (keep one estimate of the clean picture, re-noise it with the same starting noise each step) at 8 and 16 steps | untested; on ImageNet 8 such steps scored FID about 16 against about 8 for Heun at 20 steps | per-try cost from 63 evaluations to 8 to 16 |
 | C4 | **A multistep solver that reuses past evaluations** (DPM-Solver++ 2M or UniPC, one evaluation per step) at 16 to 24 steps | untested here; EXP-B-06 (step counts) is registered and not run | per-try cost from 63 evaluations to about 16 to 24. The repairs at steps 14 and 18 must move to their noise levels (3.83 and 1.17), not their step numbers |
-| C5 | **The Langevin corrector on Coloured MNIST** (D48, running) | reads Friday against its bars; LOGSI's step size is 3 to 8 times larger than D48's | if it fails, the correction's errors are in its guess, not in the sampling |
+| C5 | **The Langevin corrector on Coloured MNIST** (D48, read 9 December, against the correction) | with 20 corrector steps the correction falls on unseen pairs (0.596 to 0.473) while the plain sum rises (0.380 to 0.637, and 0.805 to 0.988 on seen pairs, the joint model's level); see group J | the plain product is closer to right than its deterministic samples show; the correction's field is the worse one |
 
 A faster solver cuts our cost and the joint model's in the same proportion, so it does not narrow the ratio between the
 two. The ratio comes from how many networks run per evaluation (up to 8 for us, 2 for the joint model); options D2 and D3
@@ -148,7 +149,7 @@ are the ones that change it.
 
 | # | Option | Why | Cost |
 |---|---|---|---|
-| G1 | **Read D48** against its bars (correction with 20 corrector steps against none, unseen pairs) | separates a wrong guess from too little sampling | none |
+| G1 | **D48 is read** (9 December): against the correction on its bars (−0.123, interval −0.154 to −0.091; FID 9.28 above the 8.27 bar). The follow-ups are J2 and J3 | | none |
 | G2 | **Ask why the correction scores below the plain sum on seen pairs** (both right 0.743 against 0.808) | a correction that hurts where it was trained is fitting badly, not only failing to extrapolate; check training length, its size per noise level, and the seen-pair errors by digit | reads of existing runs |
 | G3 | **The classifier-form correction (E1) on Coloured MNIST**, where training is cheap | it can learn from the single-attribute data; the identity also explains why unseen pairs fail: their "both" term has no data behind it | a small training |
 | G4 | **Write down the identity's prediction for D31 before D31 reads**: the held-out combination's "both" term has no data, so the correction should struggle unless touching transfers from smaller counts | a prediction made before the result | a few lines |
@@ -182,6 +183,30 @@ correction does; I1 also decides whether a measure can predict which SDXL pairs 
 | I10 | **Redraw maps (off-manifold probe)**: re-noise a finished picture to noise 0.3 or 1.0, redraw it with the joint model asked for the same counts (8 draws averaged), and map the per-pixel change. Already run on one picture per set and count ([the sheet](/datasets/mmolefe/poe_repair_min/paper1/paper1-friday-options/residual-reading/figures/off-manifold-redraw-maps.png), 21 s on CPU): mean change at noise 1.0 of 0.012, 0.028, 0.038 for the plain sum against 0.006, 0.009, 0.010 for the best recipe, 0.007, 0.008, 0.011 for the joint model and 0.007, 0.009, 0.010 for real renders. To do: all 626 pictures per set, and the maps' share inside 3 pixels of contact | a per-picture implausibility map that needs no counter; first evidence that our pictures are as plausible per picture as real ones | CPU, minutes |
 | I11 | **Eigen-images of the denoiser's Jacobian in the middle window** (noise 13 to 3): for an exact denoiser the Jacobian is the posterior covariance over σ², so its top eigen-images show what the picture can still become; for the plain sum, eigenvalues outside 0 to 1 mark incoherence. Read Manor and Michaeli (2024) first | pictures of "fused or separate", "touching or not" while the sampler is deciding | seconds per state with Jacobian-vector products |
 
+## J: what the 9 December reads say about when a correction helps
+
+D44b, D44c, D46 and D48 all went against the correction (supervisor page, 9 December). Read from their own files:
+
+| Read | What the files show |
+|---|---|
+| D46, CelebA with smiling men held out (`paper1-d46-read/d46-read.json`) | the correction's pictures fall into the two seen neighbours of the held-out cell: smiling women 35.0 percent and serious men 28.4 percent, against 9.8 and 15.7 percent for the plain sum; both right 0.189 against 0.692 for the plain sum and 0.814 for the joint model |
+| D48, Coloured MNIST with 20 Langevin steps (`paper1-d48-read/d48-read.json`) | the plain sum on seen pairs rises from 0.805 to 0.988, the joint model's 0.988; on unseen pairs from 0.380 to 0.637. The correction reaches only 0.783 on seen pairs and falls to 0.473 on unseen ones. Every error is the digit; colour is right 0.98 to 1.00 everywhere |
+
+The reading: the correction learns the dependence in its training data, exactly as the odds-ratio identity says it should
+([the residual reading](reading-the-residual.md)). With a combination held out, that data says the combination never
+happens, so the correction pushes away from it. Where the two attributes do not interact in the pixels (digit and stroke
+colour, smile and gender), the plain product is close to right and fails mainly because the deterministic sampler does
+not sample it; Langevin steps recover most of it. On CLEVR touching objects the two experts' pixels do interact, which is
+where a correction is needed. So Paper 1's claim is about interaction in the pixels, not about unseen attribute
+combinations.
+
+| # | Test | Why | Cost |
+|---|---|---|---|
+| J1 | **The plain sum with Langevin steps on CLEVR touching cases**, and the correction with the same steps, same seeds, first try only, read by the counter and pixel contact | the control a reviewer will ask for after D48: if properly sampled products compose touching objects, the correction's value shrinks. The end-point theorem predicts they do not, because the product itself puts mass on red + blue − empty superpositions that are wrong where objects touch | about 2 GPU-hours |
+| J2 | **The plain sum on Coloured MNIST with LOGSI's larger step and more steps** (K 20, 50; step 0.05σ² and 0.15σ²) | does unseen both-right keep rising toward 0.99 (too little sampling) or stop near 0.64 (the digit expert never saw that digit in that colour) | about 3 GPU-hours |
+| J3 | **Why the correction is the worse field on seen MNIST pairs** (0.783 against 0.988 for the plain sum, both with Langevin): its size per noise level, and its errors by digit | a correction that hurts where it was trained is fitted badly, not only failing to extrapolate (G2 asks the same at K = 0) | reads of existing runs |
+| J4 | **Before D31 reads, write the prediction** from D46's pattern: with 3 red and 3 blue held out of all joint training, the correction may pull toward the seen counts (2 + 2, or wrong splits), while the layout still asks for six objects | D31 is the CLEVR version of D46's held-out cell | a few lines |
+
 ## Suggested order for Friday
 
 1. **Morning, no GPU:** read D48, D44b, D44c, D46 and D8 against their bars (A2, G1). The design session reads LOGSI,
@@ -194,7 +219,9 @@ correction does; I1 also decides whether a measure can predict which SDXL pairs 
 5. **Confirm** the winning recipe on the 626 evaluation cases with stop-at-first-accepted, a blind round, and the joint
    rival given the same shared changes.
 6. **Training items** in parallel where GPUs are free: E1's cheap direction check, then E1 or E2, G3.
-7. **Reading the residual:** I1 and I3 on day one (no GPU); I2 with the step-2 screens, since it can change the recipe;
+7. **J4 first thing Friday**, before D31's sheet is read; J1 with the step-2 screens, since it decides how Paper 1 frames
+   its claim.
+8. **Reading the residual:** I1 and I3 on day one (no GPU); I2 with the step-2 screens, since it can change the recipe;
    I4 to I7 after that, I5 and A5 sharing one logged run.
 
 ## Where everything is
