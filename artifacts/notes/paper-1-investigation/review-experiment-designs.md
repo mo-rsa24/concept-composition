@@ -3492,3 +3492,117 @@ to 4.2 each; the joint model is a rival training), the diagnostic about 1.2. Per
 
 **Order on Friday.** D31's read, J1 (CLEVR's diagnostic), D44d, then D31k and D44k's stage one as chosen; D44s after D44d
 reads, since D44d says whether the correction's recipe needs re-tuning on Coloured MNIST first.
+
+## 2026-12-09 14:20 UTC: D50, is the unseen Coloured MNIST gap the experts' marginal bias? (stages A, B, C)
+
+The owner, typed in the supervisor session on 9 December: "Do them now." Written for launch as soon as it is committed; the
+bars and predictions below are fixed before any picture. The learned correction is not part of D50.
+
+**The owner's hypothesis.** On seen pairs D48's corrector removes the sampler error (the plain sum 0.805 to 0.988, the joint
+model 0.988). The unseen gap that remains (0.637 against 0.987) is marginal bias in D44's experts: each digit expert was
+trained on each digit in only its 5 seen colours. D48's own read points the same way: on unseen pairs the colour is right on
+0.996 and every error is the digit, so the colour expert wins and the digit expert cannot draw its digit in a colour it never
+saw. Debiasing the experts and keeping the corrector should raise unseen pairs.
+
+**Networks and data.** D44's experts and data (`paper1-d44-train/{digit,colour,uncond}`, `paper1-d44-data`,
+`seen-combinations.json`), D44's scorer (its check stands), D48's corrector (`paper1_sample.push_corrector`, noise from a
+generator seeded 200,000 + seed).
+
+### Stage A: how biased each expert is (sampling only)
+
+**Run.** The digit expert alone, told digit d, 200 pictures for each of the 10 digits; the colour expert alone, told colour c,
+200 for each of the 10 colours; D44's 32-step Heun, no corrector, fixed seeds. The colour of each digit-expert picture by
+D44's pixel rule; the digit of each colour-expert picture by D44's grey digit classifier.
+
+**Read.** For the digit expert, the share of its pictures of digit d whose colour is one of d's 5 seen colours, averaged over
+the 10 digits; for the colour expert, the share of its pictures of colour c whose digit is one of c's 5 seen digits. A
+digit expert that has no colour preference beyond its data's would give 0.5 under the full 10 × 10 world; one faithful to its
+training data gives 1.0. **Bias present:** either share at least 0.80. The full 10 × 10 histograms are drawn beside it.
+
+**Prediction.** Both shares above 0.95: a faithful expert reproduces its data, and its data has no unseen pair. A surprise
+would be the digit expert below 0.80: then it already spreads its digits across colours, and the gap is not its bias.
+
+**Cost.** 4,000 pictures from one network each at 63 evaluations: under 0.2 GPU-hours.
+
+### Stage B: more corrector on the plain sum (this is J2)
+
+**Arms, on D44's unseen pairs, D48's first 20 seeds of each of the 50 combinations (1,000 pictures), read by D44's scorer.**
+The step size η is in D48's form, a fraction of σ².
+
+| Arm | Steps K | Step size | Source |
+|---|---|---|---|
+| B0 | 20 | 0.05 σ² | D48's plain-k20 pictures at those seeds (no new run) |
+| B1 | 20 | 0.15 σ² (LOGSI's default, translated) | new |
+| B2 | 50 | 0.05 σ² | new |
+| B3 | 50 | 0.15 σ² | new |
+
+**Guard, before an arm counts:** colour right on at least 0.98 and pictures with no stroke at most 0.01 (D48's plain-k20:
+0.996 and 0.001). A larger step can wipe pictures out, which the scorer alone would not show.
+
+**Bar.** **B closes the gap:** an arm passing the guard reaches unseen both-right of at least 0.957 (the joint model's 0.987
+minus 0.03). **B leaves a gap:** every arm passing the guard is below 0.957. The bootstrap interval over the 50 combinations
+(97.5 percent) is printed beside each.
+
+**Identity.** B0's numbers are recomputed from D48's saved pictures; a new run of B0's settings at 8 seeds reproduces them
+byte for byte (the identity for the new step-size flag).
+
+**Prediction.** Leaves a gap, at about 0.8: the best arm reaches 0.68 to 0.75, because more sampling cannot put mass where
+the digit expert has none. A surprise would be an arm at 0.90 or above.
+
+**Cost, from D48's measured times (RTX 3060; 20 steps cost 10.84 times D44's evaluations).** B1 about 1.2 GPU-hours, B2 and
+B3 about 2.9 each: about 7 GPU-hours.
+
+### Stage C: debiased experts (CoInD), sampled with the corrector
+
+**Runs only if A shows bias and B leaves a gap.** The rule is fixed here; the supervisor checks both lines before launching.
+
+**Code.** CoInD's public code (`github.com/sachit3022/compositional-generation`, MIT licence, about 5.7 MB as GitHub reports it,
+last pushed 26 March 2025). Its one submodule (`subpopulation_methods/group_DRO`) is a baseline C does not use and is not
+fetched. CoInD trains one network told the digit and the colour, each label hidden with probability 0.2 per picture
+(`p_null_mask`), so the one network gives the digit model, the colour model and the unconditioned model. Its penalty
+(`coind/score/trainer.py`, lines 104 to 110) is the squared difference between the joint noise guess plus the unconditioned
+one and the two single-label guesses, weighted by λ (`lambda_coind`). Its Coloured MNIST setting is a diffusers DDPM
+predicting noise (1,000 steps, linear schedule), its UNet of widths 56, 112, 168, 50,000 steps at batch 256
+(`configs/diffusion/cmnist_dm.yaml`).
+
+**Data.** D44's seen half exactly: D44's training images and labels, D44's colours and seen table, loaded by a small dataset
+class added beside CoInD's (CoInD's own Coloured MNIST uses its own palette and splits, which are not used).
+
+**Two trainings, the only difference λ.** **C0:** λ = 0 (the same code with no debiasing). **C1:** λ = 1, the value CoInD
+uses for its Shapes3D setting; its config leaves Coloured MNIST's λ at 0. C0 is the control that makes C clean: any gain of C1
+over C0 is the debiasing, not the code or the network.
+
+**Sampling.** Each network as an EDM denoiser through EDM's VP wrapper (D(x; σ) = x − σ ε at the DDPM step whose noise level is
+nearest σ), composed as the plain sum (digit model plus colour model minus unconditioned model, weight 1 each), with D48's
+corrector settings and D44's 32-step Heun. **Check of the wrapper:** on 1,000 seen-pair pictures with no corrector, both
+right within 0.03 of CoInD's own sampler at weight 1 on the same network; a larger difference stops C before the unseen read.
+
+**Read.** D44's unseen pairs, 40 seeds per combination (2,000 pictures), and 1,000 seen-pair pictures, D44's scorer.
+
+**Bar.** **Debiasing helps:** C1 leads C0 on unseen both-right by at least 0.05 with the bootstrap interval over the 50
+combinations (95 percent) above 0, and C1's seen both-right is no more than 0.05 below C0's. **Debiasing closes the gap:** in
+addition, C1 reaches 0.957. **Against:** C0 leads C1 by at least 0.05. **Null:** otherwise. Printed beside it, deciding
+nothing: C1 against D48's plain-k20 (0.637, D44's networks) and the joint model (0.987), mixed comparisons since the networks
+differ.
+
+**Prediction.** Helps, at about 0.5: C0 reaches about 0.6 to 0.7 on unseen pairs, as D44's experts do, and C1 about 0.75 to
+0.85. Closes at about 0.15. A surprise would be C1 no better than C0: then CoInD's penalty, applied to the seen half alone,
+does not reach the unseen pairs.
+
+**Cost (inferred; CoInD's UNet is smaller than EDM2-xs).** Two trainings of 50,000 steps at batch 256, about 3 to 5
+GPU-hours each on an RTX 3060; sampling with the corrector about 3. About 9 to 13 GPU-hours. No joint-model rival is trained.
+
+### Stage D (noted, not registered)
+
+The owner's alternative to CoInD: each attribute's direction learned as an average over the other attribute's seen values, a
+backdoor adjustment, then composed with the corrector. At the score level this targets the same quantity as CoInD's penalty
+(the single-attribute direction made the same whatever the other attribute is) by averaging instead of a penalty. It fits
+Paper 2's dials, where each dial is a direction, and is held for there.
+
+**Order.** A and B together (sampling only, about 7 GPU-hours), then the C rule, then C. Run kind: diagnosis of the unseen
+gap, the frame's second read (marginal bias against interaction).
+
+**What A and B need built.** A: a subcommand that samples one expert alone with a given label (D44's sampler, no composition),
+and its read. B: `paper1_d48.py sample` gains `--size` (the corrector step as a fraction of σ², default 0.05, D48's) and
+`--per-combination 20` (the first 20 seeds of each combination); with `--k 20 --size 0.05 --per-combination 20` it must
+reproduce D48's plain-k20 pictures at those seeds byte for byte.
