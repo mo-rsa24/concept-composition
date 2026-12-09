@@ -23,3 +23,7 @@ Drawn by `make_the_phd_layout.py` in this folder, which holds the tree as data a
 It is embedded in the repository README under "Where this repo sits in the PhD" and at the top of
 the PhD organogram. When the organogram's folders change, edit the tree in the script and run it
 again.
+
+## paper-order.md
+
+The four papers in the order set on 9 December 2026: interaction (1), clean dials (2), medical imaging (3), stacked dials (4), with how older files still number the stacked-dials paper as 2. [Open](paper-order.md).
