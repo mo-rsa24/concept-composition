@@ -65,3 +65,4 @@ tables and diagrams the text loses.
 - [Where the results stand, for an outside reviewer](paper-1-update-for-outside-review.md): the headline, what holds, what did not, the mechanism findings, and what is still running.
 
 - [Eight questions the supervisors may ask](supervisor-questions-2026-12-09.md): LoRA, training, difference, prior work and CFGComposer, significance, data split, X-rays, the loss; with [the data split picture](supervisor-questions-data-split.png).
+- [Four methods, one term](four-methods-one-term.png): CoInD, DCFM, CFGComposer and Paper 1 on what each does with the term the plain sum misses, checked against [the CoInD PDF read](coind-read-from-pdf.md) and [the DCFM PDF read](dcfm-read-from-pdf.md).
