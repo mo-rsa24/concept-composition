@@ -1545,6 +1545,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 UTC, Paper 1, **D53 study 1, CLEVR part read: "not shown".** Job 105021, commit 13397d38 on `exec/paper1-d53g`. Over the 3 × 3 grid of red count by blue count, touching's non-additive share sits below apart's at every barred noise level (σ 0.5: 0.0325 against 0.0426; σ 5: 0.0721 against 0.0947; intervals below 0). The constant common to all 9 cells holds 77% to 99% of the sum of squares. The builder set the grand mean aside (textbook two-way analysis of variance), decided on a 3-scene path test before the real read; both versions printed; the design session is asked to confirm. Supervisor's note to design: the count grid cannot see contact, which is present in every cell and so lands in the constant. Job 105022 (studies 1 to 3 on C0 and C1) waits on 104896. Read: `/datasets/mmolefe/poe_repair_min/paper1/paper1-d53g/clevr-read.md`.
 
+2026-12-10 UTC, Paper 1, **D53 rulings (design commit 627de900).** The constant's handling confirmed. The label grid cannot see contact, so CLEVR's "not shown" says nothing about contact or Bradley. Study 1c registered and handed to the builder: the constant's per-pixel energy within 3 pixels of contact against apart pictures' gap band, holds if at least twice at noise 0.5 to 5 with the interval above 1. Study 4b (block-restricted latent experts, under 0.5 GPU-hours, predicted 0.75 to 0.85) and a stronger-adversary VAE (about 1 GPU-hour) await the owner's yes.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
