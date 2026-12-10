@@ -27,3 +27,7 @@ again.
 ## paper-order.md
 
 The four papers in the order set on 9 December 2026: interaction (1), clean dials (2), medical imaging (3), stacked dials (4), with how older files still number the stacked-dials paper as 2. [Open](paper-order.md).
+
+## composition-taxonomy.md
+
+Why composing diffusion models fails, one row per error (sampler, marginal bias, interaction, stacking, in the wild), each with its test, its remedy, others' work and our paper, and the cat-dog hybrid as the worked example. [Open](composition-taxonomy.md).
