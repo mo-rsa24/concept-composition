@@ -43,6 +43,8 @@ sharing a frame). Clean scores plus a kept interaction head is the combination t
 
 ## What the taxonomy has to do to be a result
 
+How to tell the two middle rows apart is in [separating marginal bias from interaction](../paper-1-investigation/separating-bias-from-interaction.md).
+
 Each benchmark's diagnostic reading is written before its method result, so the taxonomy predicts the remedy rather
 than explaining it afterwards. Coloured MNIST, CelebA and CLEVR were run before the frame existed and illustrate it;
 D51 is the first case where the prediction comes first.

@@ -69,3 +69,4 @@ tables and diagrams the text loses.
 - [Joint against composed on unseen pairs](joint-vs-composed-unseen.png): CoInD Fig. 4a and Table 7a beside our D44c; asking one model for the pair beats composing its one-label predictions.
 - [When composition needs a learned term](when-composition-needs-a-learned-term.md): the missing term split into sampler error, interaction and marginal bias, the corrector diagnostic, and where each benchmark sits.
 - [Clean dials sketch](clean-dials-sketch.png): an illustrative architecture, not yet run: one dial per concept fitted together, a leakage probe, and a penalised interaction head.
+- [Separating marginal bias from interaction](separating-bias-from-interaction.md): six studies (grid analysis, linear probe, subspace angles, a disentangled VAE latent, counterfactual pairs, unsupervised decomposition), each with what it settles.
