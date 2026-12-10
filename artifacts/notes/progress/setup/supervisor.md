@@ -1535,6 +1535,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 02:19 UTC (cluster clock), Paper 1, **D50 stage C training launched on biggpu.** Smoke 104874 on mscluster106 (two Quadro RTX 8000): C0 10.5 GiB, 1.08 s per step (about 15.0 hours); C1 32.7 GiB, 2.56 s per step (about 35.6 hours). Training job 104896 (C0 on GPU 0, C1 on GPU 1, batch 256, 50,000 steps, resumable every 2,500 steps); step 1 from identical weights (noise loss 1.0824 each, C1's penalty 0.0965). Then 104897 (wrapper check, C0's pictures, the read) and 104898 (C1's pictures) on batch 3060s. Read expected about 36 to 40 hours after launch: `/datasets/mmolefe/poe_repair_min/paper1/paper1-d50-c/d50-c-read.md`. Commit 1b7ad060 on `exec/paper1-d50`.
 
+2026-12-10 UTC, Paper 1, **D53 study 4 (the VAE latent) amended and handed to a builder** at the owner's typed "design the VAE study now, then build and launch once the design is sound". Amendments at 57e3af36: DCI and MIG, a fresh MLP leakage probe (at most 0.20 each way, else "not separated"), KSG mutual information against shuffles, the PCA pair, β-VAE (β 4) and FactorVAE (γ 10) arms deciding nothing, and the oracle from D50 stage A's pictures. The registered bars are unchanged (swap gate 0.80; supports at 0.637 + 0.10). About 4.6 GPU-hours on batch 3060s; read expected 7 to 9 hours after the build starts. Branch `exec/paper1-d53v`.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
