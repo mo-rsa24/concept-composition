@@ -70,3 +70,4 @@ tables and diagrams the text loses.
 - [When composition needs a learned term](when-composition-needs-a-learned-term.md): the missing term split into sampler error, interaction and marginal bias, the corrector diagnostic, and where each benchmark sits.
 - [Clean dials sketch](clean-dials-sketch.png): an illustrative architecture, not yet run: one dial per concept fitted together, a leakage probe, and a penalised interaction head.
 - [Separating marginal bias from interaction](separating-bias-from-interaction.md): six studies (grid analysis, linear probe, subspace angles, a disentangled VAE latent, counterfactual pairs, unsupervised decomposition), each with what it settles.
+- [Identity plus effect: literature check](identity-plus-effect-literature.md): 51 papers in five families; the exact combination (identity-only and effect-only experts, a combiner learned from a few joint examples, held-out pairs) is new; closest are LoRA.rar, CFGComposer and MMDisCo.
