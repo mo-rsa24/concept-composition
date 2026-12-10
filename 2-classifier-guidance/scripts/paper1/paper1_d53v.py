@@ -745,7 +745,7 @@ def cmd_experts(args):
         log(already=str(out / "experts.json"))
         return
     sc = json.loads((ROOT / args.run / "vae-split" / "scores.json").read_text())
-    if not sc["swap"]["passes"]:
+    if not sc["swap"]["passes"] and not SMOKE:        # a smoke goes past the gate to check the code after it
         write_json(out / "experts.json", {"stopped": True, "reason": f"split swap gate {sc['swap']['both_right']} below {SWAP_GATE}"})
         log(stopped="swap gate below 0.80; the study stops here")
         return
@@ -913,7 +913,7 @@ def cmd_read(args):
     ex = json.loads((base / "experts" / "experts.json").read_text())
     comp = None
     oracle_x = None
-    if gate and not ex["stopped"]:
+    if (gate or SMOKE) and not ex["stopped"]:
         rows = request_rows("unseen")
         lab_d, lab_c = np.array([d for d, _, _ in rows]), np.array([c for _, c, _ in rows])
         pixel = d48.arm_pictures("plain", 20, "unseen", rows)
