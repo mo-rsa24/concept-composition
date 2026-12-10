@@ -3678,7 +3678,7 @@ pictures, about 0.1 GPU-hours. No sampling.
 
 **Order on Friday.** D51 and D52 together, after the Paper 1 runs already ordered.
 
-## 2026-12-10 03:20 UTC: D53, separating marginal bias from interaction (studies 1 to 4; 5 and 6 noted)
+## 2026-12-10 03:08 UTC: D53, separating marginal bias from interaction (studies 1 to 4; 5 and 6 noted)
 
 The owner's yes, typed in the supervisor session on 10 December. Studies from
 [separating bias from interaction](separating-bias-from-interaction.md); runs once D50 stage C's networks (C0, C1) exist.
