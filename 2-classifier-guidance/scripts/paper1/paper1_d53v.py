@@ -977,8 +977,9 @@ def cmd_read(args):
             om = np.flatnonzero((od == d) & (oc == c))[:3]
             tiles.append(list(pixel[m]) + [None] + list(lx[m]) + [None] + list(ox[om]))
             labels.append(f"{d} in {names[c]}")
+        npx = len(np.flatnonzero((lab_d == first_pair_per_digit()[0][0]) & (lab_c == first_pair_per_digit()[0][1]))[:6])
         sheet_png(base / "d53v-composition-sheet.png", tiles, labels,
-                  ["Pixel plain sum, corrector"] + [""] * 6 + ["Latent plain sum, corrector"] + [""] * 6 + ["Oracle (repainted)"])
+                  ["Pixel plain sum, corrector"] + [""] * npx + ["Latent plain sum, corrector"] + [""] * npx + ["Oracle (repainted)"])
         oracle_x = True
     res["composition"] = comp if comp else {"stopped": True, "reason": ex.get("reason", "swap gate below 0.80")}
     # the swap sheet: one unseen pair per digit, first draw; shape source, colour source, each arm's swap
@@ -1014,7 +1015,7 @@ def pca_sheet(base, ideal, arms, names):
     cmap = plt.get_cmap("tab10")
     srcs = [("ideal", np.load(base / "ideal" / "codes.npz")["val"], ideal)] + \
            [(a, np.load(base / f"vae-{a}" / "codes.npz")["val"], arms[a]) for a in ARMS]
-    fig, ax = plt.subplots(len(srcs), 2, figsize=(9, 4.2 * len(srcs)))
+    fig, ax = plt.subplots(len(srcs), 2, figsize=(11.5, 4.2 * len(srcs)))
     rng = np.random.default_rng(0)
     pick = rng.permutation(len(D["va_d"]))[:3000]
     for i, (a, z, sc) in enumerate(srcs):
