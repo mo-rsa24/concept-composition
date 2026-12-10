@@ -3929,3 +3929,61 @@ the comparison toward "holds". Amended, using the saved per-picture maps (a CPU 
   edges), 1.5 is the size of effect worth reporting.
 - The registered whole-picture version is printed beside it, deciding nothing.
 - **Prediction:** holds at about 0.55.
+
+## 2026-12-10 04:26 UTC: D53 study 4c, a leakage dose (does independence itself matter?)
+
+The owner's yes, typed in the supervisor session on 10 December. Study 4b's read (`paper1-d53v2/d53v2-read.md`): block experts
+0.861 (study 4's latent) and 0.863 (the stronger adversary's), at the swap gate's 0.855; experts on all 20 numbers 0.412 and
+0.471; neither latent separated (gains 0.075/0.080 and 0.086/0.104). Leakage never varied, so this varies it on purpose.
+
+**Question.** Does composition in the latent depend on how much each code group leaks the other label, for each expert design?
+
+**Two things the curves can confuse, stated first.** Leakage is code-level: the shape code predicting colour beyond the
+digit. Marginal bias is data-level: digit d's pictures come in only 5 colours, so an expert told d that models the colour
+numbers learns those 5 colours whatever the codes leak. Erasing leakage cannot remove that bias from experts on all 20
+numbers; only block restriction does. The prediction below follows from this.
+
+**The latent.** Study 4's split VAE, encoder and decoder frozen (no VAE training). Codes of D44's seen-half training images.
+
+**Doses, five, each a transform of the codes applied before the experts train.**
+- **Erased:** conditional mean erasure, the mean form of LEACE that keeps every dimension (the 4-number colour code cannot
+  lose a subspace without losing colour): shape code z_s ← z_s − μ_s(d, c) + μ_s(d), colour code z_c ← z_c − μ_c(d, c) + μ_c(c),
+  with μ the training codes' cell and label means. It removes what the code's mean says about the other label beyond its own.
+- **As is:** the codes unchanged (gains 0.075 and 0.080).
+- **Added, three doses:** z_c ← z_c + α · s_c · v(d) and z_s ← z_s + α · s_s · u(c), with v(d) and u(c) fixed seeded unit
+  vectors per digit and per colour, s the code group's standard deviation, and α set on validation codes, before any expert
+  trains, so that the measured gain (03:25's definition, mean of the two directions) is about 0.15, 0.25 and 0.40. The
+  chosen α are written into the run's record first.
+- **Every dose's x-axis is its measured gain**, by 03:25's probe, not the intended one.
+
+**The decoder at each dose.** The decoder is frozen, and an erased or shifted code is not what it was trained on. So **each
+dose has its own swap gate** (03:18's, on that dose's codes): the shape block of a digit-d picture with the colour block of
+a colour-c picture, dosed, decoded, both right on the 50 unseen pairs. A dose whose gate is at least 0.80 is read with the
+frozen decoder. A dose below 0.80 gets a decoder fine-tuned on that dose's codes (seen-half images, 5 epochs) and its gate
+re-measured, and is labelled so; if it is still below 0.80 it is reported and left off the curves. Each dose's gate is the
+ceiling its compositions are read against.
+
+**At each dose, both designs, on that dose's codes.** **Full:** digit, colour and unconditioned experts on all 20 numbers
+(study 4's recipe), plain sum with D48's corrector at K 20. **Block:** a digit expert on the 16 shape numbers and a colour
+expert on the 4 colour numbers (study 4b's recipe), each block sampled from its own expert. D44's 5,000 unseen requests,
+D44's scorer; seen pairs, 1,000, beside.
+
+**Readings, by the slope of unseen both-right against measured gain** (a least-squares line through the five doses,
+bootstrap over the 50 combinations, 95 percent):
+- **Independence alone fixes composition:** the full design at the erased dose within 0.05 of the block design at the same
+  dose, and the full design's slope at or below −1.0 (both-right falls at least 0.1 for each 0.1 of gain), interval below 0.
+- **Restriction is the lever:** the block design's slope interval includes 0, with the slope between −0.3 and 0.3, and the
+  full design at least 0.15 below the block design at every dose.
+- **Independence matters on top of restriction:** the block design's slope at or below −0.3, interval below 0.
+- Otherwise reported as found. More than one can hold: the first and third together would mean independence matters for
+  both.
+
+**Predictions.** Restriction is the lever, at about 0.6: the block design stays near its gate at each dose, and the full design
+stays between 0.4 and 0.5 even when erased, because its bias is marginal, not leakage. Independence matters on top of
+restriction, at about 0.35: at the largest dose the block design loses about 0.1, since a colour block carrying a digit
+offset steers the decoder. Independence alone fixes composition, at about 0.1. Erasure brings the gain under 0.03, at about
+0.6 (mean erasure leaves nonlinear leakage).
+
+**Cost, on `batch`.** Calibrating α and the probes about 0.2 GPU-hours; experts at five doses (five small networks on at
+most 20 numbers each) about 0.8; 10 compositions of 5,000 with decoding about 0.4; fine-tuned decoders, if any dose needs one,
+about 0.1 each: about 1.5 GPU-hours.
