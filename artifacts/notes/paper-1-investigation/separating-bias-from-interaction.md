@@ -58,6 +58,8 @@ it. Needs the authors' code (a download to approve).
 
 ## What stage C gives these studies
 
-Stage C trains CoInD's network twice, identical except the penalty: C0 (off) and C1 (on). The prediction for C1
-against C0: the additive share of $\delta$ falls, the probe falls toward 0.10, the subspace angles widen, and the
-non-additive share stays roughly unchanged.
+Stage C trains CoInD's network twice, identical except the penalty: C0 (off) and C1 (on). CoInD's penalty is the
+squared size of all of $\delta$, so C1 shrinks the additive and non-additive parts alike; the question is which
+shrinks more. Prediction for C1 against C0: the additive part falls to at most half and falls further than the
+non-additive part, the probe falls toward 0.10, and the subspace angles widen. Registered as D53 in the design file,
+with studies 1 to 4 (studies 5 and 6 noted only).
