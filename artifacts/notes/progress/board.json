@@ -1353,8 +1353,8 @@
       ],
       "state": "doing",
       "started": "2026-11-27T03:24:31+02:00",
-      "updated": "2026-12-10T03:09:30+00:00",
-      "note": "10 Dec: D53 (bias vs interaction, incl. VAE) written, runs after D50 stage C"
+      "updated": "2026-12-10T06:00:25+00:00",
+      "note": "10 Dec: identity-plus-effect literature check (new as a whole; closest LoRA.rar, CFGComposer, MMDisCo); D44s amendment sent"
     },
     {
       "id": "CT1",
