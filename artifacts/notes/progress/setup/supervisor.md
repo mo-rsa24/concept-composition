@@ -1539,6 +1539,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 UTC, Paper 1, **D53 studies 1 to 3 handed to a second builder** at the owner's typed "You can commit and run". Study 1's CLEVR part (touching against apart, D31's joint model) runs now on batch; studies 1 to 3 on D50 stage C's C0 and C1 are queued behind training job 104896 (about 11 December 14:00 UTC). The exact split against balanced experts (about 8 GPU-hours) is not run. Studies 5 and 6 stay noted, not registered: 5 belongs to the clean-dials design, 6 needs the owner's yes on Du's code. Branch `exec/paper1-d53g`.
 
+2026-12-10 UTC, Paper 1, **D53 study 4 amended before anything ran (design commit b64244e5).** The builder found that on D44's seen half each digit appears in 5 colours, so colour from digit alone scores 0.1975, and an ideal code failed the registered "at most 0.20" probe on 2 of 3 seeds. Amended: leakage is a gain over a probe given the own label alone (bar at most 0.03; the ideal code must show at most 0.01); the gradient-reversed head takes the own label as input; KSG uses shuffles within each (digit, colour) cell. The 03:18 rule governs a probe failure (read reported, labelled "not separated"); only a swap gate below 0.80 stops the study. Study 2 has no floor (pushes computed for all 10 labels of each kind at every picture; chance exactly 0.10; permutation check within 0.02). Both builders resumed.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
