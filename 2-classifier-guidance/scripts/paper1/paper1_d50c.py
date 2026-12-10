@@ -58,7 +58,10 @@ Choices the design leaves open, fixed here before anything trains:
 Subcommands (outputs under /datasets/mmolefe/poe_repair_min/paper1/paper1-d50-c/; nothing is overwritten):
   smoke          checks the clone and config, the dataset, 20 training steps at each lambda (seconds per step, peak memory), the VP
                  wrapper's and CoInD's sampler's evaluation counts on an untrained network; smoke/smoke.json
-  train          --arm C0 | C1 [--resume]: 50,000 steps; train-<arm>/final.pt, train-log.jsonl, state.pt every 2,500 steps
+  probe          diagnostic: --probe lambda:batch,... --steps N, peak memory and seconds per step; <run>/probe.json
+  train          --arm C0 | C1 [--resume]: 50,000 steps; train-<arm>/final.pt, train-log.jsonl, state.pt every 2,500 steps.
+                 Both arms train side by side on one biggpu node with two 49 GB cards (paper1_d50c_biggpu.sbatch), because C1 at
+                 batch 256 needs about 32 GiB (the 3060 smoke and probe, jobs 104860 and 104870); supervisor's choice, 10 December.
   wrapper-check  both networks; wrapper-check/wrapper-check.json and its pictures; exits 1 if either differs by more than 0.03
   wait-check     waits for wrapper-check.json; exits 1 if it records a failure
   sample         --arm, --set unseen | seen [--resume]: K 20 at 0.05 sigma^2; <arm>/<set>.npz and PNGs; refuses until the check passes
@@ -141,6 +144,8 @@ WRAPPER_TEXT = ("On the 1,000 seen-pair pictures with no corrector, the VP wrapp
                 "(CondDDIMPipeline over ANDquery, weight 1, 100 DDIM steps) on the same network agree on D44's both-right within 0.03; "
                 "both networks must pass, and a failure stops C before the unseen read.")
 NULL = 10
+HARDWARE_NOTE = ("Trained on one biggpu node with two 49 GB cards, C0 and C1 side by side, because C1 at batch 256 needs about 32 GiB; "
+                 "supervisor's choice, 10 December.")
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -435,15 +440,17 @@ def cmd_probe(args):
             opt, sch = make_optim(mod, dm)
             bt = Batches(len(xs), batch=b)
             mod.train()
-            times = []
-            for i in range(12):
+            times, warm = [], min(20, args.steps // 3)
+            for i in range(args.steps):
                 torch.cuda.synchronize()
                 t0 = time.time()
                 train_step(mod, opt, sch, batch_of(xs, lab, bt.next(), d44.DEV), i, top["trainer"]["gradient_clip_val"])
                 torch.cuda.synchronize()
                 times.append(time.time() - t0)
-            rec.update({"seconds_per_step_after_4": round(float(np.mean(times[4:])), 4),
-                        "peak_memory_gib": round(torch.cuda.max_memory_allocated() / 2 ** 30, 3), "out_of_memory": False})
+            rec.update({"steps": args.steps, f"seconds_per_step_after_{warm}": round(float(np.mean(times[warm:])), 4),
+                        "hours_for_50000_steps": round(float(np.mean(times[warm:])) * TRAIN_STEPS / 3600, 2),
+                        "peak_memory_gib": round(torch.cuda.max_memory_allocated() / 2 ** 30, 3),
+                        "peak_reserved_gib": round(torch.cuda.max_memory_reserved() / 2 ** 30, 3), "out_of_memory": False})
         except torch.OutOfMemoryError:
             rec.update({"out_of_memory": True, "peak_memory_gib": round(torch.cuda.max_memory_allocated() / 2 ** 30, 3)})
         mod = opt = sch = None
@@ -716,7 +723,7 @@ def cmd_read(args):
     scorer = d44.load_scorer()
     d48r = json.loads(D48_READ.read_text())["arms"]
     plain_k20, joint = d48r["plain-k20"]["unseen"]["both_right"], d48r["joint-k0"]["unseen"]["both_right"]
-    res = {"design": DESIGN, "bars": BAR_TEXT, "prediction": PREDICTION, "wrapper_check": wc,
+    res = {"design": DESIGN, "hardware": HARDWARE_NOTE, "bars": BAR_TEXT, "prediction": PREDICTION, "wrapper_check": wc,
            "pictures": "unseen: D44's 50 unseen combinations x the first 40 of D44's seeds (2,000); seen: D48's seen set, the first 20 of "
                        "each of the 50 seen combinations (1,000); K 20 at 0.05 sigma^2; D44's scorer",
            "bootstrap": f"{BOOTSTRAP} resamples of the 50 unseen combinations (seed {BOOTSTRAP_SEED}), percentile interval at {INTERVAL} "
@@ -781,7 +788,7 @@ def cmd_read(args):
         wlabels += [f"{arm} VP Heun", f"{arm} CoInD DDIM"]
     d50.sheet(wrows, wlabels, label_w=120).save(folder / "d50-c-wrapper-sheet.png")
     ab = res["against_the_bars"]
-    lines = ["# D50 stage C read: debiased experts (CoInD), sampled with the corrector", "", f"Design: {DESIGN}", "",
+    lines = ["# D50 stage C read: debiased experts (CoInD), sampled with the corrector", "", HARDWARE_NOTE, "", f"Design: {DESIGN}", "",
              f"Bar (from the design): {BAR_TEXT}", "", f"Prediction (from the design): {PREDICTION}", "",
              f"Wrapper check (from the design): {WRAPPER_TEXT}", "",
              "| Network | VP wrapper + Heun, seen both right | CoInD DDIM weight 1, seen both right | Difference | Passes |",
@@ -815,6 +822,7 @@ def main(argv=None):
     p = sub.add_parser("probe")
     p.add_argument("--run", required=True)
     p.add_argument("--probe", required=True, help="comma-separated lambda:batch, e.g. 1:64,1:128")
+    p.add_argument("--steps", type=int, default=12)
     p = sub.add_parser("train")
     p.add_argument("--run", required=True)
     p.add_argument("--arm", choices=tuple(ARMS), required=True)
