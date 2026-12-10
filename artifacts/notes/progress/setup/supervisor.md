@@ -1531,6 +1531,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 UTC, Paper 1, **D50 stage C launched at the owner's typed "Sure"** (the CoInD clone, about 5.7 MB, MIT licence, without its group_DRO submodule). C0 (CoInD's code, λ 0) and C1 (λ 1) on D44's seen half, sampled as the plain sum with D48's corrector; bars as registered (helps: C1 ahead of C0 by 0.05 on unseen both-right; closes: C1 reaches 0.957). About 9 to 13 GPU-hours, no joint-model rival. Built and run by a builder agent on `exec/paper1-d50`.
 
+2026-12-10 UTC, Paper 1, **D50 stage C stopped before training on memory, then rerouted.** Smoke 104860 (RTX 3060, 12 GB): C0 at batch 256 fits (9.71 GiB, 1.77 s per step, about 24.5 GPU-hours for 50,000 steps, against the design's inferred 3 to 5); C1 (λ 1) runs out of memory, because CoInD's penalty runs a second forward pass over 4 × 256 pictures; probe 104870 puts it at about 32 GiB. Clone at `/home-mscluster/mmolefe/Playground/PhD/replications/coind` (commit 99056cc9, 3.5 MB pack, unmodified). Code commits 7f0b478f and c7d42db2 on `exec/paper1-d50`. Supervisor's choice: one `biggpu` job on a node with two 49 GB cards, C0 and C1 side by side at the design's batch 256, after a smoke; launch only if the projected time is under 60 hours. The bars are unchanged.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
