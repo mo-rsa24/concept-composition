@@ -3853,3 +3853,58 @@ the probe predicts the label used for the push. That label is set by the design 
 colour, so chance is exactly 0.10, and the five-fold split over pictures stops the probe from learning x. Added: a
 permutation check (the same probe with the push labels shuffled within each picture) must score within 0.02 of 0.10, or
 study 2's probe is fixed before it is read.
+
+## 2026-12-10 03:49 UTC: D53 rulings after study 4 and study 1's CLEVR read, a contact read, and study 4b
+
+Read before this entry: `paper1-d53v/d53v-read.md` (study 4) and `paper1-d53g/clevr-read.md` (study 1, CLEVR). Written
+before job 105022 (C0 and C1) is read.
+
+**Ruling on the constant (study 1, all parts).** Confirmed as the builder did it. The share is the non-additive sum of
+squares over row plus column plus non-additive; the part common to every cell is set aside, as the registered text's
+"additive (row plus column)" already implies. For C1 against C0, "additive sum of squares" means row plus column. The
+constant mixes bias and interaction (anything present in every cell lands there), so its sum of squares and its C1-over-C0
+ratio are reported beside, deciding nothing.
+
+**A limit of study 1, stated in its own words.** The label grid sees only interaction that changes with the label
+combination. CLEVR's contact interaction is present at every (red count, blue count) cell, so it lands in the constant
+(77 to 99 percent of the sum of squares in the read), not in the non-additive part. Study 1 therefore cannot see contact,
+and its CLEVR "not shown" says nothing about where the interaction sits or about Bradley's condition. A label grid cannot
+test contact, because neither the experts nor the joint model have a contact label.
+
+### Study 1c: where the constant sits in the picture (CLEVR, a re-read of saved parts)
+
+Written after study 1's CLEVR read and before this read. **Read:** for each touching picture, the constant's per-pixel
+energy (squared norm over channels) averaged within 3 pixels of the contact points (red within 1 pixel of blue), over its
+average across the picture; for each apart picture, the same ratio within 3 pixels of the segment joining the nearest red
+and blue pixels. **Bar:** contact holds the interaction if touching's ratio is at least twice apart's at noise levels 0.5,
+1, 2 and 5, with the bootstrap interval over pictures of the ratio of ratios above 1. **Null:** the interval includes 1 at
+3 or more of those levels. Reported beside it: the touching pictures in and out of D31's training pack (54 and 46).
+**Prediction:** holds at about 0.7, as D35 found the correction's energy 8 to 14 times its even share near contact.
+**Cost:** a CPU re-read, minutes, if the per-pixel constant was saved; otherwise the forward passes again, about 0.3
+GPU-hours.
+
+### Study 4's result, read against the frame
+
+The latent is not separated (gains 0.075 and 0.080 against 0.03; given the labels, the KSG estimate 0.476 sits above the
+within-cell 95th percentile of 0.428), so by the 03:25 rule it cannot support Bradley's condition. Its composition is
+0.4116 against the pixel sum's 0.637 (difference −0.225, interval −0.295 to −0.153), below the registered null band; the
+bars have no "against" line, so it is reported as the latent composing worse. The builder's reading fits the frame and
+is the likely cause: each latent expert models all 20 numbers, so the digit expert keeps its digit's 5 seen colours on the
+colour numbers, and the marginal bias moved into the latent with it. Bradley's condition needs each expert to depend on
+its own block only, which study 4 did not build.
+
+### Study 4b: block-restricted latent experts (awaiting the owner's yes)
+
+**Built.** On study 4's VAE, unchanged: a digit expert modelling only the 16 shape numbers, told the digit; a colour expert
+modelling only the 4 colour numbers, told the colour. A request (d, c) samples each block from its own expert and decodes
+the joined code. This is Bradley's condition taken literally: the product of experts on disjoint blocks is exact, so no
+corrector is needed (it would change nothing between independent blocks). **Read:** D44's 5,000 unseen requests and
+1,000 seen, D44's scorer, beside study 4's swap gate (0.855, the same decoder fed encoded codes) as the expected ceiling.
+**Bar:** as study 4's: at least 0.10 above the pixel sum's 0.637 with the interval over the 50 combinations above 0. The
+latent is still not separated, so under the 03:25 rule a pass is reported as "composes in a leaky latent" and cannot
+support Bradley's condition; it shows the mechanism, not the condition. **Prediction:** 0.75 to 0.85 on unseen pairs,
+above the pixel sum at about 0.7. **Cost:** two experts on 16 and 4 numbers and the sampling, under 0.5 GPU-hours on
+`batch`.
+
+**What would let 4b test the condition itself (offered).** A VAE that reaches the gain bar: the adversary trained 5 steps
+per encoder step, two layers of 256, given its own label as now. About 1 GPU-hour, then studies 4 and 4b re-run on it.
