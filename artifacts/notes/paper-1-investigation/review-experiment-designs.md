@@ -3768,3 +3768,49 @@ clean-dials paper's training signal, not a measurement here.
 approved. Pairs with D51: if a discovered component is "one subject, centred", D51's prior appears without being named.
 
 **Order.** After D50 stage C. Studies 1 to 3 first (no training); study 4's gate next; the exact split if D44s runs.
+
+## 2026-12-10 03:18 UTC: D53 study 4 amended before any of it runs (disentanglement scores, a leakage probe, independence, unsupervised arms)
+
+The owner, through the supervisor on 10 December: build and launch study 4 now, ahead of D50 stage C, which it does not need.
+Its registered bars stay: the swap gate at 0.80, and supports if the latent plain sum with D48's corrector beats the pixel
+plain sum's 0.637 by at least 0.10 on D44's unseen pairs. Added now, before any part of it runs:
+
+**Images for every score below.** D44's validation images of seen pairs, never trained on (10,000, or all there are if fewer).
+Scores are on the encoder's mean code. The true factors are the digit and the colour.
+
+1. **Disentanglement scores (Locatello et al. 2019).** DCI (disentanglement, completeness, informativeness; gradient-boosted
+   trees per factor, as Locatello's code) and MIG (20-bin discretisation). Reported, deciding nothing on their own.
+2. **Leakage probe the training never saw.** A fresh two-layer MLP (128 units), trained on the codes of the seen-half
+   training images and tested on the validation images: colour from the 16-number shape code, digit from the 4-number colour
+   code. Chance is 0.10. **Bar:** at most 0.20 on each, or the latent is **not separated**, whatever the swap gate says. A
+   latent that is not separated still has its composition read reported, labelled so, and cannot support Bradley's condition.
+3. **Independence between the two groups.** Mutual information between shape code and colour code by the kNN estimator of
+   Kraskov et al. (k = 5, 5,000 images), beside 20 shuffled pairings (each image's shape code with another image's colour
+   code); and the same with a discriminator between true and shuffled pairs (FactorVAE's total-correlation trick on two
+   groups). **Independent:** the estimate inside the shuffled 95th percentile. Reported, deciding nothing.
+4. **Qualitative pair.** PCA of the shape code coloured by colour label, and of the colour code coloured by digit, beside the
+   probe numbers. t-SNE optional, deciding nothing.
+5. **Unsupervised arms, deciding nothing** (Locatello: unsupervised disentanglement is not identifiable without labels). A
+   β-VAE (β = 4) and a FactorVAE (γ = 10), the same 20-number latent and the same encoder and decoder, no labels. Each code
+   dimension is assigned to digit or colour by its DCI importance; the two groups so formed go through scores 1 to 4 and the
+   same swap gate. One seed each, so a single number per arm.
+6. **The oracle without D44s.** D50 stage A's digit-expert pictures (200 per digit, told the digit), turned grey (the maximum
+   over channels) and repainted with colour c's RGB on the stroke pixels, for each unseen pair. If stage A has not run, D44's
+   validation pictures of seen pairs, greyed and repainted the same way, labelled a data ceiling rather than a model one. The
+   read states which source.
+
+**Predictions, added.** The supervised latent: leakage 0.12 to 0.18 on each (separated, at about 0.6), DCI disentanglement
+above 0.8, MIG above 0.5, mutual information near the shuffled baseline. The unsupervised arms: leakage above 0.3 and the
+swap gate failing, at about 0.7.
+
+**Compute: the batch partition** (one RTX 3060 per node, outside the biggpu and bigbatch caps, approved on 29 November for
+Paper 1's toy models; submit with `--export=ALL,FREE_MIN_MIB=9000`, exclude `mscluster171`). The three VAEs train as three
+parallel jobs.
+
+**Cost, inferred for 28-pixel models on an RTX 3060.** Supervised VAE about 1 GPU-hour; β-VAE about 1; FactorVAE about 1.3 (its
+discriminator); scores 1 to 4 for three latents about 0.5 (mostly CPU, the trees); swap gates about 0.1; three latent experts on
+20 numbers about 0.5; 5,000 latent samples with the corrector and decoding about 0.2: about 4.6 GPU-hours.
+
+**Total time, build to read.** Building the VAE, the scores and the latent experts: about 4 to 6 hours of the supervisor's
+work (inferred). Then the three VAEs in parallel, about 1.3 hours; scores and gates, about 0.7; experts and sampling, about
+0.8; the read, about 0.3: about 3 hours of running. About 7 to 9 hours from the start of the build to the read.
