@@ -3606,3 +3606,74 @@ gap, the frame's second read (marginal bias against interaction).
 and its read. B: `paper1_d48.py sample` gains `--size` (the corrector step as a fraction of σ², default 0.05, D48's) and
 `--per-combination 20` (the first 20 seeds of each combination); with `--k 20 --size 0.05 --per-combination 20` it must
 reproduce D48's plain-k20 pictures at those seeds byte for byte.
+
+## 2026-12-10 02:55 UTC: D51 (does SDXL's single-concept score carry "one subject filling the frame"?) and D52 (where the two concepts push, against the hybrid)
+
+The owner's yes, typed in the supervisor session on 10 December: an SDXL counterpart of D50's stage A, for Friday, sampling
+only, about 1 GPU-hour, inside the frame of [when composition needs a learned term](when-composition-needs-a-learned-term.md).
+The question is the marginal-bias reading of the cat-dog hybrid: if SDXL's "a cat" means one cat filling the frame, the
+product of "a cat" and "a dog" favours one animal that is both, a hybrid, whatever the interaction term does.
+
+### D51: one subject filling the frame
+
+**Runs.** SDXL base 1.0 with the settings the cat-dog cache records (`outputs/training_cache/heldout/a_cat__x__a_dog/seed_*/meta.json`:
+1,024 × 1,024, 50 steps, classifier-free guidance 7.5, the same scheduler), the prompts "a cat" and "a dog" exactly as the
+cache's pair strings, 100 pictures each from seeds 100,000 to 100,099 (outside 90,000 to 91,999 and outside the cache's
+seeds 1 to 45). Optional, deciding nothing: "a cat, with other things in the scene" and "a dog, with other things in the
+scene", 50 pictures each from seeds 100,000 to 100,049, as a preview of what D49's inclusive captions target.
+
+**Reads, by the validated instance-count scorer** (`poe_repair/experiments/compose_scorer_validation/detection_scorer.py`:
+GroundingDINO queried with "animal", distinct boxes after NMS, a box counted only if it spans at least 0.25 of the image's
+longer side). Per picture: the animal count, and the largest box's area over the image's area. Reported both with the size
+filter (the validated read) and without it, since the filter removes small second animals, which is exactly what this
+question asks about. The detector cannot tell a cat from a dog, so the read is counts and size only.
+
+**Bars, on the two main prompts pooled (200 pictures), with Wilson 95 percent intervals.**
+- **A single-subject prior is present:** exactly one animal (filtered count) in at least 0.90 of pictures, and the largest
+  box covering at least half the frame in at least 0.50 of pictures.
+- **Absent:** exactly one animal in under 0.70 of pictures, or the largest box covering half the frame in under 0.20.
+- **Partial:** otherwise.
+Beside it, deciding nothing: the unfiltered count, the area histogram, and the inclusive prompts' shares. If the inclusive
+prompts lower the exactly-one share by at least 0.20, the wording reaches the marginal, which is D49's premise.
+
+**What it can and cannot show.** A present prior is the premise of the marginal-bias reading, not its proof: the hybrid could
+still come from the interaction term. An absent prior removes that reading for cat and dog.
+
+**Prediction.** Present, at about 0.8: exactly one animal in 0.95 or more of pictures, the largest box covering half the frame
+in 0.55 to 0.75. A surprise would be more than 0.10 of pictures with two or more animals for a one-animal prompt.
+
+**Cost.** 200 SDXL pictures at 1,024 with guidance (two network calls per step, 50 steps), about 20 seconds each on an RTX
+3060 (inferred; no SDXL throughput for that card is recorded here): about 1.1 GPU-hours; detection about 0.1. The optional
+inclusive prompts about 0.6 more.
+
+### D52: where the two concepts push, against the hybrid (the residual reading's I1)
+
+**Whether it fits D51's hour.** The cat-dog-only version does: 19 cached seeds read on the CPU. But 19 seeds of one pair cannot
+test anything, so it decides nothing. The version that can test Bradley's disjoint-features prediction reads every cached
+animal pair, and it is this design: about 110 animal pairs in the training cache with about 2 seeds each, plus the held-out
+cat-dog's 19 (about 240 trajectories), with no new sampling.
+
+**The quantities, per cached trajectory, at steps 0 to 10 of its 50.** From the four raw predictions the cache stores
+(`eps_a_raw`, `eps_b_raw`, `eps_uncond`, fp16, upcast to fp32): the two pushes a = ε_a − ε_∅ and b = ε_b − ε_∅. Each push's
+per-pixel energy map over the 128 × 128 latent (squared norm over channels, normalised to sum to 1), and their **overlap**
+O = Σ_pixels min(E_a, E_b), from 0 (disjoint) to 1 (identical). Also the cosine of a and b, and the old residual norm (the
+joint prompt's ε minus the plain sum's, as `cache.py` computes it) as the baseline that already failed.
+
+**The outcome.** Each trajectory's own final picture, counted by the same scorer: two or more animals is a composition, one
+is a hybrid. The cache's metadata records a difference between regenerated and curated pictures (for cat-dog seed 1, a mean
+of 62 grey levels), so the picture must be the one this trajectory produced: the stored `poe.png` if the metadata marks it as
+the regenerated picture, otherwise the final latent decoded with SDXL's VAE. Which one is used is printed per seed.
+
+**Bars.** Overlap averaged over steps 0 to 10 as a predictor of the hybrid, read by the area under the ROC curve, with a
+bootstrap that resamples pairs (so a pair's seeds stay together), 95 percent. **Supports Bradley's condition:** AUC at least
+0.65 with the interval above 0.5, and above the residual norm's AUC by at least 0.05. **Null:** the interval includes 0.5.
+**Inconclusive:** otherwise. The cosine is printed beside it, deciding nothing.
+
+**Prediction.** Null at about 0.5: the overlap is probably high for every animal pair (two animals of similar shape push the
+same central region early), so it does not separate the seeds that end as hybrids. Supports at about 0.3. A surprise would be
+an AUC above 0.75.
+
+**Cost.** Reading steps 0 to 10 of about 240 trajectories, about 9 GB on the CPU, under 1 hour; detection on about 240
+pictures, about 0.1 GPU-hours. No sampling.
+
+**Order on Friday.** D51 and D52 together, after the Paper 1 runs already ordered.
