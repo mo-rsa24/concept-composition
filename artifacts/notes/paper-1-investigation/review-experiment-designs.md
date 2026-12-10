@@ -3987,3 +3987,441 @@ offset steers the decoder. Independence alone fixes composition, at about 0.1. E
 **Cost, on `batch`.** Calibrating α and the probes about 0.2 GPU-hours; experts at five doses (five small networks on at
 most 20 numbers each) about 0.8; 10 compositions of 5,000 with decoding about 0.4; fine-tuned decoders, if any dose needs one,
 about 0.1 each: about 1.5 GPU-hours.
+
+## 2026-12-10 07:10 UTC: D54, identity plus effect: does a learned combiner compose held-out identity-effect pairs from a few joint examples?
+
+The owner's request, typed in the supervisor session on 10 December: "design all the experiments". Nothing launches from
+this entry. D54 is built like D44s (experts that never see the other concept, N joint examples, rivals at the same N),
+with three differences: the colour expert learns from generated colour splats instead of EMNIST letters, so nothing is
+downloaded; the held-out pairs are named and never enter any training; and the arms add the learned combiners from
+[the identity-plus-effect literature check](identity-plus-effect-literature.md). D44s stays registered as written.
+
+**Question.** With an identity expert that has only seen grey digits and an effect expert that has only seen colour splats,
+does a combiner trained on N coloured digits draw 20 held-out (digit, colour) pairs with both right, how does it compare
+with a merger that never sees a joint picture (LoRA.rar, arXiv 2412.05148) and with joint models trained on the same N, and
+at what N does it reach a joint model trained on all the data?
+
+**Why this benchmark has an interaction.** In D44 both experts trained on coloured digits, so the colour expert already put
+colour on strokes. Here neither expert has seen a coloured digit. The joint picture puts the colour exactly on the digit's
+strokes and nowhere else, which neither expert carries alone: the frame's interaction (error 2 in
+[when composition needs a learned term](when-composition-needs-a-learned-term.md)) by construction. Marginal bias (error 3)
+is kept out, since neither expert's data contains the other concept to be skewed by.
+
+### What is reused
+
+- D44's palette (`paper1_d44.PALETTE`, palette order red, green, blue, yellow, magenta, cyan, orange, rose, violet, grey),
+  its colouring rule (MNIST pixels above 0.5 take the colour's RGB, the rest black), padding to 32 × 32 with every read on
+  the 28 × 28 centre, the EDM2-xs recipe (batch 256, 2,000,896 images, seed 20261124, the final 0.100 EMA snapshot) and
+  the 32-step Heun sampler from each seed's own starting noise.
+- D44's scorer (`paper1-d44-data/scorer`: the digit classifier on grey MNIST strokes and the stroke-colour rule), with one
+  change below.
+- D48's corrector settings: 20 Langevin steps after each Heun step that lands above σ 0, step 0.05 σ², noise from a CPU
+  generator seeded 200,000 + seed.
+- Our correction as D44 trains it (`paper1_d44.build_delta` and `d44_loss`: D5's recipe without the centre head, width 192,
+  batch 64, Adam 2e-4 with betas (0.9, 0.99), seed 0, up to 16,000 updates, validation every 250, lowest validation loss
+  kept, patience 8,000; applied twice per sampler step).
+- D5b's copying measure and D44's FID pipeline (5,000 generated against 5,000 real, the floor beside).
+
+### What is added
+
+**The held-out pairs, 20 of 100, fixed now.** Digit d is held out in colours d + 1 and d + 6 (palette indices mod 10). Each
+digit is held out in 2 colours and seen in 8; each colour is held out on 2 digits and seen on 8, so every digit and every
+colour stays in the joint data.
+
+| Digit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Held out in | green, orange | blue, rose | yellow, violet | magenta, grey | cyan, red | orange, green | rose, blue | violet, yellow | grey, magenta | red, cyan |
+
+Cyan 4 is among them, and so are four pairs in yellow and magenta, the two colours the split VAE draws worst on unseen pairs
+(`paper1-d53diag/diag.md`). The table is written to `paper1-d54-heldout.json` beside the script before anything trains. No
+held-out pair enters any training set, validation set or merger batch, and the data step exits if one does.
+
+**The identity expert.** EDM2-xs told the digit, trained on all 60,000 MNIST training digits in white: D44's colouring rule
+with (255, 255, 255) as the colour. White is outside the palette, so an uncoloured stroke is distinguishable from the
+palette's grey (128, 128, 128).
+
+**The effect expert, and the splat generator.** EDM2-xs told the colour, trained on 60,000 splat canvases, 6,000 per colour
+(canvas i takes colour i mod 10). The generator is `paper1_d54.py splats`, on CPU, numpy `default_rng(5401)`, no download.
+Each canvas is 28 × 28 black with 1, 2 or 3 marks (uniform); each mark is a blob or a brush stroke with probability 0.5 each.
+- **Blob:** a filled ellipse, centre uniform in [4, 23] on each axis, semi-axes uniform in [1.5, 5] pixels, rotation uniform
+  in [0, π).
+- **Brush stroke:** a quadratic Bézier curve from a start point uniform in [3, 24] on each axis, chord length uniform in
+  [5, 12] pixels at a uniform angle, the control point offset perpendicular to the chord by a uniform [−4, 4] pixels, drawn
+  as a round brush of radius uniform in [0.8, 1.6] pixels at 32 points along the curve. A 12-pixel chord is about half a
+  digit's height.
+- Every covered pixel takes the colour's RGB exactly; the rest stay black, as D44 colours a stroke.
+- **Never digit-shaped, by a fixed filter:** a canvas is redrawn (from the same generator) if it covers fewer than 8 pixels,
+  or if its covered mask has intersection over union of 0.5 or more with any of 10,000 MNIST training masks (pixels above
+  0.5; the first 10,000 in `default_rng(5402)` order). Reported beside, deciding nothing: the share of splats the grey digit
+  classifier calls some digit at softmax 0.99 or more (it has no "not a digit" answer, so this is a weak check), and a sheet
+  of 100 splats.
+
+**The reference: the empty canvas, exact, with no network.** The two experts' data are the two one-concept cells (digit and
+no colour; colour and no digit), so the matching fourth cell is "neither": a black canvas. This is CLEVR's structure (red
+only, blue only, empty), where the four-cell form of the identity is exact:
+δ = σ² ∇ log [p(both) p(neither) / (p(digit only) p(colour only))]. The black canvas is a single picture, so its denoiser is
+known exactly: D_empty(x, σ) is the black picture (−1 on the −1 to 1 scale) at every x and σ. The plain sum is
+D_digit + D_colour − D_empty. An unconditioned model trained on the union of grey digits and splats was the alternative; it is
+not chosen, because its density is a mixture of the two one-concept cells rather than the "neither" cell, so the identity
+would carry the mixture weights inside r_σ, and it would add a training (3.8 GPU-hours) with its own fitting error. In the
+correction's twelve input channels, the D_empty channel is that constant picture.
+
+**Joint data.** N coloured digits from MNIST's training split, each coloured with one of its digit's 8 seen colours,
+N = 50, 500 and 5,000, nested (the 50 inside the 500 inside the 5,000). Every digit appears N/10 times and every colour
+N/10 times, by a seeded balanced assignment over the 80 seen pairs (`default_rng(5403)`); at N = 50 at most one picture per
+pair, so 50 of the 80 seen pairs have an example; at 5,000 each seen pair has 62 or 63. The lists are written to
+`paper1-d54-joint.json` before anything trains, with the check that the counts are exact and no held-out pair appears.
+
+**One shared validation set for choosing checkpoints.** 1,000 coloured digits of seen pairs (100 per digit, colours
+balanced), from MNIST training digits outside every N list, never trained on; every arm that keeps its lowest-validation
+checkpoint (1, 2, 4 and 5) chooses on it. The limit, stated: checkpoint choice sees 1,000 joint pictures, more than N at 50
+and 500. Every arm chooses on the same set, so no arm gains over another, and each arm's final checkpoint is read beside on
+1,000 held-out pictures so the reader sees how much the choice did.
+
+**The scorer, one change.** D44's colour rule maps a stroke's mean RGB to the nearest palette colour, and white (255, 255,
+255) lands nearest grey (220 away, against 255 for yellow, magenta and cyan), so an uncoloured stroke would read as grey and
+score right on the held-out pairs 3 grey and 8 grey. White is added as an eleventh answer meaning "no colour", never right.
+**Scorer check before any generated picture is read:** on the 10,000 MNIST test digits each coloured with one of its digit's
+2 held-out colours (`default_rng(5404)`), both right on at least 0.97; and 1,000 white identity training digits read as
+white on at least 0.99. These 10,000 test pictures are also the real reference for FID (halves of 5,000, `default_rng(5405)`).
+
+**Seeds.** Picture i of pair (d, c) is seed 540,000 + 1,000 (10 d + c) + i: i from 0 to 249 for the 20 held-out pairs (5,000
+pictures) and 0 to 19 for the 80 seen pairs (1,600). The range is 540,000 to 639,249, outside the sealed 90,000 to 91,999.
+
+### Step 1, the diagnostic, written before any combiner trains
+
+The plain sum with D48's corrector on the first 20 seeds of each held-out pair (400 pictures), read by the scorer above, after
+the two experts train and before any correction, merger or rival trains. Its reading goes into this file as a dated entry, in
+the form of the 12:24 UTC entry of 9 December: "reaches" within 0.03 of the level, "well below" more than 0.10 under it. The
+level is the full-data joint model's held-out both-right if arm 5 has run, and the real held-out test digits' both-right from
+the scorer check until then.
+
+**Prediction for the diagnostic.** Well below, at about 0.9: held-out both-right 0.00 to 0.10. In the denoised-picture form,
+D_digit + D_colour − D_empty adds a white digit and a coloured mark on black, so a stroke pixel under no mark stays white, a
+mark pixel off the stroke takes the colour, and the picture is white strokes beside or across a coloured blob. The scorer
+then reads white (no colour) or a mask that is no digit. The corrector samples that product more faithfully and the product
+holds no coloured digit, so the corrector should not lift it. A surprise is 0.3 or more. The implied prediction for the
+combiners: joint examples are needed here, and every arm that sees them should beat the plain sum.
+
+### The arms
+
+1. **Our correction, labels as input.** D44's network and recipe as listed above, on the frozen identity and effect experts
+   and the empty canvas, told the 20 label numbers (digit one-hot, colour one-hot) through its conditioning layer, trained on
+   the N joint pictures. 9,940,291 trained weights (computed for this entry from `paper1_interaction.InteractionNet(192)` with
+   D44's 20-number conditioning layer, as `paper1_d44.build_delta` builds it). One run per N.
+2. **A hypernetwork correction at equal parameter count.** The labels enter as the weights of a small nudge network instead
+   of as an input.
+   - **Nudge network:** the same twelve input channels and noise features as arm 1, no label input; a 3 × 3 convolution to 32
+     channels, two residual blocks at 32 × 32, a 2 × 2 average pool, two residual blocks at 16 × 16, a nearest upsample joined
+     with the earlier map, one residual block, and a 3 × 3 convolution to 3 channels; output times c_out(σ), as arm 1. The
+     noise level enters every block by a scale and shift from a shared two-layer network on the 32 noise features.
+   - **Generated:** every convolution's weights and biases in the nudge network, G numbers. The noise network and the
+     norms' scale and shift are shared, not generated.
+   - **Hypernetwork:** a digit embedding (10 × 128) and a colour embedding (10 × 128), joined to 256 numbers, two layers of
+     width H with SiLU, and a linear layer to G. H is set so the whole trained count (embeddings, hypernetwork, shared
+     parts) is within 1 percent of arm 1's 9,940,291; the builder writes G, H, the count and the nudge network's measured
+     receptive field (as `paper1_interaction` measures its own) into the run record before training.
+   - The rows of the last layer that generate the nudge network's final convolution start at zero, so the untrained arm is
+     the plain sum exactly.
+   - Training and sampling exactly as arm 1 (loss, batch, optimiser, updates, validation, two applications).
+3. **A scaled-down LoRA.rar, with no joint picture.**
+   - **Base:** EDM2-xs told nothing, trained on the 60,000 white digits and the 60,000 splats together.
+   - **LoRAs:** rank 8 on every convolution and linear layer of the base; for EDM2's magnitude-preserving layers the LoRA adds
+     B A to the normalised weight. Ten identity LoRAs (digit d's white training digits) and ten effect LoRAs (colour c's
+     splats), 2,000 updates each at batch 64, Adam 1e-4, seed 0. **Gate before merging:** each LoRA alone, 100 pictures, reads
+     as its digit (the grey classifier) or its colour (the colour rule) on at least 0.90; a LoRA below that is trained once
+     more at 4,000 updates and reported.
+   - **Merger:** LoRA.rar's hypernetwork, which reads a pair of LoRAs and predicts the coefficients that merge them (the
+     literature check). Its exact input layout, the coefficient shape and the weight of its penalty are read from the paper's
+     arXiv HTML by the builder and written into the run record before the merger trains; where the paper leaves one open,
+     ZipLoRA's (arXiv 2311.13600) column-wise coefficients are used.
+   - **Loss, LoRA.rar's only:** for a pair (d, c), the merged model's denoised picture on noised white digits of d matches the
+     digit LoRA's, and on noised splats of c matches the colour LoRA's (squared error, EDM2's weighting), plus the penalty on
+     the overlap of the two coefficient sets. No joint picture is ever used.
+   - Trained on the 80 seen (digit LoRA, colour LoRA) pairs, 8 pairs and 8 pictures per side per update, 4,000 updates,
+     Adam 1e-4, seed 0, the lowest keep-loss on held-out pictures of the same LoRAs' training sets kept. A difference from
+     LoRA.rar's own test, stated: LoRA.rar holds out whole subjects and styles, here the held-out pairs are new pairings of
+     LoRAs the merger has seen in other pairs.
+   - Sampling: the merged model alone, one network call per evaluation. Arm 3 does not depend on N; it is read once and
+     compared at every N.
+4. **The same merger plus our joint-example loss.** Arm 3 exactly (same LoRAs, initialisation, seed, keep-loss batches from
+   the same generator, updates), plus at every update the EDM2 denoising loss of the merged model for (d, c) on N's joint
+   pictures of (d, c): 8 pairs drawn from the pairs present in N and 8 pictures each (with replacement), from a second
+   generator so the keep-loss batches match arm 3's, weight 1 against the keep-loss. Only the joint term differs from arm 3.
+   One run per N.
+5. **Rivals (needs the owner's typed yes; rival trainings always do).**
+   - **Rival A:** a joint model from scratch on N: EDM2-xs told digit and colour through two embeddings added together
+     (D44's joint model), 2,000,896 images, the lowest-validation quarter snapshot.
+   - **Rival B:** the identity expert's network with a colour embedding added at zero, fine-tuned on N for 1,000,448 images,
+     the lowest-validation quarter snapshot (D44s's rival B).
+   - **The full-data level:** D44's joint recipe on the 59,000 MNIST training digits outside the validation set, each
+     coloured uniformly with one of its digit's 8 seen colours. Its held-out both-right is the level; the target is the level
+     minus 0.03.
+6. **Optional, cheap, deciding nothing: the label-only latent version.** Study 4's split VAE recipe (16 shape numbers,
+   4 colour numbers, own-label heads and gradient-reversed heads) trained on the white digits (colour label "white"), the
+   splats (digit label "none") and the 5,000 joint pictures. For each held-out pair, the mean shape code over digit d's white
+   digits joined to the mean colour code over colour c's splats, decoded once; and the variety read, 100 per pair from random
+   training codes of each block. N = 5,000 only. On D44's split the mean codes gave 50 of 50 (`paper1-d53diag/diag.md`); here
+   the decoder has met a coloured digit only through the 5,000.
+
+### Reads
+
+At each N, for every arm: 5,000 held-out pictures (250 per pair) and 1,600 seen pictures (20 per pair), D44's 32-step Heun,
+single try, no corrector, read by the scorer above. Arm 1 is also read at one application on the 5,000, beside. The plain sum
+is read at K 0 (6,600 pictures) and with D48's corrector at K 20 (the 5,000 held-out); the K 20 row is the plain sum in the
+bars, as the stronger of the two. FID on the held-out 5,000 against real half A, floor beside. Copying share by D5b's measure
+against the N joint pictures (its 300 real held-out pictures are the first 300 of the shared validation set). A sheet per arm
+and N: the 20 held-out pairs by 5 seeds.
+
+### Identity checks, before any read
+
+- The splat generator run twice gives the same 60,000 canvases (digest in the run record).
+- Arm 1 with its output set to zero reproduces the plain sum's pictures byte for byte at 8 seeds (the first seed of the first
+  8 held-out pairs); arm 2 untrained does the same.
+- Arm 3 with every merge coefficient at zero reproduces the base model's pictures at 8 seeds; with the digit LoRA's
+  coefficients at 1 and the colour LoRA's at 0, the digit LoRA model's pictures.
+- Arm 4 with the joint term's weight at 0 reproduces arm 3's merger weights after 3 updates.
+- Rival B at update 0 gives the identity expert's output for every colour label.
+- The scorer check above.
+
+### Bars
+
+On held-out both-right, each a difference on the same seeds with a bootstrap over the 20 held-out pairs, 95 percent, read
+separately at N = 50, 500 and 5,000. Twenty pairs give wide intervals; the bars keep D44's lead of 0.05 and accept that.
+
+1. **Ours against the plain sum** (with the corrector at K 20). **Supports:** ahead by at least 0.05 with the interval above
+   0. **Against:** behind by at least 0.05. **Null:** otherwise.
+2. **Ours against arm 3** (no joint picture). **Supports joint examples:** ahead by at least 0.05 with the interval above 0.
+   **Against:** arm 3 ahead by at least 0.05. **Null:** otherwise.
+3. **Ours against the rivals at the same N** (when arm 5 has run): the better of rivals A and B at that N, by held-out
+   both-right. **Supports:** ahead by at least 0.05 with the interval above 0, and held-out FID no more than 10 percent above
+   that rival's. **Against:** the rival ahead by at least 0.05. **Null:** otherwise.
+4. **N at target** (when arm 5 has run). A system's N at target is the smallest grid N with held-out both-right at or above
+   the target. **Supports the data claim:** ours reaches the target at least one grid step below the better rival (a system
+   that never reaches it counts as beyond 5,000), and there leads it by at least 0.05 with the interval above 0. **Against:**
+   a rival reaches the target at the same or a smaller N. **Null:** otherwise, including neither reaching it.
+5. **Arm 2 against arm 1.** A mixed comparison: the weight count is equal, but the labels enter differently and the network
+   shapes differ (32 channels with generated weights against 192 with labels as a scale and shift), and it is labelled so.
+   **Hypernetwork ahead:** at least 0.05 with the interval above 0. **Correction ahead:** arm 1 ahead by at least 0.05.
+   **Null:** otherwise.
+6. **Arm 4 against arm 3.** Clean: only the joint term differs. **Joint supervision helps:** ahead by at least 0.05 with the
+   interval above 0. **Hurts:** behind by at least 0.05. **Null:** otherwise.
+
+**Copying rule (D14 and D30's):** a system with copying share above 0.10 at an N cannot carry a claim at that N. **Beside,
+deciding nothing:** digit right and colour right separately; the share read as white (strokes left uncoloured); the seen read
+split by whether the pair has an example in N; arm 4 against arm 1 (mixed); arm 1 at one application; each arm's final
+checkpoint on 1,000 held-out pictures; arm 6.
+
+### Predictions
+
+- **Arm 1 (ours):** held-out both-right 0.30 to 0.60 at N = 50, 0.70 to 0.90 at 500, 0.85 to 0.97 at 5,000. Bar 1 supports
+  at every N at about 0.85. The operation it has to learn, "colour this stroke with the colour the effect expert shows", does
+  not depend on the digit, so held-out pairs should follow seen ones.
+- **Arm 3 (LoRA.rar):** 0.05 to 0.25, at about 0.7. Its loss asks the merged model to keep each LoRA's own output, white
+  digits and coloured marks, so the pictures should be white strokes with colour smudges along them, or a digit fused with a
+  blob. Bar 2 supports at N = 500 and 5,000 at about 0.85, at N = 50 at about 0.6. A surprise is arm 3 above 0.5: merging
+  alone would then colour strokes.
+- **Arm 4:** learns "colour this stroke" from the joint term. Bar 6 supports at N = 500 and 5,000 at about 0.8, at N = 50 at
+  about 0.5.
+- **Arm 2 against arm 1:** null at about 0.5; hypernetwork ahead at about 0.35; correction ahead at about 0.15. The reason it
+  may reach held-out pairs better: a held-out pair's nudge network is built only from its two embeddings, each trained on
+  8 seen pairs, with no path through which the picture's own content can stand in for a label the network has not seen in
+  that combination.
+- **Arm 5:** rival A copies at N = 50 (copying share above 0.10) at about 0.6, and is 0.4 to 0.7 at 500 and 0.90 or more at
+  5,000. Rival B is 0.30 to 0.60 at 50, 0.80 to 0.95 at 500 and 0.95 or more at 5,000. The full-data level is 0.97 to 0.99
+  (D44's joint model reached 0.987 on its unseen half with 5 colours per digit, `paper1-d44-read/d44-read.md`; here each digit
+  has 8). Bar 3 supports at N = 50 at about 0.5, since our correction reads the colour's RGB from the effect expert's guess
+  while rival B must learn it from 5 pictures per colour; null at 500 and 5,000 at about 0.6. Bar 4 supports at about 0.3; the
+  likeliest outcome is that no system reaches the target below 5,000 and the bar reads null.
+- **Arm 6:** mean codes right on at least 18 of the 20 held-out pairs at about 0.6.
+
+### A second split, deciding nothing: GZS-Net Fonts
+
+GZS-Net's Fonts dataset (arXiv 2009.06586; letters as identity, font colour, size and background as effects) is not on the
+cluster, so it needs a download from the authors' release and the owner's approval first. Its size and image resolution are
+unknown here (not read from any file). It cannot be rendered locally instead: the cluster holds three font families
+(DejaVu Sans, Sans Mono and Serif, by `fc-list`). It is not cheap either: letters by font colour would need its own two
+experts (about 7.6 GPU-hours at 32 pixels, more at the dataset's own size) and its own scorer. Held until D54's Coloured MNIST
+read, and written as its own design if wanted.
+
+### Cost, in GPU-hours on a `batch` RTX 3060
+
+| Part | What runs | GPU-hours | From |
+|---|---|---|---|
+| Shared | the identity and effect experts | 7.6 | D44's digit and colour experts, 13,618 s and 13,784 s (`paper1-d44-train/{digit,colour}/parts.jsonl`) |
+| Shared | splats and their filter, the tables, the scorer check | CPU, under 0.5 hours (inferred) | |
+| Step 1 | the diagnostic, 400 pictures with the corrector | 0.3 | D48's plain sum at K 20, 18,101.8 s for 5,000 pictures with three networks per evaluation (`paper1-d48-samples/plain-k20/unseen-timing.json`), times 2/3 for two |
+| Plain sum | K 0 on 6,600, K 20 on 5,000 | 3.8 | D44's plain sum, 1,718.5 s per 5,000 (`paper1-d44-samples/plain/unseen-timing.json`), and D48's above, both times 2/3 |
+| 1 | per N: training up to 5.9, sampling 7,600 pictures 1.1 | 7.0 per N, 21 for three | D44's correction, 16,000 updates in 5.935 GPU-hours (`paper1-d44-train/corr/train.json`), sampling 2,622.5 s per 5,000 (`paper1-d44-samples/corr/unseen-timing.json`) |
+| 2 | as arm 1 | about 7 per N, 21 for three (inferred; the builder's timing run fixes it) | equal weights and updates to arm 1 |
+| 3 | base 3.8 to 4.2; 20 LoRAs about 5; merger about 2; sampling 0.3 | about 11 | the base at the experts' rate (D44's unconditioned model, 15,087 s); each LoRA 128,000 images at that rate (inferred); the merger inferred; sampling at D44's joint model's 597.4 s per 5,000 |
+| 4 | per N: the merger with the joint term about 3, sampling 0.3 | about 3.3 per N, 10 for three (inferred) | |
+| 5 (owner's typed yes) | rival A 4.1 per N, rival B 2.2 per N, the full-data level 4.1 | about 23 | D44's joint model, 13,695.5 s (`paper1-d44-train/joint/parts.jsonl`); rival B at half the images, as D44s |
+| 6 (optional) | split VAE and its decodes | under 0.1 | study 4's split VAE trained 40 epochs in 41.0 s (`paper1-d53v/vae-split/train.json`) |
+
+About 75 GPU-hours without arm 5, about 98 with it. On `batch` as D53 study 4's compute line says (one RTX 3060 per node,
+outside the biggpu and bigbatch caps, `--export=ALL,FREE_MIN_MIB=9000`, `mscluster171` excluded), jobs in parallel. Wall time,
+inferred, with six nodes free: about 4 hours for the experts and the LoRA.rar base together, about 7 for arms 1 and 2 at the
+three N in six jobs with arm 3's LoRAs and merger beside, about 3.5 for arm 4: about 15 hours from the first training to the
+read without arm 5. Run kind: tests the hypothesis on a benchmark built to need the learned term, with the diagnostic written
+first.
+
+### Order
+
+1. CPU: the held-out table, the joint lists, the validation set, the splats and their filter, the scorer check; the json files
+   committed before any training.
+2. Three EDM2 trainings in parallel: the identity expert, the effect expert, arm 3's base.
+3. Step 1: the diagnostic, written into this file with its reading before any combiner trains.
+4. Arms 1 and 2 at N = 500, 50 and 5,000 (six jobs); arm 3's LoRAs and merger beside; the plain-sum reads.
+5. Arm 4 at the three N, once arm 3's LoRAs exist.
+6. The read against bars 1, 2, 5 and 6.
+7. Arm 5 on the owner's typed yes; bars 3 and 4 wait for it.
+8. Arm 6 if wanted. The Fonts split only after this read and only with the download approved.
+
+## 2026-12-10 07:12 UTC: D55, an improved split VAE and the decoder ceiling (after Montero et al.)
+
+The owner's request, typed in the supervisor session on 10 December. Nothing trains from this entry. Montero et al.
+(arXiv 2204.02283, in [the literature check](identity-plus-effect-literature.md), family 5) found that the decoder, not the
+encoder, fails on unseen factor combinations. Any latent composition is capped by its decoder: a sampler that puts exactly
+the right shape block beside exactly the right colour block still gets only what the decoder draws from that pair. D55 asks
+whether that cap can be raised on D44's split.
+
+**Words this uses.** **Swap decoding:** the shape block (code numbers 0 to 15) of a digit-d picture joined to the colour block
+(numbers 16 to 19) of a colour-c picture, decoded, for an unseen pair (d, c); it is what a perfect latent sampler would get.
+**Label-only:** no model in the latent at all; mean codes join digit d's mean shape block to colour c's mean colour block over
+the training pictures (one picture per pair), and variety joins a random digit-d training picture's shape block to a random
+colour-c picture's colour block.
+
+### The ladder so far, on D44's split
+
+Both right by D44's scorer, on the 50 unseen pairs unless named; study 4's split VAE unless named.
+
+| Rung | Both right | Source |
+|---|---|---|
+| Real validation pictures of seen pairs | 0.989 | `paper1-d53v/d53v-read.md` (0.98917) |
+| Reconstruction of seen validation pictures | 0.934 | `paper1-d53diag/diag.md` |
+| Swap decoding, the registered gate (20 per pair) | 0.855 (0.854 at 100 per pair) | same |
+| Label-only, mean codes | 1.000 (50 of 50 pairs) | same |
+| Label-only, variety (100 per pair) | 0.877 | same |
+| Block experts (study 4b), no corrector | 0.861 | `paper1-d53v2/d53v2-read.md` |
+| Block experts with D48's corrector at K 20 | 0.884 | same |
+| Pixel plain sum with D48's corrector, beside | 0.637 | `paper1-d48-read/d48-read.md` |
+| Joint model, beside | 0.987 | `paper1-d44-read/d44-read.md` |
+
+The block experts sit at the swap read (0.861 against 0.855; 0.884 with the corrector), so the experts are already about as
+good as the decoder lets them be, and they sit beside the label-only variety read (0.877), which uses no model at all. The gap that matters is between seen
+reconstruction (0.934) and unseen swap (0.855): 0.08 lost only because the pair is new to the decoder.
+
+### Where the decoder fails
+
+The diagnostics (`paper1-d53diag/diag.md` and `diag.json`) place it in two colours. Swap colour right is 0.598 in yellow and
+0.574 in magenta on study 4's VAE (0.532 and 0.542 on the stronger-adversary VAE); every other colour is at least 0.956 on
+study 4's. The worst cell is digit 3 in magenta at 0.23 (`diag.json`, study 4's VAE, `errors.cells`). Moving only the shape
+block keeps the colour along the path on 0.748 of steps for yellow and 0.708 for magenta, against at least 0.958 for every
+other colour, so in those two colours the decoder ties colour to shape. Seen reconstruction is weakest in the same two
+(magenta 0.803, yellow 0.878).
+
+**Why yellow and magenta, as far as the numbers go.** Both drive two channels at full: yellow (255, 255, 0), magenta (255, 0,
+255). Cyan (0, 255, 255) does too and swaps at 0.956, so two channels alone do not explain it. What yellow and magenta share
+and cyan lacks is a palette neighbour that differs only in the second channel's level: orange (255, 128, 0) for yellow and
+rose (255, 0, 128) for magenta, each 127 away, the two closest pairs in the palette. A decoder that draws the second channel at
+about half strength turns yellow into orange and magenta into rose, while a half-strength cyan channel still lands nearest
+cyan (its nearest palette colours, green and blue, are 255 away). Which colours the wrong yellows and magentas read as is not
+in the saved diagnostics, so this is unknown until step 0 reads it.
+
+### Step 0, before any candidate trains (CPU, minutes)
+
+From the saved swap pictures of study 4's VAE (the registered gate's `swap.npz` and the diagnostics' 100 per pair, re-decoded
+with seed 5313 as `diag.md` fixes it): the colour confusion table of the swap read, and the mean stroke RGB of the wrong
+yellows and magentas. **Prediction:** wrong yellows read as orange and wrong magentas as rose on at least 0.7 of them, at
+about 0.7. If that fails, the account above is wrong and candidate V4's reason with it; V4 still runs, reported with that
+note.
+
+### The candidates, each one change to study 4's recipe
+
+Study 4's split VAE as `paper1_d53v.py` (branch `exec/paper1-d53v`) trains it: encoder from 3 to 32 to 64 channels (4 × 4
+convolutions, stride 2) to 256 to a 20-number mean and log variance, a mirrored decoder with a sigmoid output, Bernoulli reconstruction over
+the 2,352 values, own-label heads and gradient-reversed heads at weight 10 each, Adam 1e-3, batch 256, 40 epochs, on D44's
+54,000 seen-half training pictures. Every candidate trains at seeds 0, 1 and 2.
+
+- **V0, control:** the recipe unchanged. Seed 0 must reproduce study 4's stored codes (`codes.npz`) to within 1e-3, or the
+  control is study 4's own VAE plus seeds 1 and 2, and the read says so.
+- **V1, cycle consistency on swapped codes:** in each batch the colour blocks are permuted (a seeded permutation), the
+  swapped codes decoded, the decoded pictures encoded again, and the squared difference between the re-encoded mean code and
+  the swapped code (held fixed) is added, summed over the 20 numbers, weight 10. About half of the permuted pairs are unseen
+  pairs, since each digit is seen in 5 of the 10 colours, so the decoder gets a training signal on exactly the pairs it never
+  sees in pictures.
+- **V2, more decoder capacity:** the decoder's widths doubled (256 to 512, 64 to 128 and 32 to 64 channels) and one more
+  3 × 3 convolution at 14 × 14. The builder writes both decoders' weight counts in the run record.
+- **V3, a traversal penalty:** in each batch, pairs of pictures (a, b); the shape block moved from a's to b's at a third,
+  two thirds and all the way, with a's colour block fixed; at each step the decoded picture's stroke colour (the mean RGB
+  weighted by each pixel's largest channel) against a's own decode, squared difference summed over channels and steps,
+  weight 10. It penalises the colour drift the diagnostics measured (18.4 on the 0 to 255 scale at the last step). It acts in
+  pixels and on colour only; V1 acts on codes and on both blocks. Its stroke-colour readout is close to the scorer's colour
+  rule, a limit stated beside the read; it has no target colour, only "stay the same".
+- **V4, a colour code that represents two-channel colours:** the colour block's own head changes from a 10-way classifier to
+  a linear regression of 3 of its 4 numbers onto the picture's palette RGB (scaled to −1 to 1), squared error, weight 10; the
+  fourth number is free; the gradient-reversed head is unchanged. **The reason:** with a 10-way head the ten colours are ten
+  unrelated points in the code, and the decoder learns each colour's drawing from the 5 digits it was seen on. Tied to RGB,
+  each channel's level is one direction in the code, so the decoder's handling of the green channel is learned from every
+  colour that has green in it (green, yellow, cyan, orange, grey), and yellow's unseen digits borrow from them. A colour whose
+  failure is a half-strength second channel is where that sharing should show.
+
+### Reads, per candidate and seed
+
+All on the encoder's mean codes, D44's scorer, the diagnostics' fixed seeds (`diag.md`, "The fixed choices").
+- **Swap decoding, unseen pairs, 100 per pair (5,000, seed 5313):** both right, the decision read; per colour, per cell, and
+  the colour confusion table.
+- Reconstruction of the 6,000 seen validation pictures; label-only mean codes (50) and variety (5,000, seed 5312); shape
+  traversals (600 paths, seed 5310), colour kept per source colour; the registered swap gate (20 per pair, seed 5303); the
+  leakage gain by the 03:25 probe (mean of the two directions).
+
+### Bars
+
+Each candidate's swap both-right, mean over its three seeds, minus V0's, bootstrap over the 50 unseen pairs at 98.75 percent
+(four candidates against one control).
+- **Raises unseen swap:** ahead by at least 0.05 with the interval above 0, while seen reconstruction is no more than 0.02
+  below V0's and the leakage gain no more than 0.03 above V0's.
+- **Closes the gap:** in addition, swap both-right at least the candidate's own seen reconstruction minus 0.03.
+- **Lowers it:** V0 ahead by at least 0.05.
+- **Null:** otherwise.
+- **Yellow and magenta, a second bar:** on the 10 unseen pairs in those two colours (1,000 pictures per seed), swap colour
+  right at least 0.80 in each colour, with the interval of the difference from V0 above 0.
+
+**The floor every expert-based latent arm must beat: the label-only variety read on the same VAE** (0.877 on study 4's). It
+samples real training codes of each block with no model, so a latent expert that does not beat it has added nothing over
+picking codes. From this entry on, any latent composition read (study 4b's block experts, study 4c's doses, D54's arm 6 if
+it grows experts) counts as adding something only when ahead of its own VAE's variety read with the 95 percent interval over
+the 50 pairs above 0. Study 4b's 0.861 is below it; its 0.884 with the corrector is 0.007 above it,
+and whether that difference's interval clears 0 is unknown until it is computed from the saved pictures. The mean-code read (1.000) gives one picture per pair and no
+variety, so it is printed beside as the ceiling on correctness without variety, never as the floor.
+
+**After the bars: the experts on the best VAE.** On the candidate with the largest swap gain that passes "raises" (seed 0),
+study 4b's block experts are trained and read on D44's 5,000 unseen requests, against that VAE's swap read (its ceiling) and
+its variety read (the floor). If no candidate passes, this step does not run.
+
+### Predictions
+
+- **V1:** raises at about 0.5 (swap 0.88 to 0.92); closes the gap at about 0.2.
+- **V2:** null at about 0.6, with reconstruction up 0.01 to 0.03 and swap within 0.03 of V0. A surprise is V2 closing the gap:
+  then the decoder was too small, and the failure Montero et al. report is a matter of capacity here.
+- **V3:** raises at about 0.35.
+- **V4:** raises at about 0.45; fixes yellow and magenta at about 0.5.
+- **Any candidate closes the gap:** about 0.3.
+- **The experts on the best VAE beat its variety floor:** about 0.4. They track the swap read (within 0.03), as study 4b's did,
+  so they beat the floor only if the swap read itself rises past the variety read.
+
+### Cost
+
+Study 4's split VAE trained 40 epochs in 41.0 seconds on an RTX 3060 (`paper1-d53v/vae-split/train.json`). V1 and V3 add a
+decode and an encode per batch and V2 widens the decoder: about 2 to 3 times that, inferred, so every VAE trains in under
+3 minutes and the 15 (five candidates at three seeds) in under 0.5 GPU-hours. The diagnostics read two VAEs in 19.5 seconds on
+CPU (`diag.json`); the reads here add the probes and the traversals, minutes per VAE on CPU. The experts on the best VAE: under
+0.5 GPU-hours (study 4b's line). About 1 GPU-hour in all, on `batch`. No rival training. Run kind: diagnosis of the decoder
+ceiling.
+
+### Order
+
+Step 0 (CPU), then the 15 VAEs in one `batch` job, the reads, the bars, then the experts on the best VAE. D55 is about 1
+GPU-hour against D54's 75, so it runs first: if a candidate raises the ceiling, D54's arm 6 uses that recipe in place of
+study 4's.
