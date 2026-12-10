@@ -1,0 +1,876 @@
+{
+ "design": "review-experiment-designs.md, D55 (commit f4b60a6a), build choices appended before the run",
+ "bars": "Each candidate's swap both-right (unseen pairs, 100 per pair, seed 5313), mean over its three seeds, minus V0's, bootstrap over the 50 unseen pairs at 98.75 percent. Raises unseen swap: ahead by at least 0.05 with the interval above 0, while seen reconstruction is no more than 0.02 below V0's and the leakage gain no more than 0.03 above V0's. Closes the gap: in addition, swap both-right at least the candidate's own seen reconstruction minus 0.03. Lowers it: V0 ahead by at least 0.05. Null: otherwise. Yellow and magenta: on the 10 unseen pairs in those two colours, swap colour right at least 0.80 in each colour, with the interval of the difference from V0 above 0. The floor every expert-based latent arm must beat: the label-only variety read on the same VAE, ahead with the 95 percent interval over the 50 pairs above 0.",
+ "predictions": {
+  "step0": "Wrong yellows read as orange and wrong magentas as rose on at least 0.7 of them, at about 0.7.",
+  "V1": "Raises at about 0.5 (swap 0.88 to 0.92); closes the gap at about 0.2.",
+  "V2": "Null at about 0.6, with reconstruction up 0.01 to 0.03 and swap within 0.03 of V0. A surprise is V2 closing the gap.",
+  "V3": "Raises at about 0.35.",
+  "V4": "Raises at about 0.45; fixes yellow and magenta at about 0.5.",
+  "any_closes": "Any candidate closes the gap: about 0.3.",
+  "experts": "The experts on the best VAE beat its variety floor: about 0.4. They track the swap read (within 0.03)."
+ },
+ "smoke": false,
+ "v0": {
+  "swap_both_right_mean": 0.8694,
+  "swap_per_seed": [
+   0.854,
+   0.881,
+   0.8732
+  ],
+  "recon_mean": 0.93483,
+  "recon_per_seed": [
+   0.93367,
+   0.93683,
+   0.934
+  ],
+  "leak_mean": 0.0736,
+  "leak_per_seed": [
+   0.07773,
+   0.06636,
+   0.07672
+  ],
+  "variety_per_seed": [
+   0.8766,
+   0.9008,
+   0.897
+  ],
+  "mean_code_per_seed": [
+   1.0,
+   0.98,
+   1.0
+  ],
+  "registered_gate_per_seed": [
+   0.855,
+   0.876,
+   0.856
+  ],
+  "colour_kept_per_seed": [
+   0.94,
+   0.93979,
+   0.92896
+  ],
+  "yellow_magenta_colour_right": {
+   "yellow": 0.65133,
+   "magenta": 0.558
+  },
+  "seed0_is_study4": true,
+  "seed0_largest_code_difference_from_study4": 4.677896499633789,
+  "reproduction_tolerance": 0.001
+ },
+ "table": {
+  "V1": {
+   "swap_both_right_mean": 0.888,
+   "swap_per_seed": [
+    0.9,
+    0.8842,
+    0.8798
+   ],
+   "recon_mean": 0.932,
+   "recon_per_seed": [
+    0.939,
+    0.92717,
+    0.92983
+   ],
+   "leak_mean": 0.03849,
+   "leak_per_seed": [
+    0.02816,
+    0.04341,
+    0.04391
+   ],
+   "variety_per_seed": [
+    0.9202,
+    0.9084,
+    0.8996
+   ],
+   "mean_code_per_seed": [
+    0.96,
+    0.98,
+    0.96
+   ],
+   "registered_gate_per_seed": [
+    0.9,
+    0.892,
+    0.857
+   ],
+   "colour_kept_per_seed": [
+    0.93312,
+    0.92375,
+    0.92063
+   ],
+   "yellow_magenta_colour_right": {
+    "yellow": 0.65533,
+    "magenta": 0.642
+   },
+   "minus_v0": 0.0186,
+   "interval_98_75": [
+    0.0074,
+    0.03247
+   ],
+   "recon_minus_v0": -0.00283,
+   "leak_minus_v0": -0.03511,
+   "recon_condition": true,
+   "leak_condition": true,
+   "raises": false,
+   "closes": false,
+   "lowers": false,
+   "verdict": "null",
+   "yellow_magenta": {
+    "yellow": {
+     "colour_right": 0.65533,
+     "v0": 0.65133,
+     "minus_v0": 0.004,
+     "interval_98_75": [
+      -0.016,
+      0.03067
+     ],
+     "passes": false
+    },
+    "magenta": {
+     "colour_right": 0.642,
+     "v0": 0.558,
+     "minus_v0": 0.084,
+     "interval_98_75": [
+      0.05467,
+      0.14667
+     ],
+     "passes": false
+    }
+   },
+   "yellow_magenta_passes": false,
+   "gap_swap_minus_own_recon": -0.044
+  },
+  "V2": {
+   "swap_both_right_mean": 0.88,
+   "swap_per_seed": [
+    0.8924,
+    0.8784,
+    0.8692
+   ],
+   "recon_mean": 0.95089,
+   "recon_per_seed": [
+    0.9525,
+    0.94917,
+    0.951
+   ],
+   "leak_mean": 0.1303,
+   "leak_per_seed": [
+    0.09703,
+    0.14242,
+    0.15144
+   ],
+   "variety_per_seed": [
+    0.9134,
+    0.9026,
+    0.8918
+   ],
+   "mean_code_per_seed": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "registered_gate_per_seed": [
+    0.904,
+    0.878,
+    0.862
+   ],
+   "colour_kept_per_seed": [
+    0.94563,
+    0.95021,
+    0.94542
+   ],
+   "yellow_magenta_colour_right": {
+    "yellow": 0.68067,
+    "magenta": 0.73333
+   },
+   "minus_v0": 0.0106,
+   "interval_98_75": [
+    -0.0099,
+    0.0356
+   ],
+   "recon_minus_v0": 0.01606,
+   "leak_minus_v0": 0.0567,
+   "recon_condition": true,
+   "leak_condition": false,
+   "raises": false,
+   "closes": false,
+   "lowers": false,
+   "verdict": "null",
+   "yellow_magenta": {
+    "yellow": {
+     "colour_right": 0.68067,
+     "v0": 0.65133,
+     "minus_v0": 0.02933,
+     "interval_98_75": [
+      -0.02533,
+      0.11467
+     ],
+     "passes": false
+    },
+    "magenta": {
+     "colour_right": 0.73333,
+     "v0": 0.558,
+     "minus_v0": 0.17533,
+     "interval_98_75": [
+      0.10733,
+      0.24467
+     ],
+     "passes": false
+    }
+   },
+   "yellow_magenta_passes": false,
+   "gap_swap_minus_own_recon": -0.07089
+  },
+  "V3": {
+   "swap_both_right_mean": 0.8938,
+   "swap_per_seed": [
+    0.8608,
+    0.912,
+    0.9086
+   ],
+   "recon_mean": 0.93728,
+   "recon_per_seed": [
+    0.9255,
+    0.9415,
+    0.94483
+   ],
+   "leak_mean": 0.07872,
+   "leak_per_seed": [
+    0.09302,
+    0.06492,
+    0.07822
+   ],
+   "variety_per_seed": [
+    0.8802,
+    0.927,
+    0.9284
+   ],
+   "mean_code_per_seed": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "registered_gate_per_seed": [
+    0.845,
+    0.898,
+    0.898
+   ],
+   "colour_kept_per_seed": [
+    0.93708,
+    0.96292,
+    0.95708
+   ],
+   "yellow_magenta_colour_right": {
+    "yellow": 0.72267,
+    "magenta": 0.65733
+   },
+   "minus_v0": 0.0244,
+   "interval_98_75": [
+    0.01267,
+    0.03863
+   ],
+   "recon_minus_v0": 0.00245,
+   "leak_minus_v0": 0.00512,
+   "recon_condition": true,
+   "leak_condition": true,
+   "raises": false,
+   "closes": false,
+   "lowers": false,
+   "verdict": "null",
+   "yellow_magenta": {
+    "yellow": {
+     "colour_right": 0.72267,
+     "v0": 0.65133,
+     "minus_v0": 0.07133,
+     "interval_98_75": [
+      0.05067,
+      0.10267
+     ],
+     "passes": false
+    },
+    "magenta": {
+     "colour_right": 0.65733,
+     "v0": 0.558,
+     "minus_v0": 0.09933,
+     "interval_98_75": [
+      0.06267,
+      0.15067
+     ],
+     "passes": false
+    }
+   },
+   "yellow_magenta_passes": false,
+   "gap_swap_minus_own_recon": -0.04348
+  },
+  "V4": {
+   "swap_both_right_mean": 0.899,
+   "swap_per_seed": [
+    0.9014,
+    0.8916,
+    0.904
+   ],
+   "recon_mean": 0.94211,
+   "recon_per_seed": [
+    0.94433,
+    0.941,
+    0.941
+   ],
+   "leak_mean": 0.08962,
+   "leak_per_seed": [
+    0.07156,
+    0.05736,
+    0.13994
+   ],
+   "variety_per_seed": [
+    0.9222,
+    0.922,
+    0.9286
+   ],
+   "mean_code_per_seed": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "registered_gate_per_seed": [
+    0.888,
+    0.893,
+    0.899
+   ],
+   "colour_kept_per_seed": [
+    0.96417,
+    0.96083,
+    0.96208
+   ],
+   "yellow_magenta_colour_right": {
+    "yellow": 0.74267,
+    "magenta": 0.77533
+   },
+   "minus_v0": 0.0296,
+   "interval_98_75": [
+    0.00487,
+    0.06327
+   ],
+   "recon_minus_v0": 0.00728,
+   "leak_minus_v0": 0.01602,
+   "recon_condition": true,
+   "leak_condition": true,
+   "raises": false,
+   "closes": false,
+   "lowers": false,
+   "verdict": "null",
+   "yellow_magenta": {
+    "yellow": {
+     "colour_right": 0.74267,
+     "v0": 0.65133,
+     "minus_v0": 0.09133,
+     "interval_98_75": [
+      0.022,
+      0.17933
+     ],
+     "passes": false
+    },
+    "magenta": {
+     "colour_right": 0.77533,
+     "v0": 0.558,
+     "minus_v0": 0.21733,
+     "interval_98_75": [
+      0.12733,
+      0.37333
+     ],
+     "passes": false
+    }
+   },
+   "yellow_magenta_passes": false,
+   "gap_swap_minus_own_recon": -0.04311
+  }
+ },
+ "passing_raises": [],
+ "best": null,
+ "recipe_for_d54_arm6": "study 4's recipe (no candidate passes 'raises')",
+ "variety_floor_per_vae": {
+  "V0-s0": 0.8766,
+  "V0-s1": 0.9008,
+  "V0-s2": 0.897,
+  "V1-s0": 0.9202,
+  "V1-s1": 0.9084,
+  "V1-s2": 0.8996,
+  "V2-s0": 0.9134,
+  "V2-s1": 0.9026,
+  "V2-s2": 0.8918,
+  "V3-s0": 0.8802,
+  "V3-s1": 0.927,
+  "V3-s2": 0.9284,
+  "V4-s0": 0.9222,
+  "V4-s1": 0.922,
+  "V4-s2": 0.9286
+ },
+ "step0": {
+  "vae": "paper1-d53v/vae-split",
+  "prediction": "Wrong yellows read as orange and wrong magentas as rose on at least 0.7 of them, at about 0.7.",
+  "share_min": 0.7,
+  "smoke": false,
+  "rule": "held when, on both picture sets, at least 0.7 of the wrong yellows read as orange and at least 0.7 of the wrong magentas read as rose",
+  "registered_swap_npz": {
+   "pictures": 1000,
+   "both_right": 0.855,
+   "colour_confusion": [
+    [
+     100,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     100,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     100,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     59,
+     0,
+     0,
+     40,
+     0,
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     64,
+     0,
+     0,
+     25,
+     11,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     97,
+     0,
+     0,
+     0,
+     3,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     2,
+     0,
+     0,
+     98,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     98,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     4,
+     0,
+     0,
+     0,
+     96,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     99,
+     0
+    ]
+   ],
+   "colour_right_per_colour": {
+    "red": 1.0,
+    "green": 1.0,
+    "blue": 1.0,
+    "yellow": 0.59,
+    "magenta": 0.64,
+    "cyan": 0.97,
+    "orange": 0.98,
+    "rose": 0.98,
+    "violet": 0.96,
+    "grey": 0.99
+   },
+   "wrong_yellow_magenta": {
+    "yellow": {
+     "asked": 100,
+     "wrong": 41,
+     "read_as": {
+      "orange": 40,
+      "grey": 1
+     },
+     "neighbour": "orange",
+     "share_read_as_neighbour": 0.97561,
+     "mean_stroke_rgb_of_wrong": [
+      185.6,
+      171.6,
+      0.0
+     ],
+     "mean_stroke_rgb_of_right": [
+      209.5,
+      204.9,
+      0.0
+     ]
+    },
+    "magenta": {
+     "asked": 100,
+     "wrong": 36,
+     "read_as": {
+      "rose": 25,
+      "violet": 11
+     },
+     "neighbour": "rose",
+     "share_read_as_neighbour": 0.69444,
+     "mean_stroke_rgb_of_wrong": [
+      186.5,
+      0.0,
+      180.7
+     ],
+     "mean_stroke_rgb_of_right": [
+      208.3,
+      0.0,
+      209.7
+     ]
+    }
+   },
+   "prediction_holds_here": false
+  },
+  "diagnostics_100_per_pair_seed5313": {
+   "pictures": 5000,
+   "both_right": 0.854,
+   "colour_confusion": [
+    [
+     500,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     500,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     500,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     299,
+     0,
+     0,
+     201,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     287,
+     0,
+     0,
+     100,
+     113,
+     0,
+     0
+    ],
+    [
+     0,
+     9,
+     0,
+     0,
+     0,
+     478,
+     0,
+     0,
+     0,
+     13,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     5,
+     0,
+     0,
+     494,
+     0,
+     0,
+     1,
+     0
+    ],
+    [
+     7,
+     0,
+     0,
+     0,
+     2,
+     0,
+     0,
+     491,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     3,
+     0,
+     16,
+     0,
+     0,
+     0,
+     481,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     5,
+     0,
+     0,
+     495,
+     0
+    ]
+   ],
+   "colour_right_per_colour": {
+    "red": 1.0,
+    "green": 1.0,
+    "blue": 1.0,
+    "yellow": 0.598,
+    "magenta": 0.574,
+    "cyan": 0.956,
+    "orange": 0.988,
+    "rose": 0.982,
+    "violet": 0.962,
+    "grey": 0.99
+   },
+   "wrong_yellow_magenta": {
+    "yellow": {
+     "asked": 500,
+     "wrong": 201,
+     "read_as": {
+      "orange": 201
+     },
+     "neighbour": "orange",
+     "share_read_as_neighbour": 1.0,
+     "mean_stroke_rgb_of_wrong": [
+      190.1,
+      173.6,
+      0.0
+     ],
+     "mean_stroke_rgb_of_right": [
+      211.4,
+      206.3,
+      0.0
+     ]
+    },
+    "magenta": {
+     "asked": 500,
+     "wrong": 213,
+     "read_as": {
+      "rose": 100,
+      "violet": 113
+     },
+     "neighbour": "rose",
+     "share_read_as_neighbour": 0.46948,
+     "mean_stroke_rgb_of_wrong": [
+      181.1,
+      0.0,
+      182.7
+     ],
+     "mean_stroke_rgb_of_right": [
+      207.1,
+      0.0,
+      208.1
+     ]
+    }
+   },
+   "prediction_holds_here": false
+  },
+  "prediction_held": false,
+  "study4_variety": {
+   "both_right": 0.8766,
+   "ladder": 0.877
+  },
+  "study4b_against_floor": {
+   "k0": {
+    "pictures": 5000,
+    "both_right": 0.8612,
+    "ladder": 0.861,
+    "minus_variety": -0.0154,
+    "interval_95": [
+     -0.0288,
+     -0.0024
+    ],
+    "clears_floor": false
+   },
+   "k20": {
+    "pictures": 5000,
+    "both_right": 0.884,
+    "ladder": 0.884,
+    "minus_variety": 0.0074,
+    "interval_95": [
+     -0.0054,
+     0.021
+    ],
+    "clears_floor": false
+   }
+  },
+  "provenance": {
+   "worktree": "/home-mscluster/mmolefe/Playground/PhD/.worktrees/p1d55-build",
+   "branch": "exec/paper1-d55",
+   "commit": "05782293cedf428564bcde5f38cdf323de126443",
+   "uncommitted_changes_in_scripts": false,
+   "device": "cpu",
+   "utc": "2026-12-10 08:45:04"
+  }
+ },
+ "predictions_against_outcomes": {
+  "step0": "failed",
+  "V1": "verdict null; swap mean 0.888",
+  "V3": "verdict null; swap mean 0.894",
+  "V4": "verdict null; swap mean 0.899",
+  "V2": "verdict null; reconstruction +0.016 against V0 (predicted +0.01 to +0.03); swap +0.011 against V0 (predicted within 0.03)",
+  "V4_yellow_magenta": "not fixed",
+  "any_closes": "no",
+  "experts": "not run: no candidate passes 'raises'; the design runs this step only if one does"
+ },
+ "bootstrap": "10000 resamples of the 50 unseen pairs (seed 5501), 98.75 percent percentile; yellow and magenta: resamples of that colour's 5 unseen pairs (seed 5501 + 1 + colour index)",
+ "weights": {
+  "V2_decoder_weights_study4": 845667,
+  "V2_decoder_weights_v2": 3399427
+ },
+ "train_seconds": {
+  "V0-s0": 49.5,
+  "V0-s1": 41.3,
+  "V0-s2": 41.3,
+  "V1-s0": 80.9,
+  "V1-s1": 80.9,
+  "V1-s2": 80.9,
+  "V2-s0": 80.4,
+  "V2-s1": 80.3,
+  "V2-s2": 80.3,
+  "V3-s0": 118.0,
+  "V3-s1": 118.3,
+  "V3-s2": 118.4,
+  "V4-s0": 42.4,
+  "V4-s1": 42.5,
+  "V4-s2": 42.5
+ },
+ "provenance": {
+  "worktree": "/home-mscluster/mmolefe/Playground/PhD/.worktrees/p1d55-build",
+  "branch": "exec/paper1-d55",
+  "commit": "05782293cedf428564bcde5f38cdf323de126443",
+  "uncommitted_changes_in_scripts": false,
+  "device": "NVIDIA GeForce RTX 3060",
+  "utc": "2026-12-10 09:06:53"
+ },
+ "experts": {
+  "skipped": true,
+  "reason": "no candidate passes 'raises'; the design runs this step only if one does"
+ }
+}

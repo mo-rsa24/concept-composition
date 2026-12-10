@@ -1,0 +1,425 @@
+{
+ "vae": "paper1-d53v/vae-split",
+ "prediction": "Wrong yellows read as orange and wrong magentas as rose on at least 0.7 of them, at about 0.7.",
+ "share_min": 0.7,
+ "smoke": false,
+ "rule": "held when, on both picture sets, at least 0.7 of the wrong yellows read as orange and at least 0.7 of the wrong magentas read as rose",
+ "registered_swap_npz": {
+  "pictures": 1000,
+  "both_right": 0.855,
+  "colour_confusion": [
+   [
+    100,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    100,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    59,
+    0,
+    0,
+    40,
+    0,
+    0,
+    1,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    64,
+    0,
+    0,
+    25,
+    11,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    97,
+    0,
+    0,
+    0,
+    3,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    2,
+    0,
+    0,
+    98,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    98,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    4,
+    0,
+    0,
+    0,
+    96,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    99,
+    0
+   ]
+  ],
+  "colour_right_per_colour": {
+   "red": 1.0,
+   "green": 1.0,
+   "blue": 1.0,
+   "yellow": 0.59,
+   "magenta": 0.64,
+   "cyan": 0.97,
+   "orange": 0.98,
+   "rose": 0.98,
+   "violet": 0.96,
+   "grey": 0.99
+  },
+  "wrong_yellow_magenta": {
+   "yellow": {
+    "asked": 100,
+    "wrong": 41,
+    "read_as": {
+     "orange": 40,
+     "grey": 1
+    },
+    "neighbour": "orange",
+    "share_read_as_neighbour": 0.97561,
+    "mean_stroke_rgb_of_wrong": [
+     185.6,
+     171.6,
+     0.0
+    ],
+    "mean_stroke_rgb_of_right": [
+     209.5,
+     204.9,
+     0.0
+    ]
+   },
+   "magenta": {
+    "asked": 100,
+    "wrong": 36,
+    "read_as": {
+     "rose": 25,
+     "violet": 11
+    },
+    "neighbour": "rose",
+    "share_read_as_neighbour": 0.69444,
+    "mean_stroke_rgb_of_wrong": [
+     186.5,
+     0.0,
+     180.7
+    ],
+    "mean_stroke_rgb_of_right": [
+     208.3,
+     0.0,
+     209.7
+    ]
+   }
+  },
+  "prediction_holds_here": false
+ },
+ "diagnostics_100_per_pair_seed5313": {
+  "pictures": 5000,
+  "both_right": 0.854,
+  "colour_confusion": [
+   [
+    500,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    500,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    500,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    299,
+    0,
+    0,
+    201,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    287,
+    0,
+    0,
+    100,
+    113,
+    0,
+    0
+   ],
+   [
+    0,
+    9,
+    0,
+    0,
+    0,
+    478,
+    0,
+    0,
+    0,
+    13,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    5,
+    0,
+    0,
+    494,
+    0,
+    0,
+    1,
+    0
+   ],
+   [
+    7,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0,
+    491,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    3,
+    0,
+    16,
+    0,
+    0,
+    0,
+    481,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    5,
+    0,
+    0,
+    495,
+    0
+   ]
+  ],
+  "colour_right_per_colour": {
+   "red": 1.0,
+   "green": 1.0,
+   "blue": 1.0,
+   "yellow": 0.598,
+   "magenta": 0.574,
+   "cyan": 0.956,
+   "orange": 0.988,
+   "rose": 0.982,
+   "violet": 0.962,
+   "grey": 0.99
+  },
+  "wrong_yellow_magenta": {
+   "yellow": {
+    "asked": 500,
+    "wrong": 201,
+    "read_as": {
+     "orange": 201
+    },
+    "neighbour": "orange",
+    "share_read_as_neighbour": 1.0,
+    "mean_stroke_rgb_of_wrong": [
+     190.1,
+     173.6,
+     0.0
+    ],
+    "mean_stroke_rgb_of_right": [
+     211.4,
+     206.3,
+     0.0
+    ]
+   },
+   "magenta": {
+    "asked": 500,
+    "wrong": 213,
+    "read_as": {
+     "rose": 100,
+     "violet": 113
+    },
+    "neighbour": "rose",
+    "share_read_as_neighbour": 0.46948,
+    "mean_stroke_rgb_of_wrong": [
+     181.1,
+     0.0,
+     182.7
+    ],
+    "mean_stroke_rgb_of_right": [
+     207.1,
+     0.0,
+     208.1
+    ]
+   }
+  },
+  "prediction_holds_here": false
+ },
+ "prediction_held": false,
+ "study4_variety": {
+  "both_right": 0.8766,
+  "ladder": 0.877
+ },
+ "study4b_against_floor": {
+  "k0": {
+   "pictures": 5000,
+   "both_right": 0.8612,
+   "ladder": 0.861,
+   "minus_variety": -0.0154,
+   "interval_95": [
+    -0.0288,
+    -0.0024
+   ],
+   "clears_floor": false
+  },
+  "k20": {
+   "pictures": 5000,
+   "both_right": 0.884,
+   "ladder": 0.884,
+   "minus_variety": 0.0074,
+   "interval_95": [
+    -0.0054,
+    0.021
+   ],
+   "clears_floor": false
+  }
+ },
+ "provenance": {
+  "worktree": "/home-mscluster/mmolefe/Playground/PhD/.worktrees/p1d55-build",
+  "branch": "exec/paper1-d55",
+  "commit": "05782293cedf428564bcde5f38cdf323de126443",
+  "uncommitted_changes_in_scripts": false,
+  "device": "cpu",
+  "utc": "2026-12-10 08:45:04"
+ }
+}
