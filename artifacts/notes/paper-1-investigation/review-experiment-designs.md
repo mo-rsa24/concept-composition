@@ -3677,3 +3677,94 @@ an AUC above 0.75.
 pictures, about 0.1 GPU-hours. No sampling.
 
 **Order on Friday.** D51 and D52 together, after the Paper 1 runs already ordered.
+
+## 2026-12-10 03:20 UTC: D53, separating marginal bias from interaction (studies 1 to 4; 5 and 6 noted)
+
+The owner's yes, typed in the supervisor session on 10 December. Studies from
+[separating bias from interaction](separating-bias-from-interaction.md); runs once D50 stage C's networks (C0, C1) exist.
+Studies 1 to 3 are forward passes only.
+
+**One correction to the note's prediction.** CoInD's penalty (`coind/score/trainer.py`, lines 104 to 110) is the squared
+size of the whole of δ on training cells, additive and non-additive parts alike. C1 should shrink both. So the bars compare
+absolute sums of squares, C1 against C0, not only shares.
+
+**Common to studies 1 to 3.** Pictures x: 200 real D44 training images of seen pairs, noised at 6 levels σ = 0.2, 0.5, 1,
+2, 5, 10, the same noise for every network. A push is ε(x | label) − ε(x). Bootstrap over the 200 pictures, 95 percent.
+
+### Study 1: grid analysis
+
+At each x and σ, δ(x; a, b) = ε(x | a, b) − ε(x | a) − ε(x | b) + ε(x), summed over pixels as a vector per cell, over the
+label grid; a two-way analysis of variance per pixel, pooled: additive (row plus column) and non-additive sums of squares.
+
+- **Coloured MNIST, C0 and C1:** CoInD's one network gives all four terms. Read on the 50 seen cells (data behind the joint
+  guess) and on all 100 (the network's implied grid), reported separately. Optional beside it, deciding nothing: D44's
+  networks (experts plus its joint model).
+- **CLEVR:** D31's joint model (trained on 8 of the 9 count pairs) against D44-era experts, red count × blue count (3 × 3),
+  x drawn from touching scenes and from scenes where no red touches blue, 100 each.
+
+**Bars.** Coloured MNIST: **C1 removes bias more than interaction** if C1's additive sum of squares is at most 0.5 of C0's
+and its non-additive ratio (C1 over C0) exceeds the additive ratio by at least 0.2, at 4 or more of the 6 levels. **Null:**
+the two ratios within 0.1 at 4 or more levels. **Inconclusive:** otherwise. CLEVR: **interaction sits at contact** if the
+non-additive share for touching x exceeds that for apart x by at least 0.10 at the levels from 0.5 to 5, interval above 0.
+
+**Limit, in the bar's words.** The additive part of a true interaction counts as bias, so the non-additive share is a lower
+bound on interaction.
+
+**Predictions.** C1 removes bias more than interaction at about 0.55 (additive ratio about 0.3, non-additive about 0.7).
+CLEVR interaction sits at contact at about 0.7.
+
+**Exact split (optional).** Balanced reference experts on Coloured MNIST: a digit expert and a colour expert trained on all
+60,000 digits, each coloured uniformly over the ten colours (D44's recipe, 3.8 GPU-hours each). Their pushes subtracted from
+D44's give each expert's bias B_a exactly; the remainder against D44s's full-data joint model (if D44s has run) is the
+interaction. About 8 GPU-hours.
+
+### Study 2: linear probe
+
+For each expert, one number per σ. **Digit push:** multinomial logistic regression predicts the digit label d from the
+push's colour content (its pixel-weighted mean projected on the ten colour RGBs: 10 numbers), five-fold over pictures; clean
+is chance, 0.10. **Colour push:** predicts the colour c from the push's grey magnitude (784 pixels reduced to 50 principal
+components); chance 0.10. **Bar:** debiased if C1's accuracy is at least 0.15 lower than C0's at 4 or more levels.
+**Prediction:** C0 0.4 to 0.8 at middle levels; C1 at least 0.15 lower, at about 0.6.
+
+### Study 3: subspace angles
+
+Digit pushes and colour pushes over the 200 pictures and their labels; each set's top 9 principal directions (ten labels give
+nine contrasts); the principal angles between the two subspaces, mean in degrees per σ. Pushes share stroke pixels even when
+clean, so 90 degrees is not the clean value; only C1 against C0 is read. **Bar:** widens if C1's mean angle exceeds C0's by
+at least 10 degrees at 4 or more levels. **Prediction:** widens, at about 0.5.
+
+**Cost of studies 1 to 3.** Coloured MNIST: about 145,000 forward passes of CoInD's small UNet at 28 pixels, under 0.5
+GPU-hours for both networks. CLEVR: about 15,000 passes at 64, about 0.3. No training.
+
+### Study 4: a latent where each label owns its coordinates
+
+**Built.** A VAE on D44's seen-half training images whose latent has two groups: 16 numbers for shape, 4 for colour. Each
+group is trained to predict its own label (a linear head) and not the other's (a gradient-reversed head), plus
+reconstruction. Experts trained in that latent with D44's recipe adapted to a 20-number input (a small network): a digit
+expert, a colour expert, an unconditioned model. Composed in the latent (plain sum, D48's corrector), decoded, read on D44's
+unseen pairs by D44's scorer.
+
+**Gate, before the experts train.** Swap decoding: the shape code of a digit-d picture with the colour code of a colour-c
+picture, decoded, on all 50 unseen pairs, 20 each. If both are right on under 0.80, the decoder cannot draw unseen pairs and
+the study stops there, since composition in the latent cannot beat its decoder.
+
+**Bar.** **Supports Bradley's condition:** the latent plain sum with the corrector beats the pixel plain sum with the
+corrector (D48: 0.637) by at least 0.10 on unseen both-right, interval over the 50 combinations above 0. **Null:** within
+0.05. Beside it, deciding nothing, free: the **oracle split**, a grey digit from D44s's grey-digit expert painted with colour
+c's RGB, which composes unseen pairs exactly by construction and marks the ceiling.
+
+**Prediction.** The gate passes at about 0.6 (the decoder has seen each colour and each digit, never together); if it
+passes, supports at about 0.6.
+
+**Cost, honestly.** VAE about 1 to 2 GPU-hours; three latent experts about 0.5 (20 numbers are cheap); sampling with the
+corrector and decoding about 0.5: about 2 to 3 GPU-hours, all new training. The oracle needs D44s's grey-digit expert.
+
+### Noted, not registered
+
+**Study 5, counterfactual pairs** (recolour one digit; the difference is the colour effect with the digit held fixed): the
+clean-dials paper's training signal, not a measurement here.
+
+**Study 6, Du's unsupervised decomposition on SDXL "a cat" pictures:** needs the authors' code, a download the owner has not
+approved. Pairs with D51: if a discovered component is "one subject, centred", D51's prior appears without being named.
+
+**Order.** After D50 stage C. Studies 1 to 3 first (no training); study 4's gate next; the exact split if D44s runs.
