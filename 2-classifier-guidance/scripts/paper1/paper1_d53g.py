@@ -63,6 +63,22 @@ Study 3, subspace angles. Per level and network, the 2,000 digit pushes, centred
 give nine contrasts), and their top 9 principal directions; the same for the colour pushes; the principal angles between the two
 9-dimensional subspaces, mean in degrees. Intervals bootstrap pictures (each resampled picture's rows repeated by its multiplicity).
 
+Study 1c, the contact read (design section "2026-12-10 03:49 UTC: D53 rulings after study 4 and study 1's CLEVR read", commit
+627de900). The label grid cannot see contact: every (red count, blue count) cell of a picture holds the same contact, so a contact
+interaction lands in the constant (the mean of delta over the 9 cells). This read asks where in the picture that constant sits.
+Per picture and level, the constant's per-pixel energy is the squared length over the 3 channels of the 9-cell mean of delta, from
+the same scenes and the same noise as study 1. Regions, on paper1-first-pack's 64-pixel red and blue object masks:
+  touching   pixels within CONTACT_RADIUS (3, Euclidean) of a contact point, a red pixel with a blue pixel in its 3 by 3 neighbourhood
+             (paper1_pack.py's touching rule)
+  apart      pixels within CONTACT_RADIUS of the straight segment joining the nearest red pixel and blue pixel (Euclidean)
+A picture's ratio is the mean energy in its region over its mean energy across the picture; a side's ratio is the mean of its
+pictures' ratios; the ratio of ratios is touching's over apart's. Bootstrap: pictures resampled per side, BOOT, seeds as study 1's.
+Bar: contact holds the interaction if the ratio of ratios is at least CONTACT_FACTOR (2) at 0.5, 1, 2 and 5 with the interval above
+1. Null: the interval includes 1 at CONTACT_NULL_LEVELS (3) or more of those levels. Inconclusive: otherwise. Beside it: touching
+pictures in and out of D31's training pack. A picture whose region is empty (no mask pixel of a colour) is left out and counted.
+  clevr-contact       --run paper1-d53g/clevr-contact   GPU: contact.npz (the constant's energy maps)
+  clevr-contact-read  --run paper1-d53g                 CPU: clevr-contact-read.json, .md, clevr-contact.png
+
 Not run here: the exact split against balanced reference experts (the design's optional study, about 8 GPU-hours) and D44's own
 networks beside C0 and C1 (optional, deciding nothing).
 
@@ -125,6 +141,14 @@ PREDICTIONS = {
 LIMIT = ("The additive part of a true interaction counts as bias, so the non-additive share is a lower bound on interaction.")
 NOT_RUN = ("Not run: the exact split against balanced reference experts on Coloured MNIST (optional in the design, about 8 "
            "GPU-hours), and D44's networks beside C0 and C1 (optional, deciding nothing).")
+# Study 1c (627de900): "contact holds the interaction if touching's ratio is at least twice apart's at noise levels 0.5, 1, 2 and 5,
+# with the bootstrap interval over pictures of the ratio of ratios above 1. Null: the interval includes 1 at 3 or more of those
+# levels." Region: "within 3 pixels of the contact points (red within 1 pixel of blue)"; apart: "within 3 pixels of the segment
+# joining the nearest red and blue pixels". Prediction: "holds at about 0.7".
+CONTACT_RADIUS = 3.0
+CONTACT_FACTOR = 2.0
+CONTACT_NULL_LEVELS = 3
+CONTACT_PREDICTION = ("Holds at about 0.7, as D35 found the correction's energy 8 to 14 times its even share near contact.")
 # Choices the design leaves open, fixed here before anything is read.
 PICK_SEED, NOISE_SEED, BOOT_SEED, FOLD_SEED, PERM_SEED = 5301, 5302, 5303, 5304, 5305
 BOOT = 1000
@@ -450,6 +474,215 @@ def clevr_md(read):
               f"Forward commit {read['commit_forward']}, read commit {read['commit_read']}, {read['boot']} bootstrap resamples.",
               "", "![non-additive share against noise level, touching against apart](clevr-shares.png)", ""]
     return "\n".join(lines)
+
+
+# --- study 1c, the contact read
+
+
+@torch.no_grad()
+def cmd_clevr_contact(args):
+    """The constant's per-pixel energy maps: cmd_clevr's scenes, noise and networks, delta averaged over the 9 cells."""
+    folder = ROOT / args.run
+    out = new_file(folder / "contact.npz")
+    levels = parse_levels(args.levels)
+    chosen, counts = clevr_choice()
+    if args.pictures:
+        chosen = {k: v[:args.pictures] for k, v in chosen.items()}
+    ps.use_edm2(ps.EDM2_DIR)
+    joint_path = Path(json.loads((D31_JOINT / "validation.json").read_text())["kept"])
+    paths = {"red": ps.RED_NET, "blue": ps.BLUE_NET, "empty": ps.EMPTY_NET, "joint": joint_path}
+    nets = {k: ps.load_net(p)[0] for k, p in paths.items()}
+    from paper1_joint_model import labels6
+    cells9 = [(a, b) for a in range(3) for b in range(3)]
+    pack_hashes = d31_pack_hashes()
+    arrays, t0 = {}, time.time()
+    for side, names in chosen.items():
+        x0 = torch.from_numpy(np.stack([load_png(CLEVR_PACK / n) for n in names])).permute(0, 3, 1, 2).float() / 127.5 - 1
+        arrays[f"{side}_in_pack"] = np.array([sha_file(CLEVR_PACK / n) in pack_hashes for n in names])
+        gen = torch.Generator().manual_seed(NOISE_SEED + (0 if side == "touching" else 1))     # study 1's draw, so the same x
+        noise = torch.randn((len(levels),) + tuple(x0.shape), generator=gen)
+        energy = np.zeros((len(levels), len(names), 64, 64), np.float32)
+        for li, sigma in enumerate(levels):
+            for i in range(0, len(names), args.chunk):
+                x = (x0[i:i + args.chunk] + sigma * noise[li, i:i + args.chunk]).to(ps.DEV)
+                n = len(x)
+
+                def eps(net, xs, labels):
+                    s = torch.full((len(xs),), sigma, device=ps.DEV)
+                    return ((xs - net(xs, s, labels).float()) / sigma).double()
+                e_empty = eps(nets["empty"], x, None)
+                e_red = [eps(nets["red"], x, ps.one_hot(k, n)) for k in (1, 2, 3)]
+                e_blue = [eps(nets["blue"], x, ps.one_hot(k, n)) for k in (1, 2, 3)]
+                ra = torch.tensor([a + 1 for a, _ in cells9], device=ps.DEV).repeat_interleave(n)
+                rb = torch.tensor([b + 1 for _, b in cells9], device=ps.DEV).repeat_interleave(n)
+                e_joint = eps(nets["joint"], x.repeat(9, 1, 1, 1), labels6(ra, rb)).view(9, n, 3, 64, 64)
+                const = torch.stack([e_joint[ci] - e_red[a] - e_blue[b] + e_empty for ci, (a, b) in enumerate(cells9)]).mean(0)
+                energy[li, i:i + n] = (const ** 2).sum(1).float().cpu().numpy()
+            print(json.dumps({"side": side, "sigma": sigma, "seconds": round(time.time() - t0, 1)}), flush=True)
+        arrays[f"{side}_energy"] = energy
+    np.savez(out, levels=np.array(levels), **arrays)
+    write_json(folder / "contact.json", {"design": DESIGN + "; study 1c, commit 627de900", "commit": git_head(),
+                                         "networks": {k: str(v) for k, v in paths.items()}, "levels": list(levels),
+                                         "scenes": chosen, "scene_sizes": counts, "device": ps.device_name(),
+                                         "seconds": round(time.time() - t0, 1)})
+
+
+def load_mask(name, colour):
+    part, sub, fname = name.split("/")
+    return load_png(CLEVR_PACK / part / "masks" / sub / fname.replace(".png", f"-{colour}.png"))[..., 0] > 127
+
+
+def contact_region(red, blue):
+    """Pixels within CONTACT_RADIUS of a red pixel that has a blue pixel in its 3 by 3 neighbourhood."""
+    from scipy.ndimage import binary_dilation, distance_transform_edt
+    points = red & binary_dilation(blue, np.ones((3, 3), bool))
+    if not points.any():
+        return None
+    return distance_transform_edt(~points) <= CONTACT_RADIUS
+
+
+def gap_region(red, blue):
+    """Pixels within CONTACT_RADIUS of the segment joining the nearest red pixel and blue pixel."""
+    r, b = np.argwhere(red).astype(float), np.argwhere(blue).astype(float)
+    if not len(r) or not len(b):
+        return None
+    d = ((r[:, None] - b[None]) ** 2).sum(-1)
+    i, j = np.unravel_index(d.argmin(), d.shape)
+    p, q = r[i], b[j]
+    yy, xx = np.mgrid[:64, :64]
+    pts = np.stack([yy, xx], -1).astype(float)
+    v = q - p
+    t = np.clip(((pts - p) @ v) / max(float(v @ v), 1e-12), 0, 1)
+    return np.linalg.norm(pts - (p + t[..., None] * v), axis=-1) <= CONTACT_RADIUS
+
+
+def contact_read(z, scenes, boot):
+    levels = [float(v) for v in z["levels"]]
+    sides = {}
+    for side, fn in (("touching", contact_region), ("apart", gap_region)):
+        regions, kept = [], []
+        for k, name in enumerate(scenes[side]):
+            reg = fn(load_mask(name, "red"), load_mask(name, "blue"))
+            if reg is not None:
+                regions.append(reg)
+                kept.append(k)
+        e = z[f"{side}_energy"][:, kept].astype(np.float64)                                   # (levels, pictures, 64, 64)
+        reg = np.stack(regions)
+        ratio = (e * reg).sum((2, 3)) / reg.sum((1, 2)) / e.mean((2, 3))                       # (levels, pictures)
+        sides[side] = {"ratio": ratio, "kept": kept, "left_out": len(scenes[side]) - len(kept), "regions": reg,
+                       "region_pixels_median": float(np.median(reg.sum((1, 2))))}
+    it = resamples(sides["touching"]["ratio"].shape[1], boot, BOOT_SEED)
+    ia = resamples(sides["apart"]["ratio"].shape[1], boot, BOOT_SEED + 1)
+    in_pack = z["touching_in_pack"][sides["touching"]["kept"]].astype(bool)
+    per, n_hold, n_null = {}, 0, 0
+    for li, sigma in enumerate(levels):
+        rt, ra = sides["touching"]["ratio"][li], sides["apart"]["ratio"][li]
+        rr = rt.mean() / ra.mean()
+        brr = rt[it].mean(1) / ra[ia].mean(1)
+        ci = interval(brr)
+        row = {"touching_ratio": round(float(rt.mean()), 4), "touching_interval": interval(rt[it].mean(1)),
+               "apart_ratio": round(float(ra.mean()), 4), "apart_interval": interval(ra[ia].mean(1)),
+               "ratio_of_ratios": round(float(rr), 4), "ratio_of_ratios_interval": ci,
+               "touching_in_pack_ratio": round(float(rt[in_pack].mean()), 4) if in_pack.any() else None,
+               "touching_not_in_pack_ratio": round(float(rt[~in_pack].mean()), 4) if (~in_pack).any() else None}
+        if sigma in CLEVR_LEVELS:
+            row["level_holds"] = bool(rr >= CONTACT_FACTOR and ci[0] > 1)
+            row["level_interval_includes_1"] = bool(ci[0] <= 1 <= ci[1])
+            n_hold += row["level_holds"]
+            n_null += row["level_interval_includes_1"]
+        per[str(sigma)] = row
+    full = all(s in levels for s in CLEVR_LEVELS)
+    verdict = ("incomplete: not every bar level was run" if not full else "contact holds the interaction"
+               if n_hold == len(CLEVR_LEVELS) else "null" if n_null >= CONTACT_NULL_LEVELS else "inconclusive")
+    res = {"bar": (f"contact holds the interaction if touching's ratio is at least {CONTACT_FACTOR} times apart's at noise levels "
+                   f"{list(CLEVR_LEVELS)}, with the bootstrap interval of the ratio of ratios above 1. Null: the interval includes 1 at "
+                   f"{CONTACT_NULL_LEVELS} or more of those levels. Inconclusive: otherwise."),
+           "prediction": CONTACT_PREDICTION, "verdict": verdict, "levels_holding": int(n_hold), "levels_interval_includes_1": int(n_null),
+           "per_level": per, "pictures": {s: len(v["kept"]) for s, v in sides.items()},
+           "left_out_empty_region": {s: v["left_out"] for s, v in sides.items()},
+           "touching_in_pack": int(in_pack.sum()), "touching_not_in_pack": int((~in_pack).sum()),
+           "region_pixels_median": {s: v["region_pixels_median"] for s, v in sides.items()},
+           "radius_pixels": CONTACT_RADIUS, "boot": boot}
+    return res, sides
+
+
+def cmd_clevr_contact_read(args):
+    folder = ROOT / args.run
+    out = new_file(folder / "clevr-contact-read.json")
+    z = np.load(folder / "clevr-contact" / "contact.npz")
+    meta = json.loads((folder / "clevr-contact" / "contact.json").read_text())
+    read, sides = contact_read(z, meta["scenes"], args.boot)
+    read.update({"design": "review-experiment-designs.md, D53 study 1c (section 2026-12-10 03:49 UTC, commit 627de900)",
+                 "commit_forward": meta["commit"], "commit_read": git_head(), "networks": meta["networks"]})
+    write_json(out, read)
+    contact_figure(read, sides, z, meta["scenes"], folder / "clevr-contact.png")
+    (folder / "clevr-contact-read.md").write_text(contact_md(read))
+    print(json.dumps({"verdict": read["verdict"], "ratio_of_ratios": {k: v["ratio_of_ratios"] for k, v in read["per_level"].items()}}))
+
+
+def contact_figure(read, sides, z, scenes, path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    levels = [float(v) for v in z["levels"]]
+    li = levels.index(1.0) if 1.0 in levels else 0
+    fig, axes = plt.subplots(1, 5, figsize=(21, 4.3), gridspec_kw={"width_ratios": [1, 1, 1, 1, 1.6]})
+    for col, side in ((0, "touching"), (2, "apart")):
+        s = sides[side]
+        k = int(np.argsort(s["ratio"][li])[len(s["kept"]) // 2])                   # the picture with the median ratio
+        name = scenes[side][s["kept"][k]]
+        axes[col].imshow(load_png(CLEVR_PACK / name))
+        axes[col].contour(s["regions"][k], levels=[0.5], colors="yellow", linewidths=1)
+        axes[col].set_title(f"{side} scene (median ratio), region outlined", fontsize=9)
+        axes[col + 1].imshow(z[f"{side}_energy"][li, s["kept"][k]], cmap="magma")
+        axes[col + 1].contour(s["regions"][k], levels=[0.5], colors="cyan", linewidths=1)
+        axes[col + 1].set_title(f"where the common part sits, sigma {levels[li]}\n(ratio {s['ratio'][li][k]:.2f})", fontsize=9)
+        for a in axes[col:col + 2]:
+            a.set_xticks([])
+            a.set_yticks([])
+    ax = axes[4]
+    per = read["per_level"]
+    xs = [float(s) for s in per]
+    for side, colour, label in (("touching", "#c0392b", "touching: near the contact points"),
+                                ("apart", "#2c3e8f", "apart: near the gap between the nearest red and blue")):
+        ax.plot(xs, [per[s][f"{side}_ratio"] for s in per], "o-", color=colour, label=label)
+        ax.fill_between(xs, [per[s][f"{side}_interval"][0] for s in per], [per[s][f"{side}_interval"][1] for s in per],
+                        color=colour, alpha=0.2)
+    ax.axhline(1, color="0.5", ls=":", label="1 = the picture's average")
+    ax.axvspan(min(CLEVR_LEVELS), max(CLEVR_LEVELS), color="0.92", zorder=0, label="noise levels the bar reads")
+    ax.set_xscale("log")
+    ax.set_xlabel("noise level sigma")
+    ax.set_ylabel("energy within 3 pixels over the picture's average")
+    ax.set_title("Is the part common to every count cell concentrated at contact?", fontsize=10)
+    ax.legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
+
+
+def contact_md(read):
+    L = ["# D53 study 1c, CLEVR: does the common part of the missing term sit at contact?", "",
+         f"**Verdict: {read['verdict']}** ({read['levels_holding']} of 4 bar levels hold; the interval includes 1 at "
+         f"{read['levels_interval_includes_1']}). Bar: {read['bar']} Prediction: {read['prediction']}", "",
+         "The missing term is the joint model's noise guess minus the red expert minus the blue expert plus the empty-scene model. Its "
+         "common part is its mean over the 9 (red count, blue count) cells, which is where a contact interaction lands, since every "
+         "cell of a picture has the same contact. The ratio is that part's energy within 3 pixels of the contact points (touching) "
+         "or of the segment across the gap between the nearest red and blue pixels (apart), over its average across the picture: 1 "
+         "means the region holds its even share. Intervals are 95 percent bootstrap over pictures.", "",
+         "| noise level | touching ratio | apart ratio | touching over apart | interval | level holds |", "|---|---|---|---|---|---|"]
+    for s, v in read["per_level"].items():
+        h = v.get("level_holds")
+        L.append(f"| {s} | {v['touching_ratio']} {v['touching_interval']} | {v['apart_ratio']} {v['apart_interval']} | "
+                 f"{v['ratio_of_ratios']} | {v['ratio_of_ratios_interval']} | {'' if h is None else ('yes' if h else 'no')} |")
+    L += ["", f"Deciding nothing: touching pictures in D31's training pack ({read['touching_in_pack']}) and not in it "
+          f"({read['touching_not_in_pack']}).", "", "| noise level | touching ratio, in pack | touching ratio, not in pack |", "|---|---|---|"]
+    for s, v in read["per_level"].items():
+        L.append(f"| {s} | {v['touching_in_pack_ratio']} | {v['touching_not_in_pack_ratio']} |")
+    L += ["", f"Pictures read: {read['pictures']}; left out for an empty region: {read['left_out_empty_region']}. Median region size "
+          f"in pixels: {read['region_pixels_median']}. Same scenes and noise as [the study 1 CLEVR read](clevr-read.md).", "",
+          f"Forward commit {read['commit_forward']}, read commit {read['commit_read']}, {read['boot']} bootstrap resamples.", "",
+          "![two example scenes with their region and where the common part sits, and the ratio against noise level](clevr-contact.png)", ""]
+    return "\n".join(L)
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
@@ -903,7 +1136,7 @@ def read_md(read):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("clevr", "clevr-read", "cmnist", "read"):
+    for name in ("clevr", "clevr-read", "cmnist", "read", "clevr-contact", "clevr-contact-read"):
         q = sub.add_parser(name)
         q.add_argument("--run", required=True)
         q.add_argument("--boot", type=int, default=BOOT)
@@ -916,7 +1149,8 @@ def main(argv=None):
     args = p.parse_args(argv)
     if args.levels and any(float(v) not in SIGMAS for v in args.levels.split(",")):
         raise SystemExit("levels must be among the design's six")
-    {"clevr": cmd_clevr, "clevr-read": cmd_clevr_read, "cmnist": cmd_cmnist, "read": cmd_read}[args.cmd](args)
+    {"clevr": cmd_clevr, "clevr-read": cmd_clevr_read, "cmnist": cmd_cmnist, "read": cmd_read, "clevr-contact": cmd_clevr_contact,
+     "clevr-contact-read": cmd_clevr_contact_read}[args.cmd](args)
 
 
 if __name__ == "__main__":

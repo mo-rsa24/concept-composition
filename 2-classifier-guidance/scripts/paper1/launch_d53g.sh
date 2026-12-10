@@ -7,6 +7,8 @@
 #   bash launch_d53g.sh cmnist [jobid]   one batch job after D50 stage C's training (afterok:104896, and afterok:<jobid> when the CLEVR
 #                                        job is named, so the read carries the CLEVR panel): C0's and C1's forward passes, then the
 #                                        read of studies 1 to 3, d53g-read.json and .md
+#   bash launch_d53g.sh contact          one batch job: study 1c, the constant's per-pixel energy on study 1's scenes and noise, and
+#                                        its read, clevr-contact-read.json and .md (design section 03:49 UTC, commit 627de900)
 #   bash launch_d53g.sh cputest          CPU here: the whole path on 3 CLEVR scenes per side and 8 Coloured MNIST pictures, both arm
 #                                        slots reading stage C's C0 state.pt, into paper1-d53g-cputest<N>
 set -euo pipefail
@@ -35,6 +37,11 @@ clevr)
   a=$(sbatch $BATCH --time=02:00:00 --job-name=$R-clevr $G $R $T clevr --run $R/clevr + $T clevr-read --run $R)
   log "D53G CLEVR grid and read from $(git -C "$WT" rev-parse --short HEAD) in $WT: $a ($R/clevr, $R/clevr-read.json)"
   ;;
+contact)
+  [ ! -e $P/$R/clevr-contact ] || { echo "ABORT: $P/$R/clevr-contact exists; never overwrite"; exit 3; }
+  c=$(sbatch $BATCH --time=02:00:00 --job-name=$R-contact $G $R $T clevr-contact --run $R/clevr-contact + $T clevr-contact-read --run $R)
+  log "D53G study 1c contact read from $(git -C "$WT" rev-parse --short HEAD) in $WT: $c ($R/clevr-contact, $R/clevr-contact-read.json)"
+  ;;
 cmnist)
   for arm in C0 C1; do [ ! -e $P/$R/cmnist-$arm ] || { echo "ABORT: $P/$R/cmnist-$arm exists; never overwrite"; exit 3; }; done
   DEP=afterok:$TRAINING
@@ -55,5 +62,5 @@ cputest)
   $PY $HERE/$T read --run $TR --boot 5
   log "D53G CPU path test done ($TR)"
   ;;
-*) echo "usage: bash launch_d53g.sh clevr | cmnist [clevr jobid] | cputest"; exit 2;;
+*) echo "usage: bash launch_d53g.sh clevr | contact | cmnist [clevr jobid] | cputest"; exit 2;;
 esac
