@@ -3104,11 +3104,11 @@
       "needs": [
         "QI65"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-10T03:55:06+00:00",
-      "note": "launched 10 Dec at the owner's yes"
+      "updated": "2026-12-10T04:11:59+00:00",
+      "note": "4b 0.861 and 0.863 vs pixel 0.637 (leaky latents; strong adversary did not separate)"
     }
   ],
   "blocks": [

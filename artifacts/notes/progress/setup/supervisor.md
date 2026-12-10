@@ -1551,6 +1551,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 UTC, Paper 1, **Study 1c read as amended (351946b5): inconclusive.** Touching over apart, facing-edge object pixels normalised by the picture's object pixels: σ 0.5 1.100 [0.944, 1.293]; σ 1 1.483 [1.238, 1.808]; σ 2 1.495 [1.153, 1.900]; σ 5 1.208 [0.949, 1.586]. No level reaches the 1.5 bar; the interval includes 1 at 2 levels, the null needs 3. At σ 1 and 2 touching is clearly above apart (intervals above 1) but just under 1.5. Prediction (holds, about 0.55) not met. Registered whole-picture read, deciding nothing, also inconclusive (2.16 and 2.15 at σ 1 and 2). The job's registered-form read was moved aside unopened. Commit ec7e57cd. Read: `/datasets/mmolefe/poe_repair_min/paper1/paper1-d53g/clevr-contact-read.md`.
 
+2026-12-10 UTC, Paper 1, **Study 4b read: block-restricted latent experts compose unseen pairs, but in a leaky latent.** Job 105054, commit ad98c6eb on `exec/paper1-d53v`. Unseen both-right against the pixel sum with corrector (0.637): study 4 experts, leaky latent 0.4116; **4b, leaky latent 0.8612 [0.813, 0.905], +0.224 [+0.167, +0.284]**; study 4 experts, strong-adversary latent 0.4712; **4b, strong latent 0.8632 [0.816, 0.906], +0.226**. Both 4b rows pass the bar but read "composes in a leaky latent" (mechanism, not Bradley's condition). The stronger adversary did not separate the latent (gains 0.086 and 0.104 against 0.03; KSG 0.574 against 0.294). 4b with D48's corrector, deciding nothing: 0.884 and 0.875. Ceiling 0.991. Read: `/datasets/mmolefe/poe_repair_min/paper1/paper1-d53v2/d53v2-read.md`.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
