@@ -1559,6 +1559,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 UTC, Paper 1, **the owner asked the design session to "design all the experiments"** for identity plus effect: the amended D44s (grey MNIST identity expert, seeded colour-splat effect expert, N joint coloured digits with named held-out pairs such as cyan 4), with arms for our correction, a hypernetwork correction at equal parameters, a scaled-down LoRA.rar (no joint images), the same merger plus our joint-example loss, and the joint-model rivals; the improved split VAE and a decoder-ceiling study after Montero et al.; per-arm cost and order. Rival trainings still need the owner's yes. Literature check committed (`identity-plus-effect-literature.md`). VAE diagnostics (traversals, label-only baseline, decoder error) running.
 
+2026-12-10 07:12 UTC, Paper 1, **D54 and D55 written (design commit f4b60a6a)**, by a writer in this session because the design session was offline. D54, identity plus effect: grey-MNIST identity expert, seeded colour-splat effect expert, empty-canvas reference, N 50/500/5,000 joint coloured digits, 20 held-out pairs (digit d in colours d+1 and d+6, incl. cyan 4); diagnostic first (predicted 0.00 to 0.10); arms: our correction, hypernetwork correction (within 1% of 9,940,291 weights), scaled-down LoRA.rar, LoRA.rar plus our joint loss, rivals (owner's yes), label-only latent. About 75 GPU-hours without the rivals, about 98 with. D55, improved split VAE and decoder ceiling: V0 to V4 at three seeds, about 1 GPU-hour, runs before D54. Nothing launched; D54 arm 5 and the Fonts download need the owner's yes.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.

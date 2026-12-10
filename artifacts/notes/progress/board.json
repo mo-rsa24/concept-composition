@@ -1353,8 +1353,8 @@
       ],
       "state": "doing",
       "started": "2026-11-27T03:24:31+02:00",
-      "updated": "2026-12-10T06:36:58+00:00",
-      "note": "10 Dec: design asked for all identity-plus-effect experiments (D44s arms incl. hypernet, LoRA.rar), improved VAE, decoder ceiling"
+      "updated": "2026-12-10T07:29:44+00:00",
+      "note": "10 Dec: D54 (identity plus effect) and D55 (improved VAE) written at f4b60a6a; launch awaits the owner"
     },
     {
       "id": "CT1",
