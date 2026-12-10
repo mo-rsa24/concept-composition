@@ -3067,8 +3067,8 @@
       "state": "doing",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-09T19:08:49+00:00",
-      "note": "A: bias present; B: gap left (best 0.716 vs 0.957); C condition holds, waits on the CoInD clone yes"
+      "updated": "2026-12-10T01:47:24+00:00",
+      "note": "A: bias; B: gap (0.716 vs 0.957); C launched 10 Dec (CoInD λ 0 against λ 1)"
     }
   ],
   "blocks": [
