@@ -3076,11 +3076,11 @@
       "owner": "s18",
       "proof": "d53v-read against the registered bars",
       "needs": [],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-10T03:26:18+00:00",
-      "note": "amended b64244e5 (leakage as a gain over the own label); building"
+      "updated": "2026-12-10T03:47:49+00:00",
+      "note": "latent sum 0.412 vs pixel 0.637; gate passed 0.855; not separated (gain 0.075/0.080)"
     },
     {
       "id": "QI66",
