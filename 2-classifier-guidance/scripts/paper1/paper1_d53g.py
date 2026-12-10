@@ -76,6 +76,13 @@ pictures' ratios; the ratio of ratios is touching's over apart's. Bootstrap: pic
 Bar: contact holds the interaction if the ratio of ratios is at least CONTACT_FACTOR (2) at 0.5, 1, 2 and 5 with the interval above
 1. Null: the interval includes 1 at CONTACT_NULL_LEVELS (3) or more of those levels. Inconclusive: otherwise. Beside it: touching
 pictures in and out of D31's training pack. A picture whose region is empty (no mask pixel of a colour) is left out and counted.
+  Amended before the read (design section "2026-12-10 03:53 UTC: study 1c amended before its read", commit 351946b5), and the
+  amended read is the headline; the registered one above is printed beside it, deciding nothing. Bands are object pixels only (red
+  or blue mask), at the edges facing the other colour: touching, object pixels within CONTACT_RADIUS of a contact point; apart,
+  object pixels within CONTACT_RADIUS of either of the two closest points (the red pixel nearest any blue pixel and the blue pixel
+  nearest any red pixel). Each band's mean energy is over the mean energy of that picture's object pixels. Bar: touching's ratio at
+  least AMENDED_FACTOR (1.5) times apart's at 0.5, 1, 2 and 5, the interval above 1 at each. Null unchanged. Prediction: holds
+  at about 0.55.
   clevr-contact       --run paper1-d53g/clevr-contact   GPU: contact.npz (the constant's energy maps)
   clevr-contact-read  --run paper1-d53g                 CPU: clevr-contact-read.json, .md, clevr-contact.png
 
@@ -149,6 +156,12 @@ CONTACT_RADIUS = 3.0
 CONTACT_FACTOR = 2.0
 CONTACT_NULL_LEVELS = 3
 CONTACT_PREDICTION = ("Holds at about 0.7, as D35 found the correction's energy 8 to 14 times its even share near contact.")
+# The 03:53 amendment (351946b5), the headline: "Bands are object pixels only, at the edges that face the other colour ... Each ratio
+# is normalised by the mean energy over that picture's object pixels ... contact holds the interaction if touching's ratio is at
+# least 1.5 times apart's at noise levels 0.5, 1, 2 and 5, with the bootstrap interval ... above 1 at each. Null: the interval
+# includes 1 at 3 or more of those levels." Prediction: "holds at about 0.55".
+AMENDED_FACTOR = 1.5
+AMENDED_PREDICTION = "Holds at about 0.55."
 # Choices the design leaves open, fixed here before anything is read.
 PICK_SEED, NOISE_SEED, BOOT_SEED, FOLD_SEED, PERM_SEED = 5301, 5302, 5303, 5304, 5305
 BOOT = 1000
@@ -556,19 +569,46 @@ def gap_region(red, blue):
     return np.linalg.norm(pts - (p + t[..., None] * v), axis=-1) <= CONTACT_RADIUS
 
 
-def contact_read(z, scenes, boot):
+def contact_band(red, blue):
+    """Amended: object pixels within CONTACT_RADIUS of a contact point."""
+    reg = contact_region(red, blue)
+    return None if reg is None else reg & (red | blue)
+
+
+def facing_band(red, blue):
+    """Amended: object pixels within CONTACT_RADIUS of either of the two closest points (nearest red pixel to blue, and back)."""
+    from scipy.ndimage import distance_transform_edt
+    r, b = np.argwhere(red), np.argwhere(blue)
+    if not len(r) or not len(b):
+        return None
+    d = ((r[:, None].astype(float) - b[None]) ** 2).sum(-1)
+    i, j = np.unravel_index(d.argmin(), d.shape)
+    points = np.zeros_like(red)
+    points[tuple(r[i])] = points[tuple(b[j])] = True
+    return (distance_transform_edt(~points) <= CONTACT_RADIUS) & (red | blue)
+
+
+VERSIONS = {"amended": (contact_band, facing_band, "objects", AMENDED_FACTOR, AMENDED_PREDICTION),
+            "registered": (contact_region, gap_region, "picture", CONTACT_FACTOR, CONTACT_PREDICTION)}
+
+
+def contact_read(z, scenes, boot, version="amended"):
+    touch_fn, apart_fn, norm, factor, prediction = VERSIONS[version]
     levels = [float(v) for v in z["levels"]]
     sides = {}
-    for side, fn in (("touching", contact_region), ("apart", gap_region)):
-        regions, kept = [], []
+    for side, fn in (("touching", touch_fn), ("apart", apart_fn)):
+        regions, objects, kept = [], [], []
         for k, name in enumerate(scenes[side]):
-            reg = fn(load_mask(name, "red"), load_mask(name, "blue"))
-            if reg is not None:
+            red, blue = load_mask(name, "red"), load_mask(name, "blue")
+            reg = fn(red, blue)
+            if reg is not None and reg.any():
                 regions.append(reg)
+                objects.append(red | blue)
                 kept.append(k)
         e = z[f"{side}_energy"][:, kept].astype(np.float64)                                   # (levels, pictures, 64, 64)
-        reg = np.stack(regions)
-        ratio = (e * reg).sum((2, 3)) / reg.sum((1, 2)) / e.mean((2, 3))                       # (levels, pictures)
+        reg, obj = np.stack(regions), np.stack(objects)
+        base = (e * obj).sum((2, 3)) / obj.sum((1, 2)) if norm == "objects" else e.mean((2, 3))
+        ratio = (e * reg).sum((2, 3)) / reg.sum((1, 2)) / base                                 # (levels, pictures)
         sides[side] = {"ratio": ratio, "kept": kept, "left_out": len(scenes[side]) - len(kept), "regions": reg,
                        "region_pixels_median": float(np.median(reg.sum((1, 2))))}
     it = resamples(sides["touching"]["ratio"].shape[1], boot, BOOT_SEED)
@@ -586,7 +626,7 @@ def contact_read(z, scenes, boot):
                "touching_in_pack_ratio": round(float(rt[in_pack].mean()), 4) if in_pack.any() else None,
                "touching_not_in_pack_ratio": round(float(rt[~in_pack].mean()), 4) if (~in_pack).any() else None}
         if sigma in CLEVR_LEVELS:
-            row["level_holds"] = bool(rr >= CONTACT_FACTOR and ci[0] > 1)
+            row["level_holds"] = bool(rr >= factor and ci[0] > 1)
             row["level_interval_includes_1"] = bool(ci[0] <= 1 <= ci[1])
             n_hold += row["level_holds"]
             n_null += row["level_interval_includes_1"]
@@ -594,10 +634,15 @@ def contact_read(z, scenes, boot):
     full = all(s in levels for s in CLEVR_LEVELS)
     verdict = ("incomplete: not every bar level was run" if not full else "contact holds the interaction"
                if n_hold == len(CLEVR_LEVELS) else "null" if n_null >= CONTACT_NULL_LEVELS else "inconclusive")
-    res = {"bar": (f"contact holds the interaction if touching's ratio is at least {CONTACT_FACTOR} times apart's at noise levels "
-                   f"{list(CLEVR_LEVELS)}, with the bootstrap interval of the ratio of ratios above 1. Null: the interval includes 1 at "
-                   f"{CONTACT_NULL_LEVELS} or more of those levels. Inconclusive: otherwise."),
-           "prediction": CONTACT_PREDICTION, "verdict": verdict, "levels_holding": int(n_hold), "levels_interval_includes_1": int(n_null),
+    bands = ({"touching": "object pixels within 3 pixels of a contact point", "apart": "object pixels within 3 pixels of the two "
+              "closest points", "normalised_by": "the mean over the picture's object pixels"} if version == "amended" else
+             {"touching": "all pixels within 3 pixels of a contact point", "apart": "all pixels within 3 pixels of the segment "
+              "joining the nearest red and blue pixels", "normalised_by": "the mean over the whole picture"})
+    res = {"version": version, "bands": bands,
+           "bar": (f"contact holds the interaction if touching's ratio is at least {factor} times apart's at noise levels "
+                   f"{list(CLEVR_LEVELS)}, with the bootstrap interval of the ratio of ratios above 1 at each. Null: the interval "
+                   f"includes 1 at {CONTACT_NULL_LEVELS} or more of those levels. Inconclusive: otherwise."),
+           "prediction": prediction, "verdict": verdict, "levels_holding": int(n_hold), "levels_interval_includes_1": int(n_null),
            "per_level": per, "pictures": {s: len(v["kept"]) for s, v in sides.items()},
            "left_out_empty_region": {s: v["left_out"] for s, v in sides.items()},
            "touching_in_pack": int(in_pack.sum()), "touching_not_in_pack": int((~in_pack).sum()),
@@ -611,8 +656,11 @@ def cmd_clevr_contact_read(args):
     out = new_file(folder / "clevr-contact-read.json")
     z = np.load(folder / "clevr-contact" / "contact.npz")
     meta = json.loads((folder / "clevr-contact" / "contact.json").read_text())
-    read, sides = contact_read(z, meta["scenes"], args.boot)
-    read.update({"design": "review-experiment-designs.md, D53 study 1c (section 2026-12-10 03:49 UTC, commit 627de900)",
+    read, sides = contact_read(z, meta["scenes"], args.boot, "amended")
+    registered, _ = contact_read(z, meta["scenes"], args.boot, "registered")
+    read["registered_whole_picture_deciding_nothing"] = registered
+    read.update({"design": ("review-experiment-designs.md, D53 study 1c (section 2026-12-10 03:49 UTC, commit 627de900), amended "
+                            "before its read (section 2026-12-10 03:53 UTC, commit 351946b5); the amended read is the headline"),
                  "commit_forward": meta["commit"], "commit_read": git_head(), "networks": meta["networks"]})
     write_json(out, read)
     contact_figure(read, sides, z, meta["scenes"], folder / "clevr-contact.png")
@@ -633,7 +681,7 @@ def contact_figure(read, sides, z, scenes, path):
         name = scenes[side][s["kept"][k]]
         axes[col].imshow(load_png(CLEVR_PACK / name))
         axes[col].contour(s["regions"][k], levels=[0.5], colors="yellow", linewidths=1)
-        axes[col].set_title(f"{side} scene (median ratio), region outlined", fontsize=9)
+        axes[col].set_title(f"{side} scene (median ratio), facing-edge band outlined", fontsize=9)
         axes[col + 1].imshow(z[f"{side}_energy"][li, s["kept"][k]], cmap="magma")
         axes[col + 1].contour(s["regions"][k], levels=[0.5], colors="cyan", linewidths=1)
         axes[col + 1].set_title(f"where the common part sits, sigma {levels[li]}\n(ratio {s['ratio'][li][k]:.2f})", fontsize=9)
@@ -643,16 +691,20 @@ def contact_figure(read, sides, z, scenes, path):
     ax = axes[4]
     per = read["per_level"]
     xs = [float(s) for s in per]
-    for side, colour, label in (("touching", "#c0392b", "touching: near the contact points"),
-                                ("apart", "#2c3e8f", "apart: near the gap between the nearest red and blue")):
+    for side, colour, label in (("touching", "#c0392b", "touching: object pixels near the contact points"),
+                                ("apart", "#2c3e8f", "apart: object pixels near the two closest points")):
         ax.plot(xs, [per[s][f"{side}_ratio"] for s in per], "o-", color=colour, label=label)
         ax.fill_between(xs, [per[s][f"{side}_interval"][0] for s in per], [per[s][f"{side}_interval"][1] for s in per],
                         color=colour, alpha=0.2)
-    ax.axhline(1, color="0.5", ls=":", label="1 = the picture's average")
+    reg = read["registered_whole_picture_deciding_nothing"]["per_level"]
+    ax.plot(xs, [reg[s]["ratio_of_ratios"] for s in reg], "k--", lw=1, label="registered whole-picture read: touching over apart")
+    ax.plot(xs, [per[s]["ratio_of_ratios"] for s in per], "k-", lw=1.5, label="touching over apart")
+    ax.axhline(AMENDED_FACTOR, color="0.3", ls="-.", lw=0.8, label=f"bar: touching over apart at least {AMENDED_FACTOR}")
+    ax.axhline(1, color="0.5", ls=":", label="1 = the objects' average energy")
     ax.axvspan(min(CLEVR_LEVELS), max(CLEVR_LEVELS), color="0.92", zorder=0, label="noise levels the bar reads")
     ax.set_xscale("log")
     ax.set_xlabel("noise level sigma")
-    ax.set_ylabel("energy within 3 pixels over the picture's average")
+    ax.set_ylabel("energy at the facing edges over the objects' average")
     ax.set_title("Is the part common to every count cell concentrated at contact?", fontsize=10)
     ax.legend(fontsize=7)
     fig.tight_layout()
@@ -661,19 +713,26 @@ def contact_figure(read, sides, z, scenes, path):
 
 
 def contact_md(read):
+    rg = read["registered_whole_picture_deciding_nothing"]
     L = ["# D53 study 1c, CLEVR: does the common part of the missing term sit at contact?", "",
          f"**Verdict: {read['verdict']}** ({read['levels_holding']} of 4 bar levels hold; the interval includes 1 at "
          f"{read['levels_interval_includes_1']}). Bar: {read['bar']} Prediction: {read['prediction']}", "",
          "The missing term is the joint model's noise guess minus the red expert minus the blue expert plus the empty-scene model. Its "
          "common part is its mean over the 9 (red count, blue count) cells, which is where a contact interaction lands, since every "
-         "cell of a picture has the same contact. The ratio is that part's energy within 3 pixels of the contact points (touching) "
-         "or of the segment across the gap between the nearest red and blue pixels (apart), over its average across the picture: 1 "
-         "means the region holds its even share. Intervals are 95 percent bootstrap over pictures.", "",
+         "cell of a picture has the same contact. The ratio is that part's mean energy on the object pixels at the edges facing "
+         "the other colour (touching: within 3 pixels of a contact point; apart: within 3 pixels of the two closest points), over "
+         "its mean on all of the picture's object pixels: 1 means the facing edges hold their even share. The only difference "
+         "between the two bands is whether the facing edges touch. Intervals are 95 percent bootstrap over pictures.", "",
          "| noise level | touching ratio | apart ratio | touching over apart | interval | level holds |", "|---|---|---|---|---|---|"]
     for s, v in read["per_level"].items():
         h = v.get("level_holds")
         L.append(f"| {s} | {v['touching_ratio']} {v['touching_interval']} | {v['apart_ratio']} {v['apart_interval']} | "
                  f"{v['ratio_of_ratios']} | {v['ratio_of_ratios_interval']} | {'' if h is None else ('yes' if h else 'no')} |")
+    L += ["", f"Deciding nothing, the registered whole-picture read (all pixels near the contact or the gap segment, over the "
+          f"whole picture's average; bar {CONTACT_FACTOR}): **{rg['verdict']}**.", "",
+          "| noise level | touching ratio | apart ratio | touching over apart | interval |", "|---|---|---|---|---|"]
+    for s, v in rg["per_level"].items():
+        L.append(f"| {s} | {v['touching_ratio']} | {v['apart_ratio']} | {v['ratio_of_ratios']} | {v['ratio_of_ratios_interval']} |")
     L += ["", f"Deciding nothing: touching pictures in D31's training pack ({read['touching_in_pack']}) and not in it "
           f"({read['touching_not_in_pack']}).", "", "| noise level | touching ratio, in pack | touching ratio, not in pack |", "|---|---|---|"]
     for s, v in read["per_level"].items():
