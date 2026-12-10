@@ -1547,6 +1547,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 UTC, Paper 1, **D53 rulings (design commit 627de900).** The constant's handling confirmed. The label grid cannot see contact, so CLEVR's "not shown" says nothing about contact or Bradley. Study 1c registered and handed to the builder: the constant's per-pixel energy within 3 pixels of contact against apart pictures' gap band, holds if at least twice at noise 0.5 to 5 with the interval above 1. Study 4b (block-restricted latent experts, under 0.5 GPU-hours, predicted 0.75 to 0.85) and a stronger-adversary VAE (about 1 GPU-hour) await the owner's yes.
 
+2026-12-10 UTC, Paper 1, **Study 1c amended before its read (design commit 351946b5):** object-pixel bands at the edges facing the other colour, each normalised by the picture's object pixels; bar 1.5 times with the interval above 1 at noise 0.5 to 5; the registered whole-picture version printed beside. Re-read handed to the builder. **Study 4b and the stronger-adversary VAE launched at the owner's typed "Yes"** (about 1.5 GPU-hours, batch); read to `paper1-d53v2/`.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.

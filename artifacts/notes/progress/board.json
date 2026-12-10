@@ -3095,6 +3095,20 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-10T03:50:25+00:00",
       "note": "CLEVR grid not shown (contact lands in the constant); study 1c contact read running; C0/C1 job 105022 queued"
+    },
+    {
+      "id": "QI67",
+      "label": "QI67 D53 study 4b and a stronger-adversary VAE: block-restricted latent experts",
+      "owner": "s18",
+      "proof": "d53v2 read against study 4's bars",
+      "needs": [
+        "QI65"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-10T03:55:06+00:00",
+      "note": "launched 10 Dec at the owner's yes"
     }
   ],
   "blocks": [
