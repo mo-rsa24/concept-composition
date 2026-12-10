@@ -1353,8 +1353,8 @@
       ],
       "state": "doing",
       "started": "2026-11-27T03:24:31+02:00",
-      "updated": "2026-12-10T06:00:25+00:00",
-      "note": "10 Dec: identity-plus-effect literature check (new as a whole; closest LoRA.rar, CFGComposer, MMDisCo); D44s amendment sent"
+      "updated": "2026-12-10T06:36:58+00:00",
+      "note": "10 Dec: design asked for all identity-plus-effect experiments (D44s arms incl. hypernet, LoRA.rar), improved VAE, decoder ceiling"
     },
     {
       "id": "CT1",
