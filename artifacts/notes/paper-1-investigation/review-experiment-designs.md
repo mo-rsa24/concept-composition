@@ -3908,3 +3908,24 @@ above the pixel sum at about 0.7. **Cost:** two experts on 16 and 4 numbers and 
 
 **What would let 4b test the condition itself (offered).** A VAE that reaches the gain bar: the adversary trained 5 steps
 per encoder step, two layers of 256, given its own label as now. About 1 GPU-hour, then studies 4 and 4b re-run on it.
+
+## 2026-12-10 03:53 UTC: study 1c amended before its read (object pixels only, like against like)
+
+The study 1c builder's three-scene CPU test (before job 105046's verdict was opened by anyone) showed the constant sits on
+object pixels, and the registered apart band's two ends overlap the red and blue objects, so both ratios come out large
+(about 15 to 20 at σ 0.5 to 2) against a mostly empty background. As registered, the read measures "near the objects" more
+than "at contact", and the apart band also includes background between the objects, which lowers apart's ratio and biases
+the comparison toward "holds". Amended, using the saved per-picture maps (a CPU re-read):
+
+- **Bands are object pixels only, at the edges that face the other colour.** Touching: red or blue pixels within 3 pixels
+  of a contact point (a red pixel within 1 pixel of a blue one). Apart: red or blue pixels within 3 pixels of the two
+  closest points (the red pixel nearest any blue pixel and the blue pixel nearest any red pixel). The only difference
+  between the two bands is whether the facing edges touch.
+- **Each ratio is normalised by the mean energy over that picture's object pixels** (red or blue), not the whole picture.
+- **Bar:** contact holds the interaction if touching's ratio is at least **1.5** times apart's at noise levels 0.5, 1, 2
+  and 5, with the bootstrap interval over pictures of the ratio of ratios above 1 at each. **Null:** the interval
+  includes 1 at 3 or more of those levels. The threshold is lowered from 2 because the registered 2 was set against a
+  whole-picture baseline; against facing edges, which the correction also favours (D35b: seams about twice other object
+  edges), 1.5 is the size of effect worth reporting.
+- The registered whole-picture version is printed beside it, deciding nothing.
+- **Prediction:** holds at about 0.55.
