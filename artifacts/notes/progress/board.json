@@ -3118,11 +3118,11 @@
       "needs": [
         "QI67"
       ],
-      "state": "doing",
+      "state": "done",
       "serves": "Paper 1",
       "objective": "Measure every interaction and quality",
-      "updated": "2026-12-10T04:26:51+00:00",
-      "note": "launched 10 Dec; latent-map figure drawn beside it"
+      "updated": "2026-12-10T05:36:18+00:00",
+      "note": "no registered reading holds; erased all-20 0.417 vs block 0.863; block slope -0.060"
     }
   ],
   "blocks": [
