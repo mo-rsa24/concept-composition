@@ -3081,6 +3081,20 @@
       "objective": "Measure every interaction and quality",
       "updated": "2026-12-10T03:18:48+00:00",
       "note": "amended 57e3af36; building 10 Dec, read in 7 to 9 hours"
+    },
+    {
+      "id": "QI66",
+      "label": "QI66 D53 studies 1-3: grid analysis, probe and angles (CLEVR now; C0 and C1 after stage C)",
+      "owner": "s18",
+      "proof": "clevr-read and d53g-read against the registered bars",
+      "needs": [
+        "QI64"
+      ],
+      "state": "doing",
+      "serves": "Paper 1",
+      "objective": "Measure every interaction and quality",
+      "updated": "2026-12-10T03:23:21+00:00",
+      "note": "CLEVR part building 10 Dec; C0/C1 part queued behind 104896"
     }
   ],
   "blocks": [

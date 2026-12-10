@@ -1537,6 +1537,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 UTC, Paper 1, **D53 study 4 (the VAE latent) amended and handed to a builder** at the owner's typed "design the VAE study now, then build and launch once the design is sound". Amendments at 57e3af36: DCI and MIG, a fresh MLP leakage probe (at most 0.20 each way, else "not separated"), KSG mutual information against shuffles, the PCA pair, β-VAE (β 4) and FactorVAE (γ 10) arms deciding nothing, and the oracle from D50 stage A's pictures. The registered bars are unchanged (swap gate 0.80; supports at 0.637 + 0.10). About 4.6 GPU-hours on batch 3060s; read expected 7 to 9 hours after the build starts. Branch `exec/paper1-d53v`.
 
+2026-12-10 UTC, Paper 1, **D53 studies 1 to 3 handed to a second builder** at the owner's typed "You can commit and run". Study 1's CLEVR part (touching against apart, D31's joint model) runs now on batch; studies 1 to 3 on D50 stage C's C0 and C1 are queued behind training job 104896 (about 11 December 14:00 UTC). The exact split against balanced experts (about 8 GPU-hours) is not run. Studies 5 and 6 stay noted, not registered: 5 belongs to the clean-dials design, 6 needs the owner's yes on Du's code. Branch `exec/paper1-d53g`.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
