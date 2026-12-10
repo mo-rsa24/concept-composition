@@ -16,6 +16,15 @@
 #     b3        B3 (K 50, size 0.15), only after the b0 job succeeds; then waits for B1's and B2's npz files and runs stage
 #               B's read
 #   bash launch_d50.sh b-read  one job: stage B's read alone (if b3's wait ran out)
+#
+#   Stage C (paper1_d50c.py's docstring holds stage C's choices, bars and seeds; CoInD's code cloned at commit 99056cc9 into
+#   /home-mscluster/mmolefe/Playground/PhD/replications/coind; the owner's "Sure", 10 December):
+#   bash launch_d50.sh c-smoke  one job: paper1_d50c.py smoke (config, data, 20 steps per lambda, both samplers' counts)
+#   bash launch_d50.sh c        four jobs, only after the smoke passed:
+#     c0-train  CoInD at lambda 0, 50,000 steps;  c1-train  lambda 1, 50,000 steps (both --resume)
+#     c-check   after both trainings: the wrapper check (exits 1 if either network differs by more than 0.03), C0's unseen and
+#               seen pictures, then waits for C1's and runs stage C's read
+#     c1-sample after both trainings: waits for the wrapper check to pass, then C1's unseen and seen pictures
 #   Every sample line carries --resume, so the same line continues a job that its time limit cut off.
 #
 # Run from a worktree pinned at the committed code; that worktree is REPO for the jobs. Ids go to
@@ -30,6 +39,9 @@ G=$HERE/paper1_d50.sbatch
 D=paper1_d50.py
 S=paper1_d48.py
 B=paper1-d50-b
+D50C=paper1_d50c.py
+C=paper1-d50-c
+CTRAIN="--parsable --no-requeue --partition=batch --exclude=$EX --export=ALL,REPO=$WT,FREE_MIN_MIB=${C_TRAIN_FREE_MIB:-9000}"
 OUTF=$P/launch/d50.submitted.txt
 
 [ -z "$(git -C "$WT" status --porcelain --untracked-files=no -- 2-classifier-guidance/scripts/paper1)" ] \
@@ -67,5 +79,35 @@ b-read)
   R=$(sbatch $BATCH --time=01:00:00 --job-name=paper1-d50-b-read $G b-read $D b-read --run $B)
   log "D50 stage B read from $COMMIT in $WT: $R"
   ;;
-*) echo "usage: launch_d50.sh b | b-read"; exit 2 ;;
+c-smoke)
+  [ "$(running)" -lt 4 ] || { echo "ABORT: four D50 jobs are queued"; exit 3; }
+  R=$(sbatch $BATCH --time=01:00:00 --job-name=paper1-d50-c-smoke $G c-smoke $D50C smoke --run $C/smoke)
+  log "D50 stage C smoke from $COMMIT in $WT: $R"
+  ;;
+c)
+  [ "$(running)" -eq 0 ] || { echo "ABORT: D50 jobs are already queued"; exit 3; }
+  python3 -c "import json,sys; sys.exit(0 if json.load(open('$P/$C/smoke/smoke.json'))['passes'] else 1)" \
+    || { echo "ABORT: stage C's smoke has not passed"; exit 3; }
+  T0=$(sbatch $CTRAIN --time=${C_TRAIN_TIME:-23:00:00} --job-name=paper1-d50-c0-train $G c0-train $D50C train --run $C/train-C0 --arm C0 --resume)
+  log "D50 C0 training (lambda 0) from $COMMIT in $WT: $T0"
+  T1=$(sbatch $CTRAIN --time=${C_TRAIN_TIME:-23:00:00} --job-name=paper1-d50-c1-train $G c1-train $D50C train --run $C/train-C1 --arm C1 --resume)
+  log "D50 C1 training (lambda 1) from $COMMIT in $WT: $T1"
+  DEP="--dependency=afterok:$T0:$T1 --kill-on-invalid-dep=yes"
+  S0=$(sbatch $BATCH --time=${C_SAMPLE_TIME:-12:00:00} $DEP --job-name=paper1-d50-c-check $G c-check \
+      $D50C wrapper-check --run $C/wrapper-check \
+      + $D50C sample --run $C/C0 --arm C0 --set unseen --resume + $D50C sample --run $C/C0 --arm C0 --set seen --resume \
+      + $D50C wait --run $C --files $C/C1/unseen.npz,$C/C1/seen.npz --hours 8 \
+      + $D50C read --run $C)
+  log "D50 C wrapper check, C0 sampling, then stage C's read, after $T0 and $T1, from $COMMIT in $WT: $S0"
+  S1=$(sbatch $BATCH --time=${C_SAMPLE_TIME:-12:00:00} $DEP --job-name=paper1-d50-c1-sample $G c1-sample \
+      $D50C wait-check --run $C --hours 4 \
+      + $D50C sample --run $C/C1 --arm C1 --set unseen --resume + $D50C sample --run $C/C1 --arm C1 --set seen --resume)
+  log "D50 C1 sampling after the wrapper check, after $T0 and $T1, from $COMMIT in $WT: $S1"
+  ;;
+c-read)
+  [ "$(running)" -lt 4 ] || { echo "ABORT: four D50 jobs are queued"; exit 3; }
+  R=$(sbatch $BATCH --time=01:00:00 --job-name=paper1-d50-c-read $G c-read $D50C read --run $C)
+  log "D50 stage C read from $COMMIT in $WT: $R"
+  ;;
+*) echo "usage: launch_d50.sh b | b-read | c-smoke | c | c-read"; exit 2 ;;
 esac

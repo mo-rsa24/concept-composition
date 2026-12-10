@@ -12,7 +12,8 @@
 #
 #   sbatch --export=ALL,REPO=<pinned worktree> paper1_d50.sbatch <label> <command...> [+ <command...>]...
 #
-# Every <command> is paper1_d50.py or paper1_d48.py <subcommand> --run paper1-d50<...>. Commands separated by a lone + run in order
+# Every <command> is paper1_d50.py, paper1_d50c.py (stage C, which also trains two CoInD networks) or paper1_d48.py <subcommand>
+# --run paper1-d50<...>. Commands separated by a lone + run in order
 # and stop at the first failure.
 set -uo pipefail
 LABEL=${1:?label}; shift
@@ -46,10 +47,11 @@ while [ $# -gt 0 ]; do
   CMD=()
   while [ $# -gt 0 ] && [ "$1" != "+" ]; do CMD+=("$1"); shift; done
   [ $# -gt 0 ] && shift
-  case "${CMD[0]}" in paper1_d50.py|paper1_d48.py) ;; *) echo "ABORT: not a paper1_d50.py or paper1_d48.py command: ${CMD[*]}"; rc=2; break;; esac
+  case "${CMD[0]}" in paper1_d50.py|paper1_d50c.py|paper1_d48.py) ;; *) echo "ABORT: not a paper1_d50.py, paper1_d50c.py or paper1_d48.py command: ${CMD[*]}"; rc=2; break;; esac
   [[ " ${CMD[*]} " == *" --run paper1-d50"* ]] || { echo "ABORT: command does not write under paper1-d50*: ${CMD[*]}"; rc=2; break; }
   echo "[$(date -u +%H:%M:%S)] RUN ${CMD[*]}"
-  "$PY" "$CODE/${CMD[0]}" "${CMD[@]:1}"; rc=$?
+  ISO=(); [ "${CMD[0]}" = paper1_d50c.py ] && ISO=(-I)   # stage C loads CoInD's cloned code: isolated mode
+  "$PY" ${ISO[@]+"${ISO[@]}"} "$CODE/${CMD[0]}" "${CMD[@]:1}"; rc=$?
   echo "[$(date -u +%H:%M:%S)] EXIT $rc ${CMD[1]}"
   [ "$rc" -eq 0 ] || break
 done
