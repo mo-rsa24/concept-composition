@@ -101,7 +101,7 @@ DESIGN = ("review-experiment-designs.md, D53 study 4 (commit 75ec9423), amended 
 D50A_DIGIT = ROOT / "paper1-d50-a" / "digit.npz"
 ARMS = ("split", "beta", "factor")
 ARM_NAMES = {"ideal": "Ideal code (reference)", "split": "Supervised split VAE", "beta": "beta-VAE, beta 4 (no labels)",
-             "factor": "FactorVAE, gamma 10 (no labels)"}
+             "factor": "FactorVAE, gamma 10 (no labels)", "strong": "Split VAE, stronger adversary"}
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
 # The design, copied before anything trains
@@ -532,7 +532,7 @@ def pca2(x):
 
 
 def groups_for(arm, imp):
-    if arm in ("split", "ideal"):
+    if arm in ("split", "ideal", "strong"):
         return np.arange(SHAPE_DIM), np.arange(SHAPE_DIM, LATENT)
     imp = np.asarray(imp)
     digit_dims = np.flatnonzero(imp[:, 0] >= imp[:, 1])
@@ -547,7 +547,7 @@ def all_scores(tr_codes, va_codes, arm):
     res["mig"] = mig(va_codes)
     sh, co = groups_for(arm, res["dci"]["importance"])
     res["groups"] = {"shape": sh.tolist(), "colour": co.tolist(),
-                     "rule": "fixed 16 and 4" if arm in ("split", "ideal") else "each number to the factor of larger DCI importance"}
+                     "rule": "fixed 16 and 4" if arm in ("split", "ideal", "strong") else "each number to the factor of larger DCI importance"}
     res["gain_probe"] = gain_probe(tr_codes, va_codes, sh, co)
     g = [res["gain_probe"][k]["gain"] for k in ("colour_from_shape_code", "digit_from_colour_code")]
     res["separated"] = bool(all(x is not None and x <= GAIN_BAR for x in g))
@@ -660,19 +660,19 @@ EMA_EXP = std_to_exp(EMA_STD)
 
 
 class Denoiser(nn.Module):
-    """EDM preconditioning around a residual MLP on 20 numbers; label_dim 0 is the unconditioned model."""
+    """EDM preconditioning around a residual MLP on dim numbers (20; D53 study 4b: 16 or 4); label_dim 0 is the unconditioned model."""
 
-    def __init__(self, label_dim):
+    def __init__(self, label_dim, dim=LATENT):
         super().__init__()
         g = torch.Generator().manual_seed(0)
         self.register_buffer("freqs", torch.randn(FOURIER, generator=g))
         self.register_buffer("phases", torch.rand(FOURIER, generator=g))
-        self.inp = nn.Linear(LATENT, WIDTH)
+        self.inp = nn.Linear(dim, WIDTH)
         self.emb_noise = nn.Linear(FOURIER, WIDTH)
         self.emb_label = nn.Linear(label_dim, WIDTH, bias=False) if label_dim else None
         self.blocks = nn.ModuleList([nn.Sequential(nn.LayerNorm(WIDTH), nn.Linear(WIDTH, WIDTH), nn.SiLU(), nn.Linear(WIDTH, WIDTH))
                                      for _ in range(BLOCKS)])
-        self.out = nn.Sequential(nn.LayerNorm(WIDTH), nn.SiLU(), nn.Linear(WIDTH, LATENT))
+        self.out = nn.Sequential(nn.LayerNorm(WIDTH), nn.SiLU(), nn.Linear(WIDTH, dim))
         self.logvar_fc = nn.Linear(FOURIER, 1)
 
     def fourier(self, c_noise):
@@ -702,8 +702,8 @@ def expert_lr(cur_nimg):
 
 def train_expert(model_name, codes, labels):
     torch.manual_seed(EXPERT_SEED)
-    net = Denoiser(0 if model_name == "uncond" else 10).to(DEV)
-    ema = Denoiser(0 if model_name == "uncond" else 10).to(DEV)
+    net = Denoiser(0 if model_name == "uncond" else 10, codes.shape[1]).to(DEV)
+    ema = Denoiser(0 if model_name == "uncond" else 10, codes.shape[1]).to(DEV)
     ema.load_state_dict(net.state_dict())
     ema.requires_grad_(False)
     opt = torch.optim.Adam(net.parameters(), lr=EXPERT_LR, betas=EXPERT_BETAS)
