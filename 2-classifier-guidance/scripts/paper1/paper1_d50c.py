@@ -281,14 +281,14 @@ def training_data():
 class Batches:
     """Shuffled batches of 256 over the 54,000 pictures, one CPU-generator permutation per epoch, the last batch of an epoch short."""
 
-    def __init__(self, n, seed=TRAIN_SEED):
-        self.n, self.gen, self.perm, self.pos = n, torch.Generator().manual_seed(seed), None, 0
+    def __init__(self, n, seed=TRAIN_SEED, batch=BATCH):
+        self.n, self.gen, self.perm, self.pos, self.batch = n, torch.Generator().manual_seed(seed), None, 0, batch
 
     def next(self):
         if self.perm is None or self.pos >= self.n:
             self.perm, self.pos = torch.randperm(self.n, generator=self.gen), 0
-        idx = self.perm[self.pos:self.pos + BATCH]
-        self.pos += BATCH
+        idx = self.perm[self.pos:self.pos + self.batch]
+        self.pos += self.batch
         return idx
 
     def state(self):
@@ -410,6 +410,46 @@ def check_sealed(rows):
 
 # ---------------------------------------------------------------------------------------------------------------------------------------
 # commands
+
+
+def cmd_probe(args):
+    """Diagnostic only, not part of the design: peak memory and seconds per step of CoInD's training step at smaller batches, after
+    the smoke found lambda 1 at batch 256 out of memory on a 12 GB RTX 3060. Trains nothing that is kept."""
+    folder = d44.new_folder(args.run)
+    out = folder / "probe.json"
+    if out.exists():
+        raise SystemExit(f"{out} exists")
+    dm, top, _ = config()
+    xs, lab, _ = training_data()
+    torch.set_float32_matmul_precision("medium")
+    res = {"note": cmd_probe.__doc__, "device": ps.device_name(),
+           "total_memory_gib": round(torch.cuda.get_device_properties(0).total_memory / 2 ** 30, 2), "runs": []}
+    for item in args.probe.split(","):
+        lam, b = item.split(":")
+        lam, b = float(lam), int(b)
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats()
+        rec = {"lambda": lam, "batch": b}
+        try:
+            mod = make_module(dm, lam)
+            opt, sch = make_optim(mod, dm)
+            bt = Batches(len(xs), batch=b)
+            mod.train()
+            times = []
+            for i in range(12):
+                torch.cuda.synchronize()
+                t0 = time.time()
+                train_step(mod, opt, sch, batch_of(xs, lab, bt.next(), d44.DEV), i, top["trainer"]["gradient_clip_val"])
+                torch.cuda.synchronize()
+                times.append(time.time() - t0)
+            rec.update({"seconds_per_step_after_4": round(float(np.mean(times[4:])), 4),
+                        "peak_memory_gib": round(torch.cuda.max_memory_allocated() / 2 ** 30, 3), "out_of_memory": False})
+        except torch.OutOfMemoryError:
+            rec.update({"out_of_memory": True, "peak_memory_gib": round(torch.cuda.max_memory_allocated() / 2 ** 30, 3)})
+        mod = opt = sch = None
+        res["runs"].append(rec)
+        print(json.dumps(rec), flush=True)
+    d44.write_json(out, res)
 
 
 def cmd_smoke(args):
@@ -772,6 +812,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="stage", required=True)
     sub.add_parser("smoke").add_argument("--run", required=True)
+    p = sub.add_parser("probe")
+    p.add_argument("--run", required=True)
+    p.add_argument("--probe", required=True, help="comma-separated lambda:batch, e.g. 1:64,1:128")
     p = sub.add_parser("train")
     p.add_argument("--run", required=True)
     p.add_argument("--arm", choices=tuple(ARMS), required=True)
@@ -795,7 +838,7 @@ def main(argv=None):
         want = f"{C_RUN}/train-{args.arm}" if args.stage == "train" else f"{C_RUN}/{args.arm}"
         if args.run != want:
             raise SystemExit(f"--run must be {want}")
-    {"smoke": cmd_smoke, "train": cmd_train, "wrapper-check": cmd_wrapper_check, "wait-check": cmd_wait_check, "sample": cmd_sample,
+    {"smoke": cmd_smoke, "probe": cmd_probe, "train": cmd_train, "wrapper-check": cmd_wrapper_check, "wait-check": cmd_wait_check, "sample": cmd_sample,
      "wait": d50.cmd_wait, "read": cmd_read}[args.stage](args)
 
 

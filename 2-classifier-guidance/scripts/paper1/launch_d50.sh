@@ -20,6 +20,7 @@
 #   Stage C (paper1_d50c.py's docstring holds stage C's choices, bars and seeds; CoInD's code cloned at commit 99056cc9 into
 #   /home-mscluster/mmolefe/Playground/PhD/replications/coind; the owner's "Sure", 10 December):
 #   bash launch_d50.sh c-smoke  one job: paper1_d50c.py smoke (config, data, 20 steps per lambda, both samplers' counts)
+#   bash launch_d50.sh c-probe  one job, diagnostic: peak memory and seconds per step at smaller batches (C_PROBE=lambda:batch,...)
 #   bash launch_d50.sh c        four jobs, only after the smoke passed:
 #     c0-train  CoInD at lambda 0, 50,000 steps;  c1-train  lambda 1, 50,000 steps (both --resume)
 #     c-check   after both trainings: the wrapper check (exits 1 if either network differs by more than 0.03), C0's unseen and
@@ -84,6 +85,11 @@ c-smoke)
   R=$(sbatch $BATCH --time=01:00:00 --job-name=paper1-d50-c-smoke $G c-smoke $D50C smoke --run $C/smoke)
   log "D50 stage C smoke from $COMMIT in $WT: $R"
   ;;
+c-probe)
+  [ "$(running)" -lt 4 ] || { echo "ABORT: four D50 jobs are queued"; exit 3; }
+  R=$(sbatch $BATCH --time=00:40:00 --job-name=paper1-d50-c-probe $G c-probe $D50C probe --run $C/probe --probe ${C_PROBE:-1:64,1:128,1:192,0:128})
+  log "D50 stage C memory probe (diagnostic, after lambda 1 at batch 256 ran out of memory on a 3060) from $COMMIT in $WT: $R"
+  ;;
 c)
   [ "$(running)" -eq 0 ] || { echo "ABORT: D50 jobs are already queued"; exit 3; }
   python3 -c "import json,sys; sys.exit(0 if json.load(open('$P/$C/smoke/smoke.json'))['passes'] else 1)" \
@@ -109,5 +115,5 @@ c-read)
   R=$(sbatch $BATCH --time=01:00:00 --job-name=paper1-d50-c-read $G c-read $D50C read --run $C)
   log "D50 stage C read from $COMMIT in $WT: $R"
   ;;
-*) echo "usage: launch_d50.sh b | b-read | c-smoke | c | c-read"; exit 2 ;;
+*) echo "usage: launch_d50.sh b | b-read | c-smoke | c-probe | c | c-read"; exit 2 ;;
 esac
