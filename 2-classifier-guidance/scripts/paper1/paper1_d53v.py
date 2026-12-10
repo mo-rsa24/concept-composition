@@ -563,7 +563,7 @@ def cmd_ideal(args):
     if f.exists():
         r = json.loads(f.read_text())
         log(already=str(f), passes=r["probe_check_passes"])
-        if not r["probe_check_passes"]:
+        if not r["probe_check_passes"] and not SMOKE:
             raise SystemExit("the ideal code's gain exceeds 0.01; the probe is fixed before any VAE is read")
         return
     tr, va = ideal_pair()
@@ -574,7 +574,7 @@ def cmd_ideal(args):
     np.savez(out / "codes.npz", train=tr, val=va)
     write_json(f, res)
     log(ideal_probe_check=res["probe_check_passes"], gains=g)
-    if not res["probe_check_passes"]:
+    if not res["probe_check_passes"] and not SMOKE:          # a smoke's one-epoch probes are noise; it checks the code, never the probe
         raise SystemExit("the ideal code's gain exceeds 0.01; the probe is fixed before any VAE is read")
 
 
@@ -635,7 +635,7 @@ def cmd_scores(args):
         return
     ideal = ROOT / args.run / "ideal" / "ideal.json"
     wait_for([ideal], 3)
-    if not json.loads(ideal.read_text())["probe_check_passes"]:
+    if not json.loads(ideal.read_text())["probe_check_passes"] and not SMOKE:
         raise SystemExit("the ideal code's probe check failed; no VAE is read")
     z = np.load(out / "codes.npz")
     res, sh, co = all_scores(z["train"], z["val"], args.arm)
