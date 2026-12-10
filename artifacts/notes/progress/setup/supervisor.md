@@ -1553,6 +1553,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 UTC, Paper 1, **Study 4b read: block-restricted latent experts compose unseen pairs, but in a leaky latent.** Job 105054, commit ad98c6eb on `exec/paper1-d53v`. Unseen both-right against the pixel sum with corrector (0.637): study 4 experts, leaky latent 0.4116; **4b, leaky latent 0.8612 [0.813, 0.905], +0.224 [+0.167, +0.284]**; study 4 experts, strong-adversary latent 0.4712; **4b, strong latent 0.8632 [0.816, 0.906], +0.226**. Both 4b rows pass the bar but read "composes in a leaky latent" (mechanism, not Bradley's condition). The stronger adversary did not separate the latent (gains 0.086 and 0.104 against 0.03; KSG 0.574 against 0.294). 4b with D48's corrector, deciding nothing: 0.884 and 0.875. Ceiling 0.991. Read: `/datasets/mmolefe/poe_repair_min/paper1/paper1-d53v2/d53v2-read.md`.
 
+2026-12-10 UTC, Paper 1, **D53 study 4c (leakage dose) launched at the owner's yes** (design commit 61a99bfd): five doses on study 4's frozen VAE (erased by conditional mean erasure, as is, three added doses at gains about 0.15, 0.25, 0.40), both expert designs at each, read by slope of unseen both-right against measured gain. Predicted "restriction is the lever" at about 0.6. About 1.5 GPU-hours, batch, branch `exec/paper1-d53v4c`. Alongside, a latent-map figure (colour against digit by linear discriminants of the split VAE's codes, unseen cells marked, one panel per method) is being drawn from existing runs; it decides nothing.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
