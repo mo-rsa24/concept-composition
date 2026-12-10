@@ -1549,6 +1549,8 @@ Bar: supports when ahead by more than 10 on counts or contact, neither more than
 
 2026-12-10 UTC, Paper 1, **Study 1c amended before its read (design commit 351946b5):** object-pixel bands at the edges facing the other colour, each normalised by the picture's object pixels; bar 1.5 times with the interval above 1 at noise 0.5 to 5; the registered whole-picture version printed beside. Re-read handed to the builder. **Study 4b and the stronger-adversary VAE launched at the owner's typed "Yes"** (about 1.5 GPU-hours, batch); read to `paper1-d53v2/`.
 
+2026-12-10 UTC, Paper 1, **Study 1c read as amended (351946b5): inconclusive.** Touching over apart, facing-edge object pixels normalised by the picture's object pixels: σ 0.5 1.100 [0.944, 1.293]; σ 1 1.483 [1.238, 1.808]; σ 2 1.495 [1.153, 1.900]; σ 5 1.208 [0.949, 1.586]. No level reaches the 1.5 bar; the interval includes 1 at 2 levels, the null needs 3. At σ 1 and 2 touching is clearly above apart (intervals above 1) but just under 1.5. Prediction (holds, about 0.55) not met. Registered whole-picture read, deciding nothing, also inconclusive (2.16 and 2.15 at σ 1 and 2). The job's registered-form read was moved aside unopened. Commit ec7e57cd. Read: `/datasets/mmolefe/poe_repair_min/paper1/paper1-d53g/clevr-contact-read.md`.
+
 ## Final review
 
 Run 14:09, after both loops stopped, on the laptop. Nothing ran on the cluster.
