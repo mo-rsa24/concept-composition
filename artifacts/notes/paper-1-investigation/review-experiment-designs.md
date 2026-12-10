@@ -3607,7 +3607,7 @@ and its read. B: `paper1_d48.py sample` gains `--size` (the corrector step as a 
 `--per-combination 20` (the first 20 seeds of each combination); with `--k 20 --size 0.05 --per-combination 20` it must
 reproduce D48's plain-k20 pictures at those seeds byte for byte.
 
-## 2026-12-10 02:55 UTC: D51 (does SDXL's single-concept score carry "one subject filling the frame"?) and D52 (where the two concepts push, against the hybrid)
+## 2026-12-10 02:54 UTC: D51 (does SDXL's single-concept score carry "one subject filling the frame"?) and D52 (where the two concepts push, against the hybrid)
 
 The owner's yes, typed in the supervisor session on 10 December: an SDXL counterpart of D50's stage A, for Friday, sampling
 only, about 1 GPU-hour, inside the frame of [when composition needs a learned term](when-composition-needs-a-learned-term.md).
