@@ -4425,3 +4425,63 @@ ceiling.
 Step 0 (CPU), then the 15 VAEs in one `batch` job, the reads, the bars, then the experts on the best VAE. D55 is about 1
 GPU-hour against D54's 75, so it runs first: if a candidate raises the ceiling, D54's arm 6 uses that recipe in place of
 study 4's.
+
+## 2026-12-10 08:30 UTC: D55 build, the choices fixed before anything trains
+
+Written by the builder before any D55 VAE trains, beside [the D55 design](#2026-12-10-0712-utc-d55-an-improved-split-vae-and-the-decoder-ceiling-after-montero-et-al)
+above. Nothing in the design's bars, predictions, seeds or reads changes here. Every item below is either a choice the design
+leaves open or a statement of how a line of it is built; none is a deviation from what it registers. The code is
+`2-classifier-guidance/scripts/paper1/paper1_d55.py` on branch `exec/paper1-d55` (from `exec/paper1-d53diag`, which holds both
+study 4's VAE in `paper1_d53v.py` and the diagnostics' row builders in `paper1_d53diag.py`), and the bars sit there as constants.
+
+**The candidates as built.**
+- **V0.** `paper1_d53v.cmd_vae_train`'s loop, arm split, with the random numbers drawn in the same order (seed, VAE, heads,
+  optimiser, the epoch-order generator). The reproduction check is the largest absolute difference over both the 54,000 training
+  and the 6,000 validation mean codes against `paper1-d53v/vae-split/codes.npz`, at 1e-3. Study 4 ran without deterministic
+  GPU kernels, so a miss is likely; the design's fallback then applies (study 4's own VAE plus V0 seeds 1 and 2).
+- **V1.** The swapped code is built from the batch's mean codes (shape block kept, colour block taken from the batch under a
+  permutation drawn from a device generator seeded 5500 plus the VAE seed) and held fixed. It is decoded through the sigmoid,
+  the pictures are encoded again, and the term is 10 times the squared difference of the re-encoded mean code from the swapped
+  code, summed over the 20 numbers and averaged over the batch. Its gradient reaches the decoder and, through the second encode,
+  the encoder.
+- **V2.** Decoder: 20 to 512 to 128 by 7 by 7, a 4 by 4 transposed convolution (stride 2) to 64 channels at 14 by 14, the
+  added 3 by 3 convolution 64 to 64 with a ReLU, then a 4 by 4 transposed convolution to 3 channels at 28 by 28. The encoder
+  is study 4's.
+- **V3.** Pairs (a, b) are the batch and the batch under a permutation from the same seeded device generator as V1. Codes are
+  the batch's mean codes, held fixed, and a's own decode's stroke colour is held fixed, so the penalty reaches the decoder only,
+  as V1's swapped code is held. Stroke colour is the RGB averaged with each pixel weighted by its largest channel, **on the 0
+  to 1 scale the VAE draws in**: the 18.4 drift the diagnostics measured on the 0 to 255 scale is about 0.072 here, so a
+  typical penalty is about 10 times 3 steps times 0.072 squared per picture, small beside the reconstruction term (about 112).
+  The design names no scale; this one is fixed now and stated beside the read.
+- **V4.** The colour head is a linear map with a bias from code numbers 16, 17 and 18 to the palette RGB scaled to −1 to 1
+  (each channel's 0 to 255 value divided by 255, times 2, minus 1), squared error summed over the three channels, averaged over
+  the batch, weight 10. Number 19 enters no head of its own. The digit head and both reversed heads are study 4's.
+
+**Reads.** Each VAE's reads run in a `batch` GPU job after the training job (the design expected CPU minutes; on the GPU the
+same reads take less time, and a decode there can differ from a CPU decode by one grey level in a pixel, which is why every
+candidate is read on the same kind of device). Step 0 runs on the CPU, as the diagnostics did. The swap decoding read keeps
+its pictures (`swap-100.npz` per VAE). Every VAE's `read.json` carries its candidate and seed beside every number.
+
+**Bars, the parts the design leaves open.**
+- Seen reconstruction and the leakage gain enter the bars as their means over the three seeds, the same averaging the design
+  names for swap both-right.
+- The 98.75 percent interval is the percentile interval of 10,000 bootstrap resamples of the 50 unseen pairs, seed 5501, on
+  the per-pair difference (each pair's both-right share averaged over the three seeds, minus V0's).
+- **Lowers it** is read as written, V0 ahead by at least 0.05, with no interval condition.
+- **Yellow and magenta.** For each colour on its own: colour right averaged over the three seeds at least 0.80, and the 98.75
+  percent interval of the difference from V0, resampling that colour's 5 unseen pairs (seed 5502 plus the colour's palette
+  index), above 0. The bar passes when both colours pass.
+- **The variety floor.** An expert read clears it when its mean per-pair difference from the same VAE's variety read is above
+  0 and the 95 percent interval (10,000 resamples of the 50 pairs, seed 5501) is above 0.
+
+**Step 0.** The prediction counts as held when, on both picture sets the design names (the registered gate's `swap.npz`, 1,000
+pictures, and the diagnostics' 100 per pair re-decoded with seed 5313, 5,000 pictures), at least 0.7 of the wrong yellows read
+as orange and at least 0.7 of the wrong magentas read as rose. Wrong means the scorer's colour is not the asked colour,
+including pictures with no stroke. Step 0 also scores study 4b's saved pictures (`paper1-d53v2/leaky-block/unseen-k0.npz` and
+`unseen-k20.npz`) against study 4's variety read recomputed with seed 5312, which answers whether the 0.884 clears the floor.
+
+**The experts on the best VAE.** Study 4b's block experts (`paper1_d53v.train_expert` on the 16 and 4 numbers, scaled as study
+4b scaled them) on the passing candidate with the largest swap gain, seed 0, read on D44's 5,000 unseen requests at K 0 (study
+4b's registered read) and at K 20 beside, each against that VAE's swap read (the ceiling) and its variety read (the floor).
+
+**Not logged to W&B.** None of the D53 scripts this builds on logs to W&B, so D55 writes its numbers to `/datasets` only.
