@@ -3814,3 +3814,42 @@ discriminator); scores 1 to 4 for three latents about 0.5 (mostly CPU, the trees
 **Total time, build to read.** Building the VAE, the scores and the latent experts: about 4 to 6 hours of the supervisor's
 work (inferred). Then the three VAEs in parallel, about 1.3 hours; scores and gates, about 0.7; experts and sampling, about
 0.8; the read, about 0.3: about 3 hours of running. About 7 to 9 hours from the start of the build to the read.
+
+## 2026-12-10 03:25 UTC: D53 studies 4 and 2 amended for the seen half's label correlation (before anything runs)
+
+The study 4 builder stopped before building, with a sound finding computed from D44's `data.npz` (54,000 training and
+6,000 validation images, seen pairs only). On the seen half each digit appears in only 5 colours, so the labels are
+correlated: the best rule using only the other label gets colour from digit right 0.1975 of the time and digit from colour
+0.2072. The registered 128-unit MLP on an ideal code (16 numbers carrying only the digit, 4 only the colour) scores 0.1892,
+0.1982 and 0.1910 for colour from the shape code, and 0.1995, 0.2007 and 0.2018 for digit from the colour code, at probe
+seeds 0, 1 and 2. So the 03:18 bar ("at most 0.20") fails a perfectly separated latent on 2 of 3 seeds, and chance there is
+about 0.20, not 0.10. The labels' mutual information on the seen half is 0.69 nats, so the unconditional independence check
+cannot reach its shuffled baseline either. And the gradient-reversed head reaches about 0.20 through the digit alone, so its
+reversed gradient pushes the encoder to remove digit information from the shape code. Nothing has run; study 4 is amended:
+
+1. **Leakage is measured beyond the code's own label.** For colour from the shape code: probe A takes (shape code, true
+   digit), probe B the true digit alone; the **gain** is A's accuracy minus B's, mean over probe seeds 0, 1, 2. The same for
+   digit from the colour code, with the true colour. **Bar:** gain at most 0.03 on each, or the latent is **not separated**.
+   The ideal code is run through the same probes first as the reference; its gain must be at most 0.01, or the probe is
+   fixed before any VAE is read.
+2. **The gradient-reversed head takes the code's own true label as an extra input** (the digit for the shape code's colour
+   head, the colour for the colour code's digit head), with the reversed gradient reaching the code only. It then removes
+   only what the code carries beyond its own label.
+3. **Independence is tested given the labels.** Mutual information between shape code and colour code (Kraskov, k = 5)
+   against 20 shufflings of the colour codes **within each (digit, colour) cell**, which keeps the labels' own dependence.
+   **Independent given the labels:** the estimate inside the within-cell shuffles' 95th percentile. Reported, deciding nothing.
+4. **DCI and MIG assume independent factors**, which the seen half's labels are not, so an ideal code scores below 1. The
+   ideal code's DCI and MIG are reported beside each VAE's as the reference.
+5. **Predictions against the floor.** The supervised latent: gain 0.00 to 0.02 on each (separated, at about 0.6), mutual
+   information inside the within-cell baseline, DCI within 0.1 of the ideal code's. The unsupervised arms: gain above 0.10
+   and the swap gate failing, at about 0.7.
+6. **What a probe failure does.** The 03:18 amendment governs: if the swap gate passes, the latent experts train and the
+   composition is read whatever the probe says, and a latent whose gain bar fails is reported as **not separated** and
+   cannot support Bradley's condition. A swap gate below 0.80 stops the study, as registered.
+
+**Study 2 checked: it has no such floor, and its bar stands, made explicit.** Study 2 does not predict a picture's own
+labels. At every picture x it computes the push for **every** digit label d (all 10) and every colour label c (all 10), and
+the probe predicts the label used for the push. That label is set by the design and independent of x's own digit and
+colour, so chance is exactly 0.10, and the five-fold split over pictures stops the probe from learning x. Added: a
+permutation check (the same probe with the push labels shuffled within each picture) must score within 0.02 of 0.10, or
+study 2's probe is fixed before it is read.
