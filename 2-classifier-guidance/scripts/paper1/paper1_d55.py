@@ -750,13 +750,17 @@ def sample_block(ex_dir, vae, k):
 def cmd_experts(args):
     out = v.folder(run_name(), "experts")
     f = out / "experts-read.json"
+    rd = json.loads((base() / "d55-read.json").read_text())
     if f.exists():
+        if "experts" not in rd:                                  # fold a recorded result or skip into the read
+            fold_experts(rd, json.loads(f.read_text()))
         log(already=str(f))
         return
-    rd = json.loads((base() / "d55-read.json").read_text())
     best = rd["best"]
     if best is None and not SMOKE:
-        v.write_json(f, {"skipped": True, "reason": "no candidate passes 'raises'; the design runs this step only if one does"})
+        res = {"skipped": True, "reason": "no candidate passes 'raises'; the design runs this step only if one does"}
+        v.write_json(f, res)
+        fold_experts(rd, res)
         log(experts="skipped, no candidate passes raises")
         return
     best = best or "V1"                                        # a smoke goes past the rule to check the code after it
@@ -801,12 +805,20 @@ def cmd_experts(args):
             "tracks_ceiling_within_0_03": bool(abs(per.mean() - ceil_per.mean()) <= EXPERTS_TRACK)}
     res["provenance"] = provenance()
     v.write_json(f, res)
+    fold_experts(rd, res)
+    log(experts=res["reads"])
+
+
+def fold_experts(rd, res):
     rd["experts"] = res
-    rd["predictions_against_outcomes"]["experts"] = "; ".join(
-        f"{k}: {'beats' if r['clears_floor'] else 'does not beat'} its floor, {r['minus_ceiling']:+.3f} from the ceiling" for k, r in res["reads"].items())
+    if res.get("skipped"):
+        rd["predictions_against_outcomes"]["experts"] = f"not run: {res['reason']}"
+    else:
+        rd["predictions_against_outcomes"]["experts"] = "; ".join(
+            f"{k}: {'beats' if r['clears_floor'] else 'does not beat'} its floor, {r['minus_ceiling']:+.3f} from the ceiling"
+            for k, r in res["reads"].items())
     v.write_json(base() / "d55-read.json", rd)
     write_md(base(), rd)
-    log(experts=res["reads"])
 
 
 def main(argv=None):
